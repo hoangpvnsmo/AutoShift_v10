@@ -1,0 +1,271 @@
+import { check, fields } from "../services/catalog.js";
+import { opened, shiftDay } from "../services/operations.js";
+import { audit, guardedWrite } from "./year-data.js";
+
+const localTime = (now) => new Date(now + 7 * 3600000).toISOString();
+function validDate(day) {
+  return (
+    typeof day === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+    Number.isFinite(Date.parse(day)) &&
+    shiftDay(day, 0) === day
+  );
+}
+function invalidate(db, month) {
+  return db
+    .prepare(
+      "UPDATE operation_requests SET status='stale' WHERE month=? AND status='pending'",
+    )
+    .bind(month);
+}
+
+export async function saveWindows(db, user, body) {
+  check(user.role === "admin", "Chỉ quản trị viên được mở đăng ký.", 403);
+  fields(body, ["months", "opened", "deadline"]);
+  const { months, opened: enable, deadline } = body;
+  check(
+    Array.isArray(months) &&
+      months.length > 0 &&
+      months.length <= 12 &&
+      typeof enable === "boolean",
+  );
+  check(
+    deadline === null ||
+      (validDate(deadline) &&
+        (!enable || deadline >= localTime(Date.now()).slice(0, 10))),
+    "Hạn đăng ký không hợp lệ.",
+  );
+  const writes = [];
+  for (const month of [...new Set(months)].sort()) {
+    check(typeof month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(month));
+    writes.push(
+      db
+        .prepare(
+          `INSERT INTO write_guard(id,ok) SELECT 1,0 WHERE NOT EXISTS(
+      SELECT 1 FROM years y LEFT JOIN revision_months r ON r.revision_id=y.current_revision_id AND r.month=?1
+      LEFT JOIN operation_months o ON o.month=?1 WHERE y.year=?2 AND
+      (?3=0 OR (r.version_id IS NOT NULL AND o.current IS NULL)))`,
+        )
+        .bind(month, Number(month.slice(0, 4)), Number(enable)),
+      db
+        .prepare(
+          `INSERT INTO operation_months(month,revision,is_open,deadline) VALUES(?,1,?,?)
+      ON CONFLICT(month) DO UPDATE SET revision=revision+1,is_open=excluded.is_open,deadline=excluded.deadline`,
+        )
+        .bind(month, Number(enable), enable ? deadline : null),
+      invalidate(db, month),
+      audit(
+        db,
+        user,
+        enable ? "Mở đăng ký" : "Đóng đăng ký",
+        deadline ?? "",
+        month,
+      ),
+    );
+  }
+  await db.batch(writes);
+  return { ok: true };
+}
+
+export function validateCell(day, original, code, rules, lock, now) {
+  const today = localTime(now).slice(0, 10);
+  let elapsed = day <= today && !["OFF", "BKD"].includes(original);
+  if (["1", "2", "3"].includes(original)) {
+    const hours = rules.shift_hours?.[original];
+    const dateTime = (key) => {
+      const offset = hours?.[key + "_day_offset"];
+      check(
+        [-1, 0, 1].includes(offset) &&
+          /^(?:[01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(hours[key]),
+        "Thiếu cấu hình giờ ca hợp lệ.",
+        409,
+      );
+      return Date.parse(shiftDay(day, offset) + "T" + hours[key] + "+07:00");
+    };
+    const start = dateTime("start"),
+      end = dateTime("end");
+    check(
+      end > start && end - start <= 86400000,
+      "Thời lượng ca không hợp lệ.",
+      409,
+    );
+    elapsed = start <= now;
+  }
+  check(
+    !(["CT", "DT"].includes(code) && day === today && code !== original),
+    "Không thể thêm công tác hoặc đào tạo sau khi ngày đã bắt đầu.",
+  );
+  const fixed = lock ? lock.code : elapsed ? original : undefined;
+  check(
+    fixed === undefined || fixed === code,
+    "Ô lịch bị khóa hoặc ca đã bắt đầu.",
+    409,
+  );
+}
+
+export async function registerDays(db, user, month, body) {
+  check(body && typeof body === "object");
+  const item = { until: null, note: "", revision: null, ...body };
+  fields(item, ["day", "until", "note", "employee_id", "revision", "code"]);
+  const { day, employee_id: id, code, revision } = item;
+  check(
+    user.role === "admin" ||
+      (user.role === "employee" && user.employee_id === id),
+    "Bạn chỉ được đăng ký cho chính mình.",
+    403,
+  );
+  const last = item.until ?? day;
+  const now = Date.now(),
+    today = localTime(now).slice(0, 10);
+  check(
+    Number.isSafeInteger(id) &&
+      id > 0 &&
+      ["BKD", "CT", "DT", "DELETE"].includes(code),
+  );
+  check(
+    validDate(day) &&
+      validDate(last) &&
+      day >= today &&
+      last >= day &&
+      day.startsWith(month + "-") &&
+      last.startsWith(month + "-"),
+    "Khoảng đăng ký phải cùng tháng và chưa qua.",
+  );
+  check(typeof item.note === "string" && item.note.length <= 300);
+  const special = ["CT", "DT"].includes(code);
+  const note = special ? item.note.trim() : "";
+  check(
+    !special || (note && !/[\r\n\u2028\u2029]/.test(note)),
+    "Cần nhập nội dung CT hoặc ĐT trên một dòng.",
+  );
+  const year = Number(month.slice(0, 4));
+  const [snapshot, existing, days] = await db.batch([
+    db
+      .prepare(
+        `SELECT y.generation,y.context_json,o.current,o.is_open,o.deadline,COALESCE(o.revision,0) AS revision,
+      v.schedule_json FROM years y LEFT JOIN operation_months o ON o.month=?1
+      LEFT JOIN revision_months r ON r.revision_id=y.current_revision_id AND r.month=?1
+      LEFT JOIN month_states s ON s.month=?1
+      LEFT JOIN month_versions v ON v.id=COALESCE(s.published_id,r.version_id) AND v.month=?1
+      WHERE y.year=?2`,
+      )
+      .bind(month, year),
+    db
+      .prepare(
+        "SELECT day,code,note FROM registrations WHERE month=? AND employee_id=?",
+      )
+      .bind(month, id),
+    db
+      .prepare(
+        "SELECT day,staff_json FROM year_context_days WHERE year=? AND day LIKE ? ORDER BY day",
+      )
+      .bind(year, month + "-%"),
+  ]);
+  const row = snapshot.results[0];
+  check(
+    row && !row.current && (user.role === "admin" || opened(row, today)),
+    "Tháng này không nhận đăng ký.",
+    409,
+  );
+  check(
+    revision === null || revision === row.revision,
+    "Lịch đã thay đổi. Vui lòng tải lại.",
+    409,
+  );
+  check(row.schedule_json, "Chưa có lịch nền.", 409);
+  const roster = JSON.parse(row.schedule_json),
+    ctx = JSON.parse(row.context_json);
+  if (code !== "DELETE") {
+    const roles = days.results.map((d) =>
+      JSON.stringify(
+        Object.entries(JSON.parse(d.staff_json))
+          .filter(([, p]) => p.role !== "INACTIVE")
+          .map(([i, p]) => [i, p.role]),
+      ),
+    );
+    check(
+      roles.length ===
+        new Date(Date.UTC(year, Number(month.slice(5)), 0)).getUTCDate() &&
+        new Set(roles).size === 1,
+      "Thay đổi nhân sự giữa tháng cần Replan.",
+      409,
+    );
+  }
+  const writes = [],
+    history = [];
+  for (let d = day; d <= last; d = shiftDay(d, 1)) {
+    check(
+      roster[d] && Object.hasOwn(roster[d], id),
+      "Không tìm thấy ô lịch của điều độ viên.",
+    );
+    if (code !== "DELETE") {
+      const lock = ctx.requests.find(
+        (r) =>
+          r.day === d &&
+          r.employee_id === id &&
+          r.kind === "LOCK" &&
+          ["APPROVED", "APPLIED"].includes(r.status),
+      );
+      validateCell(d, roster[d][id], code, ctx.months[month].rules, lock, now);
+    }
+    const prev = existing.results.find((r) => r.day === d);
+    if (code === "DELETE" ? !prev : prev?.code === code && prev.note === note)
+      continue;
+    if (code === "DELETE")
+      writes.push(
+        db
+          .prepare("DELETE FROM registrations WHERE day=? AND employee_id=?")
+          .bind(d, id),
+      );
+    else
+      writes.push(
+        db
+          .prepare(
+            `INSERT INTO registrations(month,day,employee_id,code,updated_by,note,updated_at)
+      VALUES(?,?,?,?,?,?,?) ON CONFLICT(day,employee_id) DO UPDATE SET code=excluded.code,
+      updated_by=excluded.updated_by,note=excluded.note,updated_at=excluded.updated_at`,
+          )
+          .bind(
+            month,
+            d,
+            id,
+            code,
+            user.username,
+            note,
+            new Date(now).toISOString(),
+          ),
+      );
+    history.push({
+      day: d,
+      old: prev ? { code: prev.code, note: prev.note } : null,
+      employee_id: id,
+      code,
+      note,
+    });
+  }
+  if (!writes.length) return { ok: true };
+  writes.push(
+    db
+      .prepare(
+        `INSERT INTO month_states(month,request_generation) VALUES(?,1)
+    ON CONFLICT(month) DO UPDATE SET request_generation=request_generation+1`,
+      )
+      .bind(month),
+    db
+      .prepare(
+        `INSERT INTO operation_months(month,revision) VALUES(?,1)
+    ON CONFLICT(month) DO UPDATE SET revision=revision+1`,
+      )
+      .bind(month),
+    invalidate(db, month),
+    audit(db, user, "Đăng ký", JSON.stringify(history), month),
+  );
+  await guardedWrite(
+    db,
+    `EXISTS(SELECT 1 FROM years WHERE year=? AND generation=?) AND
+    COALESCE((SELECT revision FROM operation_months WHERE month=?),0)=?`,
+    [year, row.generation, month, row.revision],
+    writes,
+  );
+  return { ok: true };
+}

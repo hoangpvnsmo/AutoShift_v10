@@ -1,0 +1,327 @@
+import { findActiveUser } from "../auth/users.js";
+import { isValidYear } from "../services/years.js";
+import {
+  CatalogError,
+  check,
+  calendarData,
+  policyData,
+  defaults,
+  readConfigs,
+  workflowConfig,
+} from "../services/catalog.js";
+import { annualTotals } from "../services/statistics.js";
+import { buildReport } from "../services/reports.js";
+import { operationIndex, readBoard } from "../repositories/boards.js";
+import { saveWindows, registerDays } from "../repositories/registrations.js";
+import {
+  readYearData,
+  yearSummary,
+  audit,
+  guardedWrite,
+} from "../repositories/year-data.js";
+import { listTasks, saveTask } from "../repositories/tasks.js";
+
+const conflict = "Dữ liệu đã thay đổi. Vui lòng tải lại trang.";
+const statement =
+  "INSERT INTO settings(workflow,payload_json) VALUES(?,?) ON CONFLICT(workflow) DO UPDATE SET payload_json=excluded.payload_json";
+
+async function settings(db, user, key, body, editor) {
+  if (key === "operations/policy") {
+    const row = await db
+      .prepare("SELECT value FROM web_meta WHERE key='operating_policy'")
+      .first();
+    const policy = row
+      ? JSON.parse(row.value)
+      : {
+          revision: 0,
+          confirm_swaps: false,
+          official: defaults,
+          proposed: defaults,
+        };
+    if (body === undefined)
+      return editor
+        ? {
+            policy,
+            defaults,
+            labels: {
+              leader: "Điều độ viên phụ trách",
+              overlap: "Gối ca",
+              staffing: "Đủ người mỗi ca",
+            },
+          }
+        : policy;
+    const next = policyData(body);
+    check(policy.revision === body.revision, conflict, 409);
+    await guardedWrite(
+      db,
+      "(SELECT value FROM web_meta WHERE key='operating_policy') IS ?",
+      [row?.value ?? null],
+      [
+        db
+          .prepare(
+            "INSERT INTO web_meta VALUES('operating_policy',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+          )
+          .bind(JSON.stringify(next)),
+        audit(db, user, "Cập nhật quy tắc vận hành", JSON.stringify(next)),
+      ],
+    );
+    return next;
+  }
+  if (!key)
+    return readConfigs(
+      (
+        await db
+          .prepare(
+            "SELECT * FROM settings WHERE workflow NOT LIKE 'calendar:%'",
+          )
+          .all()
+      ).results,
+    );
+  const value = workflowConfig(key, body);
+  await db.batch([
+    db.prepare(statement).bind(key, JSON.stringify(value)),
+    audit(db, user, "Lưu cấu hình", key),
+  ]);
+  return { ok: true };
+}
+
+async function yearRoute(db, user, year, part, body, url) {
+  check(isValidYear(year), "Năm không hợp lệ.");
+  if (!part) {
+    const summary = await yearSummary(db, year);
+    check(summary, "Không tìm thấy năm.", 404);
+    return summary;
+  }
+  if (part === "tasks")
+    return body === undefined
+      ? listTasks(db, year, user)
+      : saveTask(db, user, year, body);
+  const schedule = ["statistics", "overtime-statistics", "reports"].includes(
+    part,
+  );
+  const view =
+    part === "statistics"
+      ? (url.searchParams.get("view") ?? "latest")
+      : "latest";
+  check(["latest", "year"].includes(view), "Chọn loại thống kê hợp lệ.");
+  const data = await readYearData(db, year, {
+    schedule,
+    report: part === "reports",
+    annual: view === "year",
+  });
+  check(data, "Không tìm thấy năm.", 404);
+  const { row, ctx, core } = data;
+  if (schedule) {
+    const totals = annualTotals(
+      data,
+      new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10),
+    );
+    if (part === "reports") return buildReport(data, totals, url.searchParams);
+    return part === "statistics"
+      ? totals
+      : totals.map(({ employee_id, name, shift_ot_minutes }) => ({
+          employee_id,
+          name,
+          shift_ot_minutes,
+        }));
+  }
+  if (part === "calendar") {
+    if (body === undefined)
+      return {
+        generation: row.generation,
+        holidays: Object.entries(ctx.holidays)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([day, name]) => ({ day, name })),
+        core_days: core,
+        rules: ctx.months[year + "-01"].rules,
+      };
+    check(body?.generation === row.generation, conflict, 409);
+    const next = calendarData(ctx, body);
+    // V8 validates the composed plan before accepting new rules. Never bypass validation.
+    check(
+      row.current_revision_id === null && row.base_revision_id === null,
+      "Năm đã có kế hoạch. Cần kiểm tra lịch bằng bộ kiểm tra V8 trước khi lưu.",
+      409,
+    );
+    await guardedWrite(
+      db,
+      "EXISTS(SELECT 1 FROM years WHERE year=? AND generation=? AND current_revision_id IS NULL AND base_revision_id IS NULL)",
+      [year, row.generation],
+      [
+        db
+          .prepare(
+            "UPDATE years SET context_json=?,generation=generation+1 WHERE year=?",
+          )
+          .bind(JSON.stringify(next.ctx), year),
+        db
+          .prepare(statement)
+          .bind("calendar:" + year, JSON.stringify(next.core)),
+        audit(db, user, "Cập nhật lễ và quy tắc", String(year)),
+      ],
+    );
+    return { ok: true, generation: row.generation + 1 };
+  }
+}
+
+export async function catalogRoute(request, db, email, writeUser, json) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const year = path.match(
+    /^\/api\/years\/(\d{4})(?:\/(calendar|tasks|statistics|overtime-statistics|reports))?$/,
+  );
+  const board = path.match(
+    /^\/api\/operations\/(\d{4}-(?:0[1-9]|1[0-2]))\/(official|proposed)$/,
+  );
+  const index = path === "/api/operations/index";
+  const windows = path === "/api/operations/windows";
+  const registration = path.match(
+    /^\/api\/months\/(\d{4}-(?:0[1-9]|1[0-2]))\/registrations$/,
+  );
+  const job = path.match(/^\/api\/jobs\/(\d+)(\/audit)?$/);
+  const task = path.match(/^\/api\/tasks\/(\d+)\/status$/);
+  const config = path.match(/^\/api\/config(?:\/([a-z_]+))?$/);
+  const policy = path === "/api/operations/policy";
+  const events = path === "/api/events";
+  const mail = path === "/api/mail" || path === "/api/mail/history";
+  if (
+    !year &&
+    !job &&
+    !task &&
+    !config &&
+    !policy &&
+    !events &&
+    !board &&
+    !index &&
+    !windows &&
+    !registration &&
+    !mail
+  )
+    return null;
+  try {
+    const method = request.method;
+    const read = method === "GET";
+    const part = year?.[2];
+    const editable = policy || part === "calendar";
+    const allowed = read
+      ? !task && !config?.[1] && !windows && !registration
+      : method === "PUT"
+        ? editable || config?.[1] || windows
+        : method === "POST" && (task || part === "tasks" || registration);
+    check(allowed, "Phương thức không được hỗ trợ.", 405);
+    const user = read ? await findActiveUser(db, email) : writeUser;
+    check(
+      user &&
+        (user.role === "admin" ||
+          board ||
+          index ||
+          (user.role === "employee" &&
+            (registration ||
+              ["tasks", "overtime-statistics", "reports"].includes(part)))),
+      "Bạn không có quyền thực hiện thao tác này.",
+      403,
+    );
+    let body;
+    if (!read) {
+      try {
+        body = await request.json();
+      } catch {
+        throw new CatalogError("Dữ liệu JSON không hợp lệ.");
+      }
+    }
+    if (path === "/api/mail")
+      return json({ available: false, enabled: false, configured: false });
+    if (mail) {
+      const history = await db
+        .prepare(
+          `SELECT m.event_id,m.status,m.attempts,m.sent_at,m.recipients,
+        m.remaining,m.last_error,e.actor,e.action,e.month,e.stamp
+        FROM mail_outbox m JOIN operation_events e ON e.id=m.event_id
+        ORDER BY m.status='failed' DESC,m.event_id DESC LIMIT 200`,
+        )
+        .all();
+      return json(
+        history.results.map((r) => ({
+          ...r,
+          recipients: JSON.parse(r.recipients),
+          remaining: JSON.parse(r.remaining),
+        })),
+      );
+    }
+    if (events)
+      return json(
+        (
+          await db
+            .prepare(
+              "SELECT id,created_at,actor,action,month,detail FROM events ORDER BY id DESC LIMIT 200",
+            )
+            .all()
+        ).results,
+      );
+    if (job) {
+      const id = Number(job[1]);
+      check(Number.isSafeInteger(id) && id > 0);
+      if (job[2]) {
+        const audit = await db
+          .prepare("SELECT audit_json FROM job_audits WHERE job_id=?")
+          .bind(id)
+          .first();
+        check(audit, "Không có dữ liệu đối soát cho lần chạy này.", 404);
+        return new Response(audit.audit_json, {
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            "Content-Disposition":
+              "attachment; filename=AutoShift-audit-" + id + ".json",
+          },
+        });
+      }
+      const result = await db
+        .prepare(
+          `SELECT id,workflow,year,month,status,actor,created_at,finished_at,result_id,applied,report_json,log FROM jobs WHERE id=?`,
+        )
+        .bind(id)
+        .first();
+      check(result, "Không tìm thấy lần chạy.", 404);
+      const { report_json, ...details } = result;
+      return json({
+        ...details,
+        applied: Boolean(result.applied),
+        report: JSON.parse(report_json),
+      });
+    }
+    if (task) {
+      check(Number.isSafeInteger(Number(task[1])) && Number(task[1]) > 0);
+      return json(await saveTask(db, user, null, body, Number(task[1])));
+    }
+    if (index) return json(await operationIndex(db));
+    if (windows) return json(await saveWindows(db, user, body));
+    if (registration)
+      return json(await registerDays(db, user, registration[1], body));
+    if (board) {
+      const result = await readBoard(db, board[1], board[2]);
+      if (user.role !== "admin")
+        for (const event of result.history) {
+          delete event.exceptions;
+          delete event.filename;
+        }
+      return json(result);
+    }
+    if (policy || config)
+      return json(
+        await settings(
+          db,
+          user,
+          policy ? "operations/policy" : config[1],
+          body,
+          url.searchParams.get("editor") === "true",
+        ),
+      );
+    return json(await yearRoute(db, user, Number(year[1]), part, body, url));
+  } catch (error) {
+    if (error instanceof CatalogError)
+      return json({ detail: error.message }, error.status);
+    if (error.message.includes("stale_personnel_edit"))
+      return json({ detail: conflict }, 409);
+    throw error;
+  }
+}

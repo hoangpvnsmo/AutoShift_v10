@@ -1,0 +1,179 @@
+// Read all inputs for one request in the same D1 snapshot.
+export async function readYearData(
+  db,
+  year,
+  { schedule = false, annual = false, report = false } = {},
+) {
+  const query = (sql) => db.prepare(sql).bind(year);
+  const statements = [
+    query("SELECT * FROM years WHERE year=?"),
+    query("SELECT employee_id,name FROM employee_profiles WHERE year=?"),
+    db
+      .prepare("SELECT payload_json FROM settings WHERE workflow=?")
+      .bind("calendar:" + year),
+  ];
+  if (schedule)
+    statements.push(
+      query(
+        "SELECT day,staff_json FROM year_context_days WHERE year=? ORDER BY day",
+      ),
+    );
+  if (schedule)
+    statements.push(
+      db
+        .prepare(
+          `
+    SELECT r.month,v.schedule_json FROM years y
+    JOIN revision_months r ON r.revision_id=y.current_revision_id
+    LEFT JOIN month_states s ON s.month=r.month
+    JOIN month_versions v ON v.id=CASE WHEN ? THEN r.version_id
+      ELSE COALESCE(s.published_id,r.version_id) END AND v.month=r.month
+    WHERE y.year=? ORDER BY r.month`,
+        )
+        .bind(Number(annual), year),
+    );
+  if (report)
+    statements.push(
+      db
+        .prepare(
+          `SELECT o.month,o.official_changes_json,v.schedule_json FROM operation_months o
+      JOIN month_versions v ON v.id=o.current AND v.month=o.month WHERE o.month LIKE ? ORDER BY o.month`,
+        )
+        .bind(year + "-%"),
+      db
+        .prepare(
+          "SELECT day,employee_id,code,note FROM registrations WHERE month LIKE ? AND code IN ('CT','DT')",
+        )
+        .bind(year + "-%"),
+    );
+  const [
+    years,
+    profiles,
+    calendar,
+    days,
+    versions,
+    published,
+    registrations,
+  ] = await db.batch(statements);
+  const row = years.results[0];
+  if (!row) return null;
+  const ctx = JSON.parse(row.context_json);
+  const names = { ...ctx.employees };
+  for (const p of profiles.results) {
+    if (Object.hasOwn(names, p.employee_id)) names[p.employee_id] = p.name;
+  }
+  return {
+    row,
+    ctx,
+    names,
+    published: published?.results,
+    registrations: registrations?.results,
+    core: JSON.parse(calendar.results[0]?.payload_json ?? "[]"),
+    staff: Object.fromEntries(
+      (days?.results ?? []).map((d) => [d.day, JSON.parse(d.staff_json)]),
+    ),
+    schedule: Object.assign(
+      {},
+      ...(versions?.results ?? []).map((v) => JSON.parse(v.schedule_json)),
+    ),
+  };
+}
+
+export async function yearSummary(db, year) {
+  const [years, states, history] = await db.batch([
+    db
+      .prepare(
+        "SELECT year,generation,demo,base_revision_id,current_revision_id FROM years WHERE year=?",
+      )
+      .bind(year),
+    db
+      .prepare(
+        `
+      WITH RECURSIVE m(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM m WHERE n<12),
+      dates AS (SELECT printf('%04d-%02d',?1,n) AS period FROM m)
+      SELECT s.*,d.period, o.current,r.version_id IS NOT NULL AS planned,
+        (SELECT COUNT(*) FROM registrations WHERE month=d.period) AS registration_count
+      FROM dates d LEFT JOIN month_states s ON s.month=d.period
+      LEFT JOIN operation_months o ON o.month=d.period
+      LEFT JOIN revision_months r ON r.month=d.period AND r.revision_id=
+        (SELECT current_revision_id FROM years WHERE year=?1)
+      ORDER BY d.period`,
+      )
+      .bind(year),
+    db
+      .prepare("SELECT * FROM year_revisions WHERE year=? ORDER BY id DESC")
+      .bind(year),
+  ]);
+  const row = years.results[0];
+  if (!row) return null;
+  return {
+    ...row,
+    demo: Boolean(row.demo),
+    revisions: history.results,
+    months: states.results.map(({ period, ...s }) => ({
+      ...s,
+      month: period,
+      planned: Boolean(s.planned),
+      visible_kind: s.visible_kind ?? "year",
+      visible_status: s.visible_status ?? "planned",
+      repair_status: s.repair_status ?? "draft",
+      request_generation: s.request_generation ?? 0,
+    })),
+  };
+}
+
+export function audit(db, user, action, detail, month = null) {
+  return db
+    .prepare(
+      `INSERT INTO events(created_at,actor,actor_user_id,action,month,detail)
+    VALUES(?,?,?,?,?,?)`,
+    )
+    .bind(
+      new Date().toISOString(),
+      user.username,
+      user.id,
+      action,
+      month,
+      detail,
+    );
+}
+
+// A failed guard rolls back the whole batch, including the audit event.
+export async function guardedWrite(db, condition, values, writes) {
+  return db.batch([
+    db
+      .prepare(
+        "INSERT INTO write_guard(id,ok) SELECT 1,0 WHERE NOT (" +
+          condition +
+          ")",
+      )
+      .bind(...values),
+    ...writes,
+  ]);
+}
+
+export async function monthVersion(db, month, schedule, actor) {
+  const content = JSON.stringify(
+    Object.fromEntries(
+      Object.keys(schedule)
+        .filter((d) => d.startsWith(month + "-"))
+        .sort()
+        .map((d) => [d, schedule[d]]),
+    ),
+  );
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(content),
+  );
+  const digest = Array.from(new Uint8Array(bytes), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+  return {
+    digest,
+    insert: db
+      .prepare(
+        "INSERT OR IGNORE INTO month_versions(month,digest,schedule_json,created_at,created_by) VALUES(?,?,?,?,?)",
+      )
+      .bind(month, digest, content, new Date().toISOString(), actor),
+  };
+}

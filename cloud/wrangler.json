@@ -1,0 +1,30 @@
+{
+  "name": "lichca",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-15",
+
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "../frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "autoshift-v8-db",
+      "database_id": "058647ba-e849-47b2-8019-927059ef2e65",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "APP_NAME": "AutoShift V8",
+    "APP_VERSION": "8.0.0",
+    "ENVIRONMENT": "production",
+
+    "CF_ACCESS_TEAM_DOMAIN": "https://lichtruc.cloudflareaccess.com",
+    "CF_ACCESS_AUD": "e5125cc2bf543d31061788b31416d4fe0f0853fbd066ed8a58ebf7814a04a0d7"
+  }
+}

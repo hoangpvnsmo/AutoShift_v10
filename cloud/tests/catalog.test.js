@@ -1,0 +1,158 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { makeDraftContext } from "../src/services/years.js";
+import {
+  calendarData,
+  readConfigs,
+  workflowConfig,
+  policyData,
+  defaults,
+} from "../src/services/catalog.js";
+import { validateCell } from "../src/repositories/registrations.js";
+import { liveRoster, boardChecks } from "../src/services/operations.js";
+import { buildReport } from "../src/services/reports.js";
+
+test("V8 workflow definitions validate and reject invalid orders and fractional workers", () => {
+  const config = readConfigs([]);
+  assert.equal(Object.keys(config.workflows).length, 5);
+  const input = config.workflows.annual.defaults;
+  assert.throws(() => workflowConfig("annual", { ...input, order: ["EXCESS"] }));
+  assert.throws(() =>
+    workflowConfig("annual", {
+      ...input,
+      order: [...input.order, ...input.order],
+    }),
+  );
+  assert.throws(() =>
+    workflowConfig("annual", {
+      ...input,
+      parameters: { ...input.parameters, workers: 1.5 },
+    }),
+  );
+});
+
+test("Only declared holidays can be core days, with valid annual limits", () => {
+  const ctx = makeDraftContext(2096);
+  const day = "2096-02-29";
+  const entry = {
+    generation: 0,
+    holidays: [{ day, name: " Test " }],
+    core_days: [day, day],
+    rules: {
+      max_consecutive_nights: 2,
+      max_consecutive_shift_days: 4,
+      min_rest_hours: 8.5,
+    },
+  };
+  const value = calendarData(ctx, entry);
+  assert.deepEqual(value.core, [day]);
+  assert.equal(value.ctx.holidays[day], "Test");
+  assert.deepEqual(ctx.holidays, {});
+  assert.throws(() =>
+    calendarData(ctx, {
+      ...entry,
+      holidays: entry.holidays.concat(entry.holidays),
+    }),
+  );
+  assert.throws(() => calendarData(ctx, { ...entry, core_days: ["2096-01-01"] }));
+  assert.throws(() =>
+    calendarData(ctx, {
+      ...entry,
+      rules: { ...entry.rules, min_rest_hours: 7 },
+    }),
+  );
+});
+
+test("Retired manual goals cannot be configured or duplicated", () => {
+  for (const [key, config] of Object.entries(readConfigs([]).workflows)) {
+    for (const id of ["ANNOUNCED_KEEP", "PREFERENCES"]) {
+      assert.ok(!config.available.some((item) => item.id === id));
+      for (const order of [[id], [id, id]]) {
+        assert.throws(() => workflowConfig(key, { ...config.defaults, order }));
+      }
+    }
+  }
+});
+
+test("Physical start on preceding evening, midnight and LOCK protection use UTC+7", () => {
+  const day = "2096-02-02";
+  const rules = {
+    shift_hours: {
+      1: {
+        start: "22:00",
+        start_day_offset: -1,
+        end: "06:00",
+        end_day_offset: 0,
+      },
+    },
+  };
+  const start = Date.parse("2096-02-01T15:00:00Z");
+  assert.doesNotThrow(() => validateCell(day, "1", "BKD", rules, null, start - 1));
+  assert.throws(() => validateCell(day, "1", "BKD", rules, null, start));
+  assert.throws(() => validateCell(day, "OFF", "CT", rules, null, start + 7200000));
+  assert.throws(() => validateCell(day, "OFF", "BKD", rules, { code: "OFF" }, start));
+});
+
+test("Operating rules reject invalid numbers and preserve warnings at month boundary", () => {
+  const p = {
+    official: defaults,
+    proposed: defaults,
+    revision: 1,
+    confirm_swaps: false,
+  };
+  assert.throws(() => policyData({ ...p, official: { ...defaults, partners: 0 } }));
+  const date = "2096-03-01";
+  const days = [
+    {
+      date,
+      leader_ids: [],
+      staffing: [1, 2, 3].map(() => ({ exact: 1, leaders: 1 })),
+    },
+  ];
+  const checks = boardChecks(days, { [date]: { 1: "1,3" } }, { ...defaults, leader: "off" }, null, null);
+  assert.equal(checks.issues[0].level, "warn");
+  assert.equal(checks.issues[1].shift, 2);
+  assert.equal(checks.issues.length, 2);
+  assert.deepEqual(
+    boardChecks(
+      days,
+      { [date]: { 1: "1,3" } },
+      { ...defaults, leader: "off" },
+      checks.previous,
+      checks.following,
+    ),
+    checks,
+  );
+});
+
+test("Report groups consecutive equal notes, applies manual overrides and keeps code filter local to details", () => {
+  const base = {
+    "2096-01-01": { 1: "CT" },
+    "2096-01-02": { 1: "CT" },
+    "2096-01-03": { 1: "CT" },
+    "2096-01-04": { 1: "DT" },
+  };
+  const delta = { _notes: { "2096-01-03:1": "Manual" } };
+  assert.throws(() => liveRoster(base, { "2096-01-01": { 2: "CT" } }, []));
+  const report = buildReport(
+    {
+      row: { year: 2096 },
+      names: { 1: "Test" },
+      staff: {},
+      registrations: [],
+      published: [
+        {
+          month: "2096-01",
+          schedule_json: JSON.stringify(base),
+          official_changes_json: JSON.stringify(delta),
+        },
+      ],
+    },
+    [],
+    new URLSearchParams("code=CT"),
+  );
+  assert.equal(report.totals.total, 4);
+  assert.equal(report.totals.ct_runs, 2);
+  assert.equal(report.details.length, 2);
+  assert.equal(report.details[0].days, 2);
+});

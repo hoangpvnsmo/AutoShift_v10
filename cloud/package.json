@@ -1,0 +1,21 @@
+{
+  "name": "cloud",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test",
+    "test:solver": "node --test tests/solver-pipeline.js",
+    "demo:solver": "npm --prefix ../frontend run build && node tests/demo-site.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
+  }
+}

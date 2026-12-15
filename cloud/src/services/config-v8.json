@@ -1,0 +1,717 @@
+{
+  "labels": {
+    "month_time_limit": "Giới hạn mỗi tháng (giây)",
+    "time_limit": "Tổng thời gian (giây)",
+    "stage_time_limit": "Mỗi bước tối ưu (giây)",
+    "stage_seconds": "Mỗi bước tối ưu (giây)",
+    "hard_seconds": "Tìm lịch hợp lệ (giây)",
+    "workers": "Số luồng giải",
+    "monthly_shift_relief": "Giảm công kế hoạch mỗi tháng",
+    "work_band": "Biên công",
+    "night_band": "Biên ca đêm tháng",
+    "year_work_band": "Biên công năm",
+    "year_night_band": "Biên ca đêm năm",
+    "annual_band": "Biên công năm",
+    "month_night_band": "Biên ca đêm tháng",
+    "month_work_band": "Biên công tháng",
+    "seed_seconds": "Tạo phương án gợi ý (giây)",
+    "warm_start_seconds": "Khởi tạo ấm (giây)",
+    "ot_seed_seconds": "Gợi ý OT (giây)",
+    "extra_changes": "Số ô bổ sung (0–2)",
+    "limit_extra_changes": "Giới hạn số ô sửa thêm",
+    "optimize_unchanged": "Tối ưu cả khi lịch gốc đã hợp lệ",
+    "preserve_work_budget": "Giữ ngân sách công",
+    "allow_shift_reassignment": "Cho phép đổi loại ca"
+  },
+  "workflows": {
+    "annual": {
+      "defaults": {
+        "parameters": {
+          "month_time_limit": 2880,
+          "stage_time_limit": 120,
+          "workers": 4,
+          "monthly_shift_relief": 1,
+          "work_band": 1,
+          "night_band": 0,
+          "year_work_band": 1,
+          "year_night_band": 1
+        },
+        "order": [
+          "HOLIDAY_FAIR",
+          "NIGHT_YEAR",
+          "NIGHT_MONTH",
+          "O01",
+          "OT_PLAN_EXCESS",
+          "WORK_YEAR",
+          "WORK_MONTH",
+          "ADMIN_USE",
+          "ADMIN_FAIR",
+          "REST_ISOLATED",
+          "REST_WEEKEND",
+          "ROTATION",
+          "WEEKEND_FAIR"
+        ]
+      },
+      "available": [
+        {
+          "id": "HOLIDAY_FAIR",
+          "name": "Cân công lễ",
+          "description": "Fair duty per holiday event; remainder goes to SHIFT first"
+        },
+        {
+          "id": "NIGHT_YEAR",
+          "name": "Cân đêm năm",
+          "description": "Outside-band cumulative night deviation by effective participation"
+        },
+        {
+          "id": "NIGHT_MONTH",
+          "name": "Cân đêm tháng",
+          "description": "Outside-band monthly night deviation by effective participation"
+        },
+        {
+          "id": "WORK_YEAR",
+          "name": "Cân công năm",
+          "description": "Outside-band cumulative Q deviation by effective participation"
+        },
+        {
+          "id": "WORK_MONTH",
+          "name": "Cân công tháng",
+          "description": "Outside-band monthly Q deviation by effective participation"
+        },
+        {
+          "id": "O01",
+          "name": "Giảm công vượt chuẩn",
+          "description": "Positive basic work above personal monthly standard"
+        },
+        {
+          "id": "OT_PLAN_EXCESS",
+          "name": "Giảm vượt công kế hoạch",
+          "description": "Positive basic work above explicitly supplied planning targets"
+        },
+        {
+          "id": "ADMIN_USE",
+          "name": "Giảm số ca hỗ trợ của nhóm đi ca bán phần",
+          "description": "Ordinary-day ADMIN shift count; holiday duty excluded"
+        },
+        {
+          "id": "ADMIN_FAIR",
+          "name": "Cân bằng số ca hỗ trợ của nhóm đi ca bán phần",
+          "description": "Normalized annual and monthly ADMIN support deviation"
+        },
+        {
+          "id": "MIX_YEAR",
+          "name": "Cân ca ngày/chiều năm",
+          "description": "Cumulative morning/afternoon ratio error"
+        },
+        {
+          "id": "MIX_MONTH",
+          "name": "Cân ca ngày/chiều tháng",
+          "description": "Monthly morning/afternoon ratio error"
+        },
+        {
+          "id": "REST_ISOLATED",
+          "name": "Giảm ngày nghỉ lẻ",
+          "description": "Isolated OFF penalty"
+        },
+        {
+          "id": "REST_WEEKEND",
+          "name": "Ưu tiên nghỉ cuối tuần",
+          "description": "Negated count of complete weekends OFF"
+        },
+        {
+          "id": "ROTATION",
+          "name": "Luân phiên loại ca",
+          "description": "Single-type shift window penalty"
+        },
+        {
+          "id": "WEEKEND_FAIR",
+          "name": "Cân trực cuối tuần",
+          "description": "Fair nonholiday weekend duties"
+        }
+      ],
+      "limits": {
+        "month_time_limit": [
+          1,
+          86400
+        ],
+        "stage_time_limit": [
+          1,
+          3600
+        ],
+        "workers": [
+          1,
+          32
+        ],
+        "monthly_shift_relief": [
+          0,
+          10
+        ],
+        "work_band": [
+          0,
+          20
+        ],
+        "night_band": [
+          0,
+          20
+        ],
+        "year_work_band": [
+          0,
+          50
+        ],
+        "year_night_band": [
+          0,
+          50
+        ]
+      }
+    },
+    "year_balance": {
+      "defaults": {
+        "parameters": {
+          "time_limit": 6000,
+          "stage_seconds": 120,
+          "seed_seconds": 70,
+          "workers": 4,
+          "annual_band": 1,
+          "work_band": 1,
+          "month_night_band": 1,
+          "year_night_band": 1,
+          "allow_shift_reassignment": true
+        },
+        "order": [
+          "HOLIDAY_FAIR",
+          "NIGHT_YEAR",
+          "NIGHT_MONTH",
+          "EXCESS",
+          "WORK_YEAR",
+          "WORK_MONTH",
+          "ADMIN_USE",
+          "ADMIN_FAIR",
+          "STABILITY"
+        ]
+      },
+      "available": [
+        {
+          "id": "HOLIDAY_FAIR",
+          "name": "Cân công lễ",
+          "description": "Fair duty per holiday event; remainder goes to SHIFT first"
+        },
+        {
+          "id": "NIGHT_YEAR",
+          "name": "Cân đêm năm",
+          "description": "Outside-band cumulative night deviation by effective participation"
+        },
+        {
+          "id": "NIGHT_MONTH",
+          "name": "Cân đêm tháng",
+          "description": "Outside-band monthly night deviation by effective participation"
+        },
+        {
+          "id": "WORK_YEAR",
+          "name": "Cân công năm",
+          "description": "Outside-band cumulative Q deviation by effective participation"
+        },
+        {
+          "id": "WORK_MONTH",
+          "name": "Cân công tháng",
+          "description": "Outside-band monthly Q deviation by effective participation"
+        },
+        {
+          "id": "O01",
+          "name": "Giảm công vượt chuẩn",
+          "description": "Positive basic work above personal monthly standard"
+        },
+        {
+          "id": "EXCESS",
+          "name": "Giảm vượt OT năm",
+          "description": "Positive annual Q excess plus future monthly planning excess, minutes"
+        },
+        {
+          "id": "ADMIN_USE",
+          "name": "Giảm số ca hỗ trợ của nhóm đi ca bán phần",
+          "description": "Ordinary-day ADMIN shift count; holiday duty excluded"
+        },
+        {
+          "id": "ADMIN_FAIR",
+          "name": "Cân bằng số ca hỗ trợ của nhóm đi ca bán phần",
+          "description": "Normalized annual and monthly ADMIN support deviation"
+        },
+        {
+          "id": "STABILITY",
+          "name": "Hạn chế thay đổi lịch",
+          "description": "Lexicographic EDIT_COUNT, EDIT_CLUSTER, EDIT_DAILY"
+        },
+        {
+          "id": "HOLIDAY_KEEP",
+          "name": "Giữ lịch lễ",
+          "description": "Changed original-reference cells on holidays"
+        },
+        {
+          "id": "MIX_YEAR",
+          "name": "Cân ca ngày/chiều năm",
+          "description": "Cumulative morning/afternoon ratio error"
+        },
+        {
+          "id": "MIX_MONTH",
+          "name": "Cân ca ngày/chiều tháng",
+          "description": "Monthly morning/afternoon ratio error"
+        },
+        {
+          "id": "REST_ISOLATED",
+          "name": "Giảm ngày nghỉ lẻ",
+          "description": "Isolated OFF penalty"
+        },
+        {
+          "id": "REST_WEEKEND",
+          "name": "Ưu tiên nghỉ cuối tuần",
+          "description": "Negated count of complete weekends OFF"
+        },
+        {
+          "id": "ROTATION",
+          "name": "Luân phiên loại ca",
+          "description": "Single-type shift window penalty"
+        },
+        {
+          "id": "WEEKEND_FAIR",
+          "name": "Cân trực cuối tuần",
+          "description": "Fair nonholiday weekend duties"
+        }
+      ],
+      "limits": {
+        "time_limit": [
+          1,
+          86400
+        ],
+        "stage_seconds": [
+          1,
+          3600
+        ],
+        "seed_seconds": [
+          0,
+          3600
+        ],
+        "workers": [
+          1,
+          32
+        ],
+        "annual_band": [
+          0,
+          50
+        ],
+        "work_band": [
+          0,
+          20
+        ],
+        "month_night_band": [
+          0,
+          20
+        ],
+        "year_night_band": [
+          0,
+          50
+        ],
+        "allow_shift_reassignment": null
+      }
+    },
+    "replan": {
+      "defaults": {
+        "parameters": {
+          "time_limit": 600,
+          "stage_seconds": 25,
+          "hard_seconds": 60,
+          "warm_start_seconds": 90,
+          "ot_seed_seconds": 45,
+          "workers": 4,
+          "work_band": 1,
+          "month_work_band": 1,
+          "month_night_band": 1,
+          "year_night_band": 1
+        },
+        "order": [
+          "HOLIDAY_FAIR",
+          "NIGHT_YEAR",
+          "NIGHT_MONTH",
+          "EXCESS",
+          "WORK_YEAR",
+          "WORK_MONTH",
+          "ADMIN_USE",
+          "ADMIN_FAIR",
+          "STABILITY"
+        ]
+      },
+      "available": [
+        {
+          "id": "HOLIDAY_FAIR",
+          "name": "Cân công lễ",
+          "description": "Fair duty per holiday event; remainder goes to SHIFT first"
+        },
+        {
+          "id": "NIGHT_YEAR",
+          "name": "Cân đêm năm",
+          "description": "Outside-band cumulative night deviation by effective participation"
+        },
+        {
+          "id": "NIGHT_MONTH",
+          "name": "Cân đêm tháng",
+          "description": "Outside-band monthly night deviation by effective participation"
+        },
+        {
+          "id": "WORK_YEAR",
+          "name": "Cân công năm",
+          "description": "Outside-band cumulative Q deviation by effective participation"
+        },
+        {
+          "id": "WORK_MONTH",
+          "name": "Cân công tháng",
+          "description": "Outside-band monthly Q deviation by effective participation"
+        },
+        {
+          "id": "O01",
+          "name": "Giảm công vượt chuẩn",
+          "description": "Positive basic work above personal monthly standard"
+        },
+        {
+          "id": "EXCESS",
+          "name": "Giảm vượt OT năm",
+          "description": "Positive annual Q excess plus future monthly planning excess, minutes"
+        },
+        {
+          "id": "ADMIN_USE",
+          "name": "Giảm số ca hỗ trợ của nhóm đi ca bán phần",
+          "description": "Ordinary-day ADMIN shift count; holiday duty excluded"
+        },
+        {
+          "id": "ADMIN_FAIR",
+          "name": "Cân bằng số ca hỗ trợ của nhóm đi ca bán phần",
+          "description": "Normalized annual and monthly ADMIN support deviation"
+        },
+        {
+          "id": "STABILITY",
+          "name": "Hạn chế thay đổi lịch",
+          "description": "Lexicographic EDIT_COUNT, EDIT_CLUSTER, EDIT_DAILY"
+        },
+        {
+          "id": "HOLIDAY_KEEP",
+          "name": "Giữ lịch lễ",
+          "description": "Changed original-reference cells on holidays"
+        },
+        {
+          "id": "MIX_YEAR",
+          "name": "Cân ca ngày/chiều năm",
+          "description": "Cumulative morning/afternoon ratio error"
+        },
+        {
+          "id": "MIX_MONTH",
+          "name": "Cân ca ngày/chiều tháng",
+          "description": "Monthly morning/afternoon ratio error"
+        },
+        {
+          "id": "REST_ISOLATED",
+          "name": "Giảm ngày nghỉ lẻ",
+          "description": "Isolated OFF penalty"
+        },
+        {
+          "id": "REST_WEEKEND",
+          "name": "Ưu tiên nghỉ cuối tuần",
+          "description": "Negated count of complete weekends OFF"
+        },
+        {
+          "id": "ROTATION",
+          "name": "Luân phiên loại ca",
+          "description": "Single-type shift window penalty"
+        },
+        {
+          "id": "WEEKEND_FAIR",
+          "name": "Cân trực cuối tuần",
+          "description": "Fair nonholiday weekend duties"
+        }
+      ],
+      "limits": {
+        "time_limit": [
+          1,
+          86400
+        ],
+        "stage_seconds": [
+          1,
+          3600
+        ],
+        "hard_seconds": [
+          1,
+          3600
+        ],
+        "warm_start_seconds": [
+          0,
+          3600
+        ],
+        "ot_seed_seconds": [
+          0,
+          3600
+        ],
+        "workers": [
+          1,
+          32
+        ],
+        "work_band": [
+          0,
+          50
+        ],
+        "month_work_band": [
+          0,
+          20
+        ],
+        "month_night_band": [
+          0,
+          20
+        ],
+        "year_night_band": [
+          0,
+          50
+        ]
+      }
+    },
+    "repair": {
+      "defaults": {
+        "parameters": {
+          "time_limit": 300,
+          "stage_seconds": 30,
+          "hard_seconds": 60,
+          "workers": 4,
+          "extra_changes": 2,
+          "limit_extra_changes": true,
+          "optimize_unchanged": true,
+          "work_band": 1,
+          "night_band": 1,
+          "preserve_work_budget": true
+        },
+        "order": [
+          "HOLIDAY_KEEP",
+          "NIGHT_MONTH",
+          "WORK_MONTH",
+          "ADMIN_USE",
+          "STABILITY",
+          "ADMIN_FAIR"
+        ]
+      },
+      "available": [
+        {
+          "id": "HOLIDAY_FAIR",
+          "name": "Cân công lễ",
+          "description": "Fair duty per holiday event; remainder goes to SHIFT first"
+        },
+        {
+          "id": "NIGHT_MONTH",
+          "name": "Cân đêm tháng",
+          "description": "Outside-band monthly night deviation by effective participation"
+        },
+        {
+          "id": "WORK_MONTH",
+          "name": "Cân công tháng",
+          "description": "Outside-band monthly Q deviation by effective participation"
+        },
+        {
+          "id": "O01",
+          "name": "Giảm công vượt chuẩn",
+          "description": "Positive basic work above personal monthly standard"
+        },
+        {
+          "id": "ADMIN_USE",
+          "name": "Giảm số ca hỗ trợ của nhóm đi ca bán phần",
+          "description": "Ordinary-day ADMIN shift count; holiday duty excluded"
+        },
+        {
+          "id": "ADMIN_FAIR",
+          "name": "Cân bằng số ca hỗ trợ của nhóm đi ca bán phần",
+          "description": "Normalized annual and monthly ADMIN support deviation"
+        },
+        {
+          "id": "STABILITY",
+          "name": "Hạn chế thay đổi lịch",
+          "description": "Lexicographic EDIT_COUNT, EDIT_CLUSTER, EDIT_DAILY"
+        },
+        {
+          "id": "HOLIDAY_KEEP",
+          "name": "Giữ lịch lễ",
+          "description": "Changed original-reference cells on holidays"
+        },
+        {
+          "id": "MIX_MONTH",
+          "name": "Cân ca ngày/chiều tháng",
+          "description": "Monthly morning/afternoon ratio error"
+        },
+        {
+          "id": "REST_ISOLATED",
+          "name": "Giảm ngày nghỉ lẻ",
+          "description": "Isolated OFF penalty"
+        },
+        {
+          "id": "REST_WEEKEND",
+          "name": "Ưu tiên nghỉ cuối tuần",
+          "description": "Negated count of complete weekends OFF"
+        },
+        {
+          "id": "ROTATION",
+          "name": "Luân phiên loại ca",
+          "description": "Single-type shift window penalty"
+        },
+        {
+          "id": "WEEKEND_FAIR",
+          "name": "Cân trực cuối tuần",
+          "description": "Fair nonholiday weekend duties"
+        }
+      ],
+      "limits": {
+        "time_limit": [
+          1,
+          86400
+        ],
+        "stage_seconds": [
+          1,
+          3600
+        ],
+        "hard_seconds": [
+          1,
+          3600
+        ],
+        "workers": [
+          1,
+          32
+        ],
+        "extra_changes": [
+          0,
+          2
+        ],
+        "limit_extra_changes": null,
+        "optimize_unchanged": null,
+        "work_band": [
+          0,
+          20
+        ],
+        "night_band": [
+          0,
+          20
+        ],
+        "preserve_work_budget": null
+      }
+    },
+    "tet_repair": {
+      "defaults": {
+        "parameters": {
+          "time_limit": 300,
+          "stage_seconds": 25,
+          "hard_seconds": 40,
+          "workers": 4,
+          "work_band": 0,
+          "night_band": 0,
+          "preserve_work_budget": true
+        },
+        "order": [
+          "TET_CORE_FAIR",
+          "HOLIDAY_FAIR",
+          "NIGHT_MONTH",
+          "WORK_MONTH",
+          "ADMIN_USE",
+          "STABILITY",
+          "ADMIN_FAIR"
+        ]
+      },
+      "available": [
+        {
+          "id": "HOLIDAY_FAIR",
+          "name": "Cân công lễ",
+          "description": "Fair duty per holiday event; remainder goes to SHIFT first"
+        },
+        {
+          "id": "NIGHT_MONTH",
+          "name": "Cân đêm tháng",
+          "description": "Outside-band monthly night deviation by effective participation"
+        },
+        {
+          "id": "WORK_MONTH",
+          "name": "Cân công tháng",
+          "description": "Outside-band monthly Q deviation by effective participation"
+        },
+        {
+          "id": "O01",
+          "name": "Giảm công vượt chuẩn",
+          "description": "Positive basic work above personal monthly standard"
+        },
+        {
+          "id": "ADMIN_USE",
+          "name": "Giảm số ca hỗ trợ của nhóm đi ca bán phần",
+          "description": "Ordinary-day ADMIN shift count; holiday duty excluded"
+        },
+        {
+          "id": "ADMIN_FAIR",
+          "name": "Cân bằng số ca hỗ trợ của nhóm đi ca bán phần",
+          "description": "Normalized annual and monthly ADMIN support deviation"
+        },
+        {
+          "id": "STABILITY",
+          "name": "Hạn chế thay đổi lịch",
+          "description": "Lexicographic EDIT_COUNT, EDIT_CLUSTER, EDIT_DAILY"
+        },
+        {
+          "id": "HOLIDAY_KEEP",
+          "name": "Giữ lịch lễ",
+          "description": "Changed original-reference cells on holidays"
+        },
+        {
+          "id": "TET_CORE_FAIR",
+          "name": "Cân ngày lõi lễ",
+          "description": "Equal duty among eligible SHIFT and ADMIN in selected Tet core"
+        },
+        {
+          "id": "MIX_MONTH",
+          "name": "Cân ca ngày/chiều tháng",
+          "description": "Monthly morning/afternoon ratio error"
+        },
+        {
+          "id": "REST_ISOLATED",
+          "name": "Giảm ngày nghỉ lẻ",
+          "description": "Isolated OFF penalty"
+        },
+        {
+          "id": "REST_WEEKEND",
+          "name": "Ưu tiên nghỉ cuối tuần",
+          "description": "Negated count of complete weekends OFF"
+        },
+        {
+          "id": "ROTATION",
+          "name": "Luân phiên loại ca",
+          "description": "Single-type shift window penalty"
+        },
+        {
+          "id": "WEEKEND_FAIR",
+          "name": "Cân trực cuối tuần",
+          "description": "Fair nonholiday weekend duties"
+        }
+      ],
+      "limits": {
+        "time_limit": [
+          1,
+          86400
+        ],
+        "stage_seconds": [
+          1,
+          3600
+        ],
+        "hard_seconds": [
+          1,
+          3600
+        ],
+        "workers": [
+          1,
+          32
+        ],
+        "work_band": [
+          0,
+          20
+        ],
+        "night_band": [
+          0,
+          20
+        ],
+        "preserve_work_budget": null
+      }
+    }
+  }
+}
