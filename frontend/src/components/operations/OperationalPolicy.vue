@@ -67,9 +67,6 @@ function reset() {
       ><button class="button primary">Lưu quy tắc vận hành</button>
     </div>
     <div class="op-pad">
-      <p class="muted">
-        Hai lịch dùng chung định biên. Để trống số người hoặc phụ trách để dùng định biên từng ca.
-      </p>
       <p v-if="different" class="inline-note">
         Định biên hai lịch đang khác nhau. Các số bên dưới lấy từ lịch chính thức.
         Khi lưu, các số này sẽ áp dụng cho cả hai lịch.
@@ -106,10 +103,6 @@ function reset() {
         ><input type="checkbox" v-model="policy.confirm_swaps" />Yêu cầu xác
         nhận từ những người liên quan khi đổi ca</label
       >
-      <p class="form-hint">
-        Nếu bật, mỗi người được đổi cần tài khoản liên kết để xác nhận. Người đề
-        nghị có thể hủy yêu cầu.
-      </p>
       <p class="error-message" v-if="error">{{ error }}</p>
     </div>
   </form>

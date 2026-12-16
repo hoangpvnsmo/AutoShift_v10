@@ -1,7 +1,8 @@
 import { check } from "./catalog.js";
 import { duties, shiftDay } from "./operations.js";
 
-export const validCode = (code) => ["1", "2", "3", "1,3", "T", "OFF", "CT", "DT", "P", "BKD"].includes(code);
+export const validCode = (code) =>
+  ["1", "2", "3", "1,3", "T", "OFF", "CT", "DT", "P", "BKD"].includes(code);
 
 // A grant covers one rule and the exact assignments involved, never an entire month.
 async function fingerprint(issue, board, schedule, checks) {
@@ -12,9 +13,11 @@ async function fingerprint(issue, board, schedule, checks) {
   const context =
     rule === "overlap"
       ? assigned.filter((id) => Object.hasOwn(duties, before[id]))
-      : rule === "leader"
-        ? board.days.find((d) => d.date === day)?.leader_ids
-        : null;
+      : rule === "rest_3_1"
+        ? assigned.filter((id) => duties[before[id]]?.includes("3"))
+        : rule === "leader"
+          ? board.days.find((d) => d.date === day)?.leader_ids
+          : null;
   const bytes = new TextEncoder().encode(
     JSON.stringify([board.month, board.policyRevision, day, shift, rule, message, assigned, context]),
   );
@@ -22,11 +25,19 @@ async function fingerprint(issue, board, schedule, checks) {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function reviewChecks(board, schedule, checks, body, user, prior = []) {
+export async function reviewChecks(board, schedule, checks, body, user, prior = [], baselineIssues = null) {
   const approved = [],
     needed = [];
   const grants = new Map((prior ?? []).map((g) => [g.key, g]));
+  const warnKey = (x) => `${x.day}|${x.shift}|${x.rule}|${x.message}`;
+  const priorWarns = baselineIssues
+    ? new Set(baselineIssues.filter((x) => x.level === "warn").map(warnKey))
+    : null;
   for (const issue of checks.issues) {
+    if (issue.level === "warn" && priorWarns?.has(warnKey(issue))) {
+      issue.existing = true;
+      continue;
+    }
     if (issue.level !== "block") continue;
     issue.key = await fingerprint(issue, board, schedule, checks);
     const grant = grants.get(issue.key);
@@ -48,7 +59,10 @@ export async function reviewChecks(board, schedule, checks, body, user, prior = 
     const stamp = new Date().toISOString();
     for (const issue of needed) approved.push({ ...issue, reason, actor: user.username, stamp });
   }
-  check(!checks.issues.some((x) => x.level === "warn") || body.accept === true, "Cần xác nhận cảnh báo.");
+  check(
+    !checks.issues.some((x) => x.level === "warn" && !x.existing) || body.accept === true,
+    "Cần xác nhận cảnh báo.",
+  );
   return approved;
 }
 
@@ -75,7 +89,8 @@ export function prepareChanges(board, body, notes, admin) {
     used.add(key);
     return key;
   }
-  const edits = new Map(), scopes = new Map();
+  const edits = new Map(),
+    scopes = new Map();
   let action;
   check(["schedule", "cells", "pairs", "undo"].filter((k) => Object.hasOwn(body, k)).length === 1);
   if (body.schedule) {
@@ -147,8 +162,11 @@ export function prepareChanges(board, body, notes, admin) {
       cell(b);
       const i = a.employee_id,
         j = b.employee_id;
-      check(!board.employees?.some(p => p.role === "OTHER" && (p.id === i || p.id === j)),
-        "Nhóm Khác không đổi ca.", 403);
+      check(
+        !board.employees?.some((p) => p.role === "OTHER" && (p.id === i || p.id === j)),
+        "Nhóm Khác không đổi ca.",
+        403,
+      );
       const left = before[a.day][i],
         right = before[b.day][j];
       check(
@@ -172,10 +190,14 @@ export function prepareChanges(board, body, notes, admin) {
         key = day + ":" + id;
       const oldScope = board.abroad?.[key] ?? null;
       const scope = scopes.has(key) ? scopes.get(key) : old === code ? oldScope : null;
-      if (old === code && oldScope === scope && (!edits.has(key) || edits.get(key) === (board.notes[key] ?? ""))) continue;
+      if (
+        old === code &&
+        oldScope === scope &&
+        (!edits.has(key) || edits.get(key) === (board.notes[key] ?? ""))
+      )
+        continue;
       const c = { day, employee_id: Number(id), old, code };
-      if (oldScope !== null || scope !== null)
-        Object.assign(c, { old_abroad: oldScope, abroad: scope });
+      if (oldScope !== null || scope !== null) Object.assign(c, { old_abroad: oldScope, abroad: scope });
       if (board.notes[key] || edits.get(key))
         Object.assign(c, {
           old_note: board.notes[key] ?? "",

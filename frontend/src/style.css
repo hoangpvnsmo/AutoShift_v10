@@ -231,7 +231,7 @@ input[type="checkbox"] {
 .form-grid label {
   min-width: 0;
 }
-.form-grid input,
+.form-grid input:not([type="checkbox"]):not([type="radio"]),
 .form-grid select {
   width: 100%;
 }
@@ -1526,8 +1526,8 @@ input[type="checkbox"] {
 .op-legend{display:inline-flex;align-items:center;gap:7px;font-size:13px}
 .op-legend:before{content:"";width:16px;height:16px;border-radius:3px;background:#fff2cc;border:1px solid #ddc96f}
 .op-entry{border-bottom:1px solid var(--line);padding:12px 0}
-.op-changes,.op-issues{max-height:34vh;overflow:auto;margin:8px 0}
-.op-changes>div{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;background:#f3f8fb;margin:2px 0}
+.op-changes,.op-issues{max-height:24vh;overflow:auto;margin:2px 0}
+.op-changes>div{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;background:#f3f8fb;border-radius:6px;margin:3px 0;font-size:.9rem}
 .op-pre{white-space:pre-line;line-height:1.8}
 .schedule-table td.schedule-changed,.schedule-table td.schedule-changed .cell-content{background:#fff2cc!important}
 .schedule-table td.cell-picked{outline:2px solid var(--primary);outline-offset:-2px}

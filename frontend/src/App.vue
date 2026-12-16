@@ -10,6 +10,7 @@ import {
 } from "vue";
 import {
   ChartColumn,
+  ClipboardCheck,
   CalendarDays,
   CalendarClock,
   UserRound,
@@ -57,6 +58,7 @@ const views = {
   personnel: defineAsyncComponent(() => import("./views/PersonnelView.vue")),
   settings: defineAsyncComponent(() => import("./views/SettingsView.vue")),
   overtime: defineAsyncComponent(() => import("./views/OvertimeView.vue")),
+  attendance: defineAsyncComponent(() => import("./views/AttendanceView.vue")),
   reports: defineAsyncComponent(() => import("./views/ReportsView.vue")),
   history: defineAsyncComponent(() => import("./views/HistoryView.vue")),
 };
@@ -80,6 +82,7 @@ const navigation = [
     icon: Settings2,
   },
   { id: "overtime" as Page, label: "Thêm giờ", icon: Clock3 },
+  { id: "attendance" as Page, label: "Chấm công", icon: ClipboardCheck },
   { id: "reports" as Page, label: "Thống kê", icon: ChartColumn },
   {
     id: "history" as Page,
@@ -333,7 +336,6 @@ function go(page: Page) {
           <span></span
           >{{ state.connected ? "Đã kết nối máy chủ" : "Đang kết nối lại…" }}
         </div>
-        <span class="sidebar-meta">SQLite · Python CP-SAT · v8.6</span>
         <div class="sidebar-account">
           <div class="avatar">
             {{ state.user.name.slice(0, 1).toUpperCase() }}
@@ -401,10 +403,6 @@ function go(page: Page) {
       <div class="workspace-content">
         <component :is="views[state.page]" v-if="canView(state.page)" />
         <div v-else class="empty-state">Chức năng dành cho người quản lý.</div>
-        <footer class="workspace-footer">
-          <span>AutoShift · Quản lý lịch trực</span
-          ><span>Lưu tại máy chủ · Lõi Python chạy độc lập</span>
-        </footer>
       </div>
     </div>
   </div>

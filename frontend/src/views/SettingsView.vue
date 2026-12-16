@@ -160,10 +160,6 @@ async function saveCalendar() {
               Khôi phục thứ tự mặc định
             </button>
           </div>
-          <p class="form-hint">
-            Mục tiêu phía trên được ưu tiên trước. Backend kiểm tra tính tương
-            thích trước khi chạy.
-          </p>
           <p v-if="!config.order.length" class="form-hint">
             Hãy thêm ít nhất một mục tiêu để lưu.
           </p>
@@ -214,26 +210,11 @@ async function saveCalendar() {
         </div>
         <div>
           <h3>Thông số chạy</h3>
-          <p class="form-hint" v-if="workflow === 'repair'">
-            Tắt giới hạn ô sửa thêm để mở toàn tháng. Các ô khóa và ca đã bắt
-            đầu vẫn được bảo vệ.
-          </p>
-          <p class="form-hint" v-if="workflow === 'annual'">
-            Giải lần lượt từng tháng hoặc nhóm tháng có lễ nối tiếp. Mục tiêu
-            năm dùng số liệu lũy kế.
-          </p>
           <div class="form-grid parameters-grid">
-            <label
-              v-for="(value, key) in config.parameters"
-              :key="key"
-              :class="{ 'checkbox-line': typeof value === 'boolean' }"
-              ><template v-if="typeof value === 'boolean'"
-                ><input v-model="config.parameters[key]" type="checkbox" />{{
-                  labels[key] || key
-                }}</template
-              ><template v-else
-                >{{ labels[key] || key
-                }}<input
+            <template v-for="(value, key) in config.parameters" :key="key">
+              <label v-if="typeof value !== 'boolean'">
+                {{ labels[key] || key }}
+                <input
                   v-model.number="config.parameters[key]"
                   :disabled="
                     key === 'extra_changes' &&
@@ -250,13 +231,19 @@ async function saveCalendar() {
                     ].includes(String(key))
                       ? 1
                       : 'any'
-                  " /></template
-            ></label>
+                  "
+                />
+              </label>
+            </template>
           </div>
-          <p class="form-hint">
-            Thời gian tính bằng giây. Thay đổi tại đây không sửa cấu hình của
-            các runner Python độc lập.
-          </p>
+          <div class="parameter-checks">
+            <template v-for="(value, key) in config.parameters" :key="key">
+              <label v-if="typeof value === 'boolean'" class="checkbox-line">
+                <input v-model="config.parameters[key]" type="checkbox" />
+                <span>{{ labels[key] || key }}</span>
+              </label>
+            </template>
+          </div>
         </div>
       </div>
     </div>
@@ -265,10 +252,6 @@ async function saveCalendar() {
       <div class="panel-toolbar">
         <div>
           <h2>Ngày lễ & ngày lõi · {{ state.year }}</h2>
-          <p class="muted small-text">
-            Đánh dấu ngày lõi để dùng Repair lõi lễ. Mỗi ngày chỉ thuộc một nhóm
-            lễ.
-          </p>
         </div>
         <button
           class="button primary push-right"
@@ -358,11 +341,6 @@ async function saveCalendar() {
               min="8"
               max="24"
           /></label>
-          <p class="form-hint">
-            Backend từ chối nếu thay đổi quy tắc làm lịch đang dùng mất hợp lệ.
-            Để thay đổi số người mỗi ca từ đầu tháng, chọn Kế hoạch năm → Lập
-            lại kế hoạch năm. Giờ ca và lịch sử biên lấy từ dữ liệu nguồn.
-          </p>
         </div>
       </div>
     </div>
@@ -370,3 +348,21 @@ async function saveCalendar() {
     <MailSettings />
   </section>
 </template>
+<style scoped>
+.parameter-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 8px 0 12px;
+}
+.parameter-checks .checkbox-line {
+  margin: 0;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+@media (max-width: 640px) {
+  .parameter-checks {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

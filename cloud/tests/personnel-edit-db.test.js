@@ -779,3 +779,107 @@ test("Personnel and Access accounts save atomically without a manual username or
   assert.equal(final.people.find(p => p.id === 2).profile_revision, profile2.profile_revision + 1);
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM write_guard").first()).n, 0);
 });
+
+test("Permanent identity across years, login, event membership and optimistic edits", async t => {
+  const { db,client }=await isolatedSite(t,null,false);
+  const api=await client("admin");
+  const first="/years/2098/personnel", next="/years/2099/personnel";
+  for(const y of [2098,2099]) await createYearContext(db,y,makeDraftContext(y),actor);
+  const input={...person,role:"OTHER",job_title:"A"};
+  const account={access_email:"stable@example.invalid",role:"employee",active:1};
+  await api(first,{...input,effective_from:"2098-01-01",account},201);
+  const directory=await api(next);
+  assert.equal(directory.directory[0].in_year,0);
+  await api(next,input,409);
+  await api(next,{...input,reuse:true,name:"Wrong"},409);
+  await api(next,{...input,reuse:true,job_title:"B"},201);
+  const current=await api(next);
+  assert.equal(current.directory.length,1);
+  assert.equal(current.directory[0].in_year,1);
+  assert.equal(current.accounts.filter(a=>a.employee_id===id).length,1);
+  const events=await api("/work-events");
+  assert.equal(events.people.length,1);
+  await api("/work-events",{revision:events.revision,action:"add",ids:[],name:"Trip",code:"CT",abroad:true,
+    start:"2098-01-02",end:"2098-01-03",members:[{person:events.people[0].key}]});
+  const old=(await api(first)).people[0];
+  const profile={name:"Corrected",job_title:"B",email:"",notify_all_swaps:false,profile_revision:current.people[0].profile_revision};
+  await api(next+"/"+id,{profile,generation:current.generation,staffing:null},200,"PATCH");
+  const after=await api(first);
+  assert.equal(after.people[0].name,profile.name);
+  assert.equal(after.people[0].job_title,"A");
+  assert.equal(after.people[0].profile_revision,old.profile_revision+1);
+  assert.equal(after.accounts.find(a=>a.employee_id===id).name,profile.name);
+  await api(first+"/"+id+"/profile",{...profile,name:"Stale",profile_revision:old.profile_revision},409,"PATCH");
+  const report=await api("/work-events");
+  assert.equal(report.people[0].name,profile.name);
+  assert.equal(report.events[0].members[0].person,report.people[0].key);
+  assert.equal(report.people[0].key,events.people[0].key);
+  const path = next+"/"+id;
+  for(const [role,effective_from] of [["INACTIVE","2099-04-01"],["OTHER","2099-07-01"]]){
+    const view = await api(next+"?month="+effective_from.slice(0,7));
+    await api(path, {
+      generation:view.generation,profile:{...profile,profile_revision:view.people[0].profile_revision},
+      staffing:{...staffing,role,effective_from}
+    },200,"PATCH");
+  }
+  for(const [month,role] of [["03","OTHER"],["04","INACTIVE"],["07","OTHER"]]){
+    const view=await api(next+"?month=2099-"+month);
+    assert.equal(view.people[0].role,role);
+    assert.equal(view.people[0].id,id);
+  }
+  const latest=await api(next);
+  await api(path+"/profile",{...profile,name:"Renamed",profile_revision:latest.people[0].profile_revision},200,"PATCH");
+  assert.equal((await api(first)).accounts.find(a=>a.employee_id===id).name,"Renamed");
+  assert.equal((await api("/work-events")).events[0].members[0].person,events.people[0].key);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM employees").first()).n,1);
+});
+
+test("New draft inherits December staff, not inactive or pending changes", async t => {
+  const {db, client} = await isolatedSite(t,null,false);
+  const api = await client("admin");
+  const first = "/years/2095/personnel";
+  const next = "/years/2096/personnel";
+  await api("/years",{year:2095},201);
+  for (const [i,role] of ["SHIFT","ADMIN","OTHER","INACTIVE","OTHER"].entries()) {
+    await api(first,{
+      ...person, employee_id:i+1, role, name:"Sample "+i, job_title:"Title "+i,
+      email:"notify"+i+"@example.invalid",notify_all_swaps:true,
+      admin_support:true,admin_holiday_support:true,can_night:false,
+      effective_from:"2095-01-01",
+      account:i===0?{access_email:"access@example.invalid",role:"employee",active:1}:undefined,
+    },201);
+  }
+  await db.batch([
+    db.prepare("INSERT INTO personnel_changes(year,employee_id,effective_from,payload_json,state,created_by) VALUES(2095,5,'2095-12-01',?,'applied','test')").bind(JSON.stringify({role:"INACTIVE"})),
+    db.prepare("INSERT INTO personnel_changes(year,employee_id,effective_from,payload_json,state,created_by) VALUES(2095,1,'2095-12-01',?,'pending','test')").bind(JSON.stringify({role:"INACTIVE"})),
+  ]);
+  const before=await api(first+"?month=2095-12");
+  await api("/years",{year:2096},201);
+  await api("/years",{year:2096},409);
+  const copied=await api(next);
+  assert.deepEqual(copied.people.map(p=>[p.id,p.role]),[[1,"SHIFT"],[2,"ADMIN"],[3,"OTHER"]]);
+  assert.equal(copied.pending.length,0);
+  assert.deepEqual(copied.accounts,before.accounts);
+  for(const p of copied.people) {
+    const old=before.people.find(x=>x.id===p.id);
+    for(const k of ["name","email","job_title","notify_all_swaps","leader","can_night","can_morning","can_afternoon","admin_support","admin_holiday_support"])
+      assert.equal(p[k],old[k],k);
+    assert.equal(p.profile_revision,0);
+  }
+  const {context}=await readYearContext(db,2096);
+  assert.equal(context.days.length,366);
+  for(const d of context.days) {
+    assert.deepEqual(Object.keys(context.staff[d]),["1","2"]);
+    assert.equal(context.staff[d][1].starts_on,"2096-01-01");
+    assert.equal(context.staff[d][2].role,"ADMIN");
+  }
+  assert.equal(context.standard_work["2096-02"][1],null);
+  assert.deepEqual(context.requests,[]);
+  const p=copied.people[0];
+  await api(next+"/1/profile",{name:p.name,email:"",job_title:"Changed",notify_all_swaps:false,profile_revision:0},200,"PATCH");
+  assert.deepEqual(await api(first+"?month=2095-12"),before);
+  await api("/years",{year:2097},201);
+  assert.equal((await api("/years/2097/personnel")).people[0].job_title,"Changed");
+  await api("/years",{year:2099},201);
+  assert.equal((await api("/years/2099/personnel")).people.length,0);
+});

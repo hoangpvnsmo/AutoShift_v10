@@ -211,6 +211,12 @@ export async function accountUi() {
       reads.push(path);
       return {
         ...state,
+        order: [7, 9],
+        directory: [
+          { id: 7, name: "Linked", in_year: 1 },
+          { id: 9, name: "Leader", in_year: 1 },
+          { id: 12, name: "Returning", in_year: 0 },
+        ],
         people: [{ id: 7, name: "Linked", role: "INACTIVE" }],
         changes: [],
         pending: [],
@@ -267,6 +273,16 @@ export async function accountUi() {
   const personnel = await mount("PersonnelView");
   assert.match(text(root), /Thêm nhân sự/);
   assert.doesNotMatch(text(root), /Tạo tài khoản|Tài khoản độc lập/);
+  await click("Sắp xếp");
+  const ordered = () => flatten(root).filter((n) => n.type === "li" && n.props.draggable);
+  assert.equal(ordered().length, 2);
+  ordered()[1].props.onDragstart({});
+  ordered()[0].props.onDrop({ preventDefault() {} });
+  await vue.nextTick();
+  assert.match(text(ordered()[0]), /Leader/);
+  await click("Đưa xuống Leader");
+  assert.match(text(ordered()[0]), /Linked/);
+  await click("Hủy");
   await click("Sửa Linked");
   assert.match(text(root), /Trạng thái tài khoản/);
   await click("Hủy");
@@ -275,6 +291,16 @@ export async function accountUi() {
   assert.match(text(root), /Tài khoản ứng dụng/);
   assert.match(text(root), /Email đăng nhập Zero Trust/);
   assert.doesNotMatch(text(root), /Tên đăng nhập/);
+  const choice = flatten(root).find((n) => n.type === "select" && text(n).includes("Returning"));
+  assert.ok(choice);
+  assert.doesNotMatch(text(choice), /Linked/);
+  const idField = () => flatten(root).find((n) => n.type === "input" && n.props.type === "number");
+  assert.equal(idField().value, 13);
+  choice.props["onUpdate:modelValue"](12);
+  choice.props.onChange();
+  await vue.nextTick();
+  assert.equal(idField().value, 12);
+  assert.ok(flatten(root).some((n) => n.type === "input" && n.value === "Returning" && n.props.readonly));
   personnel.unmount();
 }
 
@@ -415,11 +441,12 @@ export async function reviewUi() {
   await wait(0);
   assert.match(text(root), /Cần quản lý duyệt ngoại lệ/);
   assert.doesNotMatch(text(root), /Lich-Tet\.xlsx/);
+  assert.doesNotMatch(text(root), /06\/02/);
+  assert.match(text(root), /Giữ nguyên 1 ngoại lệ đã duyệt/);
   const confirmBtn = () => flatten(root).find((n) => n.type === "button" && text(n) === "Xác nhận");
   assert.equal(confirmBtn().props.disabled, true);
   admin.value = true;
   await vue.nextTick();
-  assert.match(text(root), /Ngoại lệ đã duyệt/);
   assert.match(text(root), /Lich-Tet\.xlsx/);
   assert.match(text(root), /Trực Tết/);
   const boxes = flatten(root).filter((n) => n.type === "input" && n.props.type === "checkbox");
@@ -441,4 +468,113 @@ export async function reviewUi() {
     approval: { exceptions: ["k2"], reason: "Lãnh đạo phê duyệt lịch Tết" },
   });
   app.unmount();
+}
+
+export async function attendanceUi(month) {
+  setupDocument();
+  const component = compile("views/AttendanceView.vue", {
+    "../api": { api: async () => month },
+    "../attendance": compile("attendance.ts", {}),
+    "../state": { state: { month: "2027-03", year: 2027, years: [{ year: 2027 }] }, fail: assert.fail },
+  }).default;
+  const root = node("root");
+  const app = renderer.createApp(component);
+  app.mount(root);
+  await wait(0);
+  assert.ok(text(root).includes("Tự động chấm"));
+  assert.equal(flatten(root).filter((n) => n.type === "select").length, month.people.length * 31);
+  const click = async (label) => {
+    flatten(root)
+      .find((n) => n.type === "button" && text(n) === label)
+      .props.onClick();
+    await vue.nextTick();
+  };
+  for (const row of flatten(root).filter((n) => n.type === "tr")) {
+    const summary = flatten(row)
+      .filter((n) => n.type === "th" || n.type === "td")
+      .slice(-9);
+    assert.ok(summary.slice(0, 6).every((cell) => cell.props.style?.right == null));
+    assert.deepEqual(
+      summary.slice(6).map((cell) => cell.props.style.right),
+      ["104px", "52px", "0px"],
+    );
+  }
+  await click("Chấm công lễ");
+  await click("Cấu hình");
+  assert.ok(text(root).includes("Trực ca tại cơ quan"));
+  app.unmount();
+}
+
+export async function cellActionsUi() {
+  setupDocument();
+  globalThis.window = { setInterval };
+  const day = "2027-03-15",
+    person = { id: 1, name: "Test", role: "SHIFT" };
+  for (const [channel, role, code] of [
+    ["official", "admin", "1"],
+    ["proposed", "admin", "CT"],
+    ["official", "employee", "1"],
+    ["official", "viewer", "1"],
+  ]) {
+    const state = { month: "2027-03", today: day, years: [], user: { role, employee_id: 1 } };
+    const board = {
+      version_id: 1,
+      today: day,
+      demo: true,
+      temporary: true,
+      employees: [person],
+      registrations: [],
+      pending: [],
+      history: [],
+      swappable: ["1"],
+      schedule: { [day]: { 1: code } },
+      notes: { [day + ":1"]: "Test note" },
+      abroad: { [day + ":1"]: true },
+    };
+    const store = {
+      state,
+      admin: vue.ref(role === "admin"),
+      codeText: String,
+      codeLabels: { 1: "Night", CT: "Trip" },
+      fail: assert.fail,
+    };
+    let grid;
+    const view = compile("components/operations/CalendarBoard.vue", {
+      "../../state": store,
+      "../../api": { api: async (path) => (path.endsWith("/index") ? { today: day } : board) },
+      "./registrations": compile("components/operations/registrations.ts", { "../../state": store }),
+      "../ScheduleGrid.vue": {
+        default: {
+          inheritAttrs: false,
+          setup(_, ctx) {
+            grid = ctx.attrs;
+            return () => vue.h("div");
+          },
+        },
+      },
+    }).default;
+    const root = node("root"),
+      app = renderer.createApp(view, { channel });
+    app.mount(root);
+    try {
+      await wait(0);
+      const button = (label) => flatten(root).find((n) => n.type === "button" && text(n) === label);
+      assert.ok(!button("Đổi ca") && !button("Sửa ô"));
+      grid.onCell(person, day, code, {});
+      await vue.nextTick();
+      assert.equal(!!button("Sửa ô"), role === "admin");
+      assert.equal(!!button("Đổi ca"), role !== "viewer" && code === "1");
+      if (code === "CT") {
+        button("Sửa ô").props.onClick();
+        await vue.nextTick();
+        assert.ok(flatten(root).some((n) => n.type === "input" && n.value === "Test note"));
+      } else if (button("Đổi ca")) {
+        button("Đổi ca").props.onClick();
+        await vue.nextTick();
+        assert.deepEqual(grid.selected, [day + ":1"]);
+      }
+    } finally {
+      app.unmount();
+    }
+  }
 }

@@ -298,9 +298,7 @@ export async function writeSchedule(view: MonthView) {
   ]);
 
   const order = { SHIFT: 0, ADMIN: 1, OTHER: 2, INACTIVE: 3 };
-  const people = [...view.employees].sort(
-    (a, b) => order[a.role] - order[b.role] || a.id - b.id,
-  );
+  const people = [...view.employees].sort((a, b) => order[a.role] - order[b.role] || a.id - b.id);
   for (const p of people) {
     const stat = view.statistics.find((x) => x.employee_id === p.id);
     sheet.addRow([
@@ -333,7 +331,14 @@ export async function writeSchedule(view: MonthView) {
     const row = sheet.getRow(n),
       person = people[n - 3];
     if (n > 2) row.height = 22;
-    const color = person?.role === "OTHER" ? "FFFFFF" : person?.role === "ADMIN" ? weekend : person?.leader ? "F0EBF8" : "FBECEE";
+    const color =
+      person?.role === "OTHER"
+        ? "FFFFFF"
+        : person?.role === "ADMIN"
+          ? weekend
+          : person?.leader
+            ? "F0EBF8"
+            : "FBECEE";
     for (let c = 1; c <= days.length + 7; c++) {
       const cell = row.getCell(c),
         d = days[c - 3];
@@ -348,13 +353,25 @@ export async function writeSchedule(view: MonthView) {
         cell.fill = fill(d?.holiday ? "FDEBEC" : rest ? weekend : navy);
         cell.font = { color: { argb: "FF" + (d?.holiday ? "B43B44" : rest ? ink : "FFFFFF") } };
       } else if (d) {
-        cell.fill = fill(person.role === "OTHER" ? color : view.changed?.[d.date + ":" + person.id] ? "FFF2CC" : rest ? weekend : color);
+        cell.fill = fill(
+          person.role === "OTHER"
+            ? color
+            : view.changed?.[d.date + ":" + person.id]
+              ? "FFF2CC"
+              : rest
+                ? weekend
+                : color,
+        );
         cell.font = { size: 12, color: { argb: "FF" + ink } };
         if (person.role === "OTHER" || ["official", "proposed"].includes(view.kind)) cell.numFmt = "@";
       } else if (c === 2) cell.fill = fill(color);
     }
   }
-  addChecks(sheet, view, people.filter(p => p.role === "SHIFT" || p.role === "ADMIN"));
+  addChecks(
+    sheet,
+    view,
+    people.filter((p) => p.role === "SHIFT" || p.role === "ADMIN"),
+  );
   if (view.kind === "proposed") {
     const reg = book.addWorksheet("Tổng hợp đăng ký");
     reg.addRow(["ID", "Nhân viên", "Ngày", "Loại", "Nội dung", "Người đăng ký", "Cập nhật"]);
@@ -480,5 +497,42 @@ export async function writeReport(report: import("./types").Report) {
     detail.getCell(r, 3).numFmt = "yyyy-mm-dd";
     detail.getCell(r, 4).numFmt = "yyyy-mm-dd";
   }
+  return book.xlsx.writeBuffer();
+}
+
+export async function writePersonnel(title: string, headers: string[], rows: ExcelJS.CellValue[][]) {
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet("Nhân sự", {
+    views: [{ state: "frozen", xSplit: 0, ySplit: 2 }],
+  });
+  sheet.addRow([title]);
+  sheet.mergeCells(1, 1, 1, Math.max(1, headers.length));
+  sheet.getRow(1).height = 24;
+  sheet.getCell(1, 1).font = { bold: true, size: 12, color: { argb: "FF" + navy } };
+  const head = sheet.addRow(headers);
+  head.height = 26;
+  head.eachCell((cell, i) => {
+    cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = fill("0B4EA2");
+    cell.alignment = { horizontal: "center", vertical: "middle" };
+    const maxLen = Math.max(headers[i - 1]?.length ?? 8, ...rows.map((r) => String(r[i - 1] ?? "").length));
+    sheet.getColumn(i).width = Math.min(42, Math.max(10, maxLen + 4));
+  });
+  sheet.addRows(rows);
+  for (let r = 3; r <= sheet.rowCount; r++) {
+    const row = sheet.getRow(r);
+    row.height = 20;
+    row.eachCell({ includeEmpty: true }, (cell, c) => {
+      cell.alignment = {
+        horizontal: c === 1 && typeof cell.value === "number" ? "center" : "left",
+        vertical: "middle",
+      };
+    });
+  }
+  if (headers.length)
+    sheet.autoFilter = {
+      from: "A2",
+      to: sheet.getCell(sheet.rowCount, headers.length).address,
+    };
   return book.xlsx.writeBuffer();
 }

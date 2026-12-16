@@ -68,12 +68,15 @@ export async function uploadFile<T>(path: string, file: File): Promise<T> {
 export async function downloadExcel(view: import("./types").MonthView | import("./types").Report) {
   const { writeSchedule, writeReport } = await import("./excel");
   const bytes = "month" in view ? await writeSchedule(view) : await writeReport(view);
+  saveExcel(bytes, "month" in view ? "AutoShift-" + view.month + "-" + view.kind + ".xlsx" : "AutoShift-"+view.year+".xlsx");
+}
+export function saveExcel(bytes:BlobPart,name:string){
   const url = URL.createObjectURL(new Blob([bytes], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "month" in view ? "AutoShift-" + view.month + "-" + view.kind + ".xlsx" : "AutoShift-"+view.year+".xlsx";
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

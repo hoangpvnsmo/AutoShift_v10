@@ -44,16 +44,13 @@ function editStatements(db, id, a, actor, independent = false) {
   ];
 }
 
-// Check global ID consistency against every year's profile (fall back to the original roster).
+// Verify the permanent identity in the same transaction as the account change.
 export function linkStatements(db, a, actor) {
   if (!a) return [];
   return [
     guard(db, `EXISTS(SELECT 1 FROM users WHERE id=? AND role='admin' AND active=1)
-      AND NOT EXISTS(
-        SELECT 1 FROM years y LEFT JOIN employee_profiles p
-          ON p.year=y.year AND p.employee_id=?
-        WHERE y.year<>? AND COALESCE(p.name,json_extract(y.context_json, ?)) <> ?
-      )`, actor.id, a.employee_id, a.year, '$.employees."' + a.employee_id + '"', a.name),
+      AND EXISTS(SELECT 1 FROM employees WHERE employee_id=? AND name=?)`,
+      actor.id, a.employee_id, a.name),
     release(db),
     ...(a.expected ? editStatements(db, a.expected.id, a, actor) : createStatements(db, a, actor)),
   ];

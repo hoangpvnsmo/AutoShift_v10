@@ -1,3 +1,4 @@
+import { finishAttendance } from "./attendance.js";
 import { check, readConfigs } from "../services/catalog.js";
 import { isValidYear } from "../services/years.js";
 import {
@@ -174,6 +175,7 @@ export async function claim(db) {
   if (!job) return { job: null };
   const { year, month, id, workflow } = job;
   try {
+    if (workflow === "attendance") return {job:{id,workflow,data:JSON.parse(job.request_json)}};
     if (workflow === "snapshot") return { job: await snapshotInput(db, job) };
     const [years, days, versions, pending, registrations, operation] =
       await db.batch([
@@ -253,6 +255,7 @@ export async function finish(db, id, result) {
     .first();
   check(job, "Tác vụ đã kết thúc hoặc bị hủy.", 409);
   if (result?.failure) return failJob(db, id, result.failure);
+  if (job.workflow === "attendance") return finishAttendance(db,job,result);
   if (job.workflow === "snapshot") return finishSnapshot(db, job, result);
   const { year, month, actor, workflow } = job;
   const { schedule, patch, report, audit: details, expires } = result;

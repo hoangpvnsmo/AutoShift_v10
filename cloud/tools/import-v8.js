@@ -94,7 +94,7 @@ export async function importV8(source, db) {
         .map((c) => c.name)
         .filter(
           (c) =>
-            !["actor_user_id", "input_status", "profile_revision", "other_proposed", "other_official", "abroad"].includes(c),
+            !["actor_user_id", "input_status", "profile_revision", "display_order", "other_proposed", "other_official", "abroad"].includes(c),
         );
       const columns = fields.join(",");
       const sql =
@@ -161,6 +161,11 @@ export async function importV8(source, db) {
       }
     }
     requireValid(counts.years > 0, "No years");
+    // Some older V8 years have names only in the solver context.
+    writes.push(db.prepare(`INSERT INTO employees(employee_id,name)
+      SELECT DISTINCT CAST(j.key AS INTEGER),j.value FROM years y,json_each(y.context_json,'$.employees') j
+      WHERE NOT EXISTS(SELECT 1 FROM employee_profiles p WHERE p.year=y.year AND p.employee_id=CAST(j.key AS INTEGER))
+      AND NOT EXISTS(SELECT 1 FROM employees e WHERE e.employee_id=CAST(j.key AS INTEGER) AND e.name=j.value)`));
     writes.push(
       guard(
         all

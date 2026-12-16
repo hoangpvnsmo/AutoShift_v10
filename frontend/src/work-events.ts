@@ -5,6 +5,7 @@ export type Person = {
   title: string;
   first: number;
   last: number;
+  orders?: Record<number,number>;
   conflict: boolean;
 };
 export type Member = { person: string; start: string; end: string; origin: string };
@@ -48,6 +49,7 @@ export function matrix(
   const years = Array.from({ length: Number(to) - Number(from) + 1 }, (_, i) => from + i);
   const rows = data.people
     .filter((p) => (!person || p.key === person) && (!title || p.title === title))
+    .sort((a,b)=>(a.orders?.[to] ?? Infinity)-(b.orders?.[to] ?? Infinity) || a.id-b.id)
     .map((p) => ({
       p,
       ct: 0,

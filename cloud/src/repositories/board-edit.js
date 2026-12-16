@@ -35,7 +35,7 @@ export async function editBoard(db, user, month, channel, body, requestId) {
   const { _notes: notes = {}, _abroad: abroad = {} } = JSON.parse(op[field]);
   const otherField = proposed ? "other_proposed" : "other_official";
   const calendar = JSON.parse(op[otherField]);
-  const other = board.employees.filter(p => p.role === "OTHER").map(p => p.id);
+  const other = board.employees.filter((p) => p.role === "OTHER").map((p) => p.id);
   for (const [key, entry] of Object.entries(calendar))
     if (entry.note && other.includes(Number(key.split(":")[1]))) notes[key] = entry.note;
   const stamp = new Date().toISOString();
@@ -115,9 +115,11 @@ export async function editBoard(db, user, month, channel, body, requestId) {
   for (const c of changes) {
     const key = c.day + ":" + c.employee_id;
     if (!other.includes(c.employee_id)) {
-      if (["CT","DT"].includes(c.code)) {
-        const reg = board.registrations.find(r => r.day === c.day && r.employee_id === c.employee_id && r.code === c.code);
-        abroad[key] = body.schedule && reg?.abroad != null ? Boolean(reg.abroad) : c.abroad ?? null;
+      if (["CT", "DT"].includes(c.code)) {
+        const reg = board.registrations.find(
+          (r) => r.day === c.day && r.employee_id === c.employee_id && r.code === c.code,
+        );
+        abroad[key] = body.schedule && reg?.abroad != null ? Boolean(reg.abroad) : (c.abroad ?? null);
       } else delete abroad[key];
       continue;
     }
@@ -131,9 +133,18 @@ export async function editBoard(db, user, month, channel, body, requestId) {
       delete notes[day + ":" + id];
     }
   }
+  const names = Object.fromEntries(board.employees.map((e) => [e.id, e.name]));
   const { rules, previous, following } = board.checks;
-  const checks = boardChecks(board.days, schedule, rules, previous, following);
-  const exceptions = await reviewChecks(board, schedule, checks, body, user, prior);
+  const checks = boardChecks(board.days, schedule, rules, previous, following, names);
+  const exceptions = await reviewChecks(
+    board,
+    schedule,
+    checks,
+    body,
+    user,
+    prior,
+    body.schedule ? null : board.checks.issues,
+  );
   const response = { changes, checks, waiting };
   if (body.preview) return response;
   const details = JSON.stringify({ changes, exceptions });
@@ -177,9 +188,12 @@ export async function editBoard(db, user, month, channel, body, requestId) {
     );
   }
   if (!waiting.length) {
-    if (other.length) writes.push(db.prepare(
-      "UPDATE operation_months SET " + otherField + "=? WHERE month=?"
-    ).bind(JSON.stringify(calendar), month));
+    if (other.length)
+      writes.push(
+        db
+          .prepare("UPDATE operation_months SET " + otherField + "=? WHERE month=?")
+          .bind(JSON.stringify(calendar), month),
+      );
     if (body.schedule && !requestId) {
       const { digest, insert } = await monthVersion(db, month, schedule, user.username);
       writes.push(

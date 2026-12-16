@@ -5,7 +5,7 @@ import { isolatedSite } from "./isolated-site.js";
 import { monthVersion } from "../src/repositories/year-data.js";
 import { defaults } from "../src/services/catalog.js";
 import { createRequire } from "node:module";
-import { writeSchedule, readSchedule, writeReport } from "../../frontend/src/excel.ts";
+import { writeSchedule, readSchedule, writeReport, writePersonnel } from "../../frontend/src/excel.ts";
 import { reviewUi } from "../../frontend/tests/planning.mjs";
 
 test("XLSX → preview → scoped exception → publication and recheck after edits", async (t) => {
@@ -129,16 +129,58 @@ test("XLSX → preview → scoped exception → publication and recheck after ed
   assert.deepEqual(undone.schedule, imported);
   const swap = {
     revision: undone.revision,
-    accept: true,
     pairs: [
       [
-        { day: first, employee_id: 2 },
-        { day: first, employee_id: 4 },
+        { day: month + "-10", employee_id: 2 },
+        { day: month + "-10", employee_id: 4 },
       ],
     ],
   };
-  await api(path + "/official/edit", swap);
-  assert.equal((await api(path + "/official")).schedule[first][4], "2");
+  // Pre-existing warnings (e.g. day 1 missing previous boundary) must NOT require re-accepting on an unrelated swap.
+  const swapPreview = await api(path + "/official/edit", { ...swap, preview: true });
+  assert.ok(swapPreview.checks.issues.some((i) => i.level === "warn" && i.existing));
+  // Introducing a new overlap warning on day 10 still requires accept: true.
+  await api(path + "/official/edit", swap, 400);
+  await api(path + "/official/edit", { ...swap, accept: true });
+  assert.equal((await api(path + "/official")).schedule[month + "-10"][4], "2");
+  // Swap on day 15 between 2 and 3 (both working, no new warnings) succeeds WITHOUT accept: true even though day 1 warning still exists.
+  const cleanSwap = {
+    revision: (await api(path + "/official")).revision,
+    pairs: [
+      [
+        { day: month + "-15", employee_id: 2 },
+        { day: month + "-15", employee_id: 3 },
+      ],
+    ],
+  };
+  await api(path + "/official/edit", cleanSwap);
+  assert.equal((await api(path + "/official")).schedule[month + "-15"][2], "3");
+  // Swap on day 12 giving employee 3 (who worked "3" on day 11) shift "1" must trigger rest_3_1 block.
+  const bad31 = {
+    revision: (await api(path + "/official")).revision,
+    pairs: [
+      [
+        { day: month + "-12", employee_id: 1 },
+        { day: month + "-12", employee_id: 3 },
+      ],
+    ],
+  };
+  const bad31Preview = await api(path + "/official/edit", { ...bad31, preview: true });
+  const issues31 = bad31Preview.checks.issues.filter((i) => i.rule === "rest_3_1");
+  assert.deepEqual(
+    issues31.map((i) => [i.day, i.shift, i.level]),
+    [
+      [month + "-12", 1, "block"],
+      [month + "-13", 1, "block"],
+    ],
+  );
+  const keys31 = issues31.map((i) => i.key);
+  await api(path + "/official/edit", bad31, 400);
+  await employee(path + "/official/edit", { ...bad31, exceptions: keys31, reason: "Thử" }, 403);
+  await api(path + "/official/edit", { ...bad31, exceptions: keys31, reason: "Đổi ca đột xuất" });
+  const after31 = await api(path + "/official");
+  assert.equal(after31.schedule[month + "-12"][3], "1");
+  await api(path + "/official/edit", { revision: after31.revision, undo: after31.history[0].id });
   // Temporarily fix day 1 headcount, then undo: prior approved exception from history[1] must survive without re-entering reason.
   const fix = {
     revision: (await api(path + "/official")).revision,
@@ -209,121 +251,238 @@ test("Reports export three V9 sheets with literal names, notes and filtered tota
   assert.equal(book.worksheets[2].getCell("F3").value, "=1+1");
 });
 
+test("Personnel export writes selected columns and literal cell values", async () => {
+  const buf = await writePersonnel(
+    "Danh sách nhân sự · Tháng 03/2027 · 2 người",
+    ["ID", "Họ và tên", "Email"],
+    [
+      [1, "Nguyễn Văn A", "a@example.com"],
+      [2, "=1+1", ""],
+    ],
+  );
+  const book = new Workbook();
+  await book.xlsx.load(buf);
+  const sheet = book.getWorksheet("Nhân sự");
+  assert.ok(sheet);
+  assert.equal(sheet.getCell("A1").value, "Danh sách nhân sự · Tháng 03/2027 · 2 người");
+  assert.deepEqual(
+    [sheet.getCell("A2").value, sheet.getCell("B2").value, sheet.getCell("C2").value],
+    ["ID", "Họ và tên", "Email"],
+  );
+  assert.equal(sheet.getCell("B4").value, "=1+1");
+  assert.equal(sheet.autoFilter, "A2:C4");
+});
+
 test("ReviewDialog and HistoryDialog enforce admin exception approval and render audit details", reviewUi);
 
 test("OTHER defaults to T except holidays and weekends, explicit entries win", () => {
-  const view = { employees: [], schedule: {
-    "2027-03-01":{}, "2027-03-02":{}, "2027-03-06":{}, "2027-03-07":{},
-  }};
-  showOther(view,[{employee_id:7,is_other:1}], '{"2027-03-07:7":{"code":"P"}}',{"2027-03-02":"Test"});
-  assert.deepEqual(Object.values(view.schedule).map(d=>d[7]),["T","OFF","OFF","P"]);
+  const view = {
+    employees: [],
+    schedule: {
+      "2027-03-01": {},
+      "2027-03-02": {},
+      "2027-03-06": {},
+      "2027-03-07": {},
+    },
+  };
+  showOther(view, [{ employee_id: 7, is_other: 1 }], '{"2027-03-07:7":{"code":"P"}}', {
+    "2027-03-02": "Test",
+  });
+  assert.deepEqual(
+    Object.values(view.schedule).map((d) => d[7]),
+    ["T", "OFF", "OFF", "P"],
+  );
 });
 
 test("OTHER never replaces active staff or exposes inactive profiles", () => {
-  const view = { employees: [{id:1,role:"SHIFT"}], schedule: {"2027-03-01":{1:"2"}} };
-  showOther(view, [
-    {employee_id:1,is_other:1}, {employee_id:2,is_other:0}, {employee_id:3,is_other:1},
-  ], JSON.stringify({"2027-03-01:3":{code:"DT"}}));
-  assert.deepEqual(view.schedule["2027-03-01"], {1:"2",3:"DT"});
-  assert.deepEqual(view.employees.map(p=>p.role), ["SHIFT","OTHER"]);
+  const view = { employees: [{ id: 1, role: "SHIFT" }], schedule: { "2027-03-01": { 1: "2" } } };
+  showOther(
+    view,
+    [
+      { employee_id: 1, is_other: 1 },
+      { employee_id: 2, is_other: 0 },
+      { employee_id: 3, is_other: 1 },
+    ],
+    JSON.stringify({ "2027-03-01:3": { code: "DT" } }),
+  );
+  assert.deepEqual(view.schedule["2027-03-01"], { 1: "2", 3: "DT" });
+  assert.deepEqual(
+    view.employees.map((p) => p.role),
+    ["SHIFT", "OTHER"],
+  );
 });
 
-test("OTHER calendar survives Excel, publication and edits outside shift versions", async t => {
+test("OTHER calendar survives Excel, publication and edits outside shift versions", async (t) => {
   const { db, client } = await isolatedSite(t);
   const api = await client("admin");
-  const month = "2027-03", day = month + "-01", path = "/operations/" + month;
+  const month = "2027-03",
+    day = month + "-01",
+    path = "/operations/" + month;
   const personnel = "/years/2027/personnel";
-  const person = { employee_id: 88, name: "Test", job_title: "", email: "", role: "OTHER",
-    effective_from: day, notify_all_swaps: false, leader: false, can_night: false,
-    can_morning: false, can_afternoon: false, admin_support: false, admin_holiday_support: false };
-  const base = Object.fromEntries(Array.from({length:31}, (_,i) =>
-    [month + "-" + String(i+1).padStart(2,"0"), {1:"1",2:"2",3:"3",4:"OFF"}]));
-  const {insert,digest} = await monthVersion(db, month, base, "test");
-  await db.batch([insert, db.prepare(
-    "INSERT INTO operation_months(month,proposal,proposal_baseline,applied_generation) SELECT month,id,id,0 FROM month_versions WHERE digest=?"
-  ).bind(digest)]);
-  const rules = {...defaults, leaders:0, headcount:1, overlap:"warn"};
-  await api("/operations/policy", {revision:0, proposed:rules,official:rules,confirm_swaps:false},200,"PUT");
+  const person = {
+    employee_id: 88,
+    name: "Test",
+    job_title: "",
+    email: "",
+    role: "OTHER",
+    effective_from: day,
+    notify_all_swaps: false,
+    leader: false,
+    can_night: false,
+    can_morning: false,
+    can_afternoon: false,
+    admin_support: false,
+    admin_holiday_support: false,
+  };
+  const base = Object.fromEntries(
+    Array.from({ length: 31 }, (_, i) => [
+      month + "-" + String(i + 1).padStart(2, "0"),
+      { 1: "1", 2: "2", 3: "3", 4: "OFF" },
+    ]),
+  );
+  const { insert, digest } = await monthVersion(db, month, base, "test");
+  await db.batch([
+    insert,
+    db
+      .prepare(
+        "INSERT INTO operation_months(month,proposal,proposal_baseline,applied_generation) SELECT month,id,id,0 FROM month_versions WHERE digest=?",
+      )
+      .bind(digest),
+  ]);
+  const rules = { ...defaults, leaders: 0, headcount: 1, overlap: "warn" };
+  await api(
+    "/operations/policy",
+    { revision: 0, proposed: rules, official: rules, confirm_swaps: false },
+    200,
+    "PUT",
+  );
   const original = await api(path + "/proposed");
   await api(personnel, person, 201);
-  const role = async m => (await api(personnel+"?month="+m)).people.find(p => p.id===88).role;
-  assert.equal(await role("2027-02"),"INACTIVE");
-  assert.equal(await role(month),"OTHER");
+  const role = async (m) => (await api(personnel + "?month=" + m)).people.find((p) => p.id === 88).role;
+  assert.equal(await role("2027-02"), "INACTIVE");
+  assert.equal(await role(month), "OTHER");
   const board = await api(path + "/proposed");
-  assert.equal(board.employees.at(-1).role,"OTHER");
-  assert.deepEqual(board.checks,original.checks);
-  assert.deepEqual(board.statistics.filter(p => p.employee_id !== 88),original.statistics);
-  assert.equal(board.statistics.at(-1).basic_work,23);
-  assert.equal(board.schedule[day][88],"T");
-  assert.equal(board.schedule["2027-03-06"][88],"OFF");
+  assert.equal(board.employees.at(-1).role, "OTHER");
+  assert.deepEqual(board.checks, original.checks);
+  assert.deepEqual(
+    board.statistics.filter((p) => p.employee_id !== 88),
+    original.statistics,
+  );
+  assert.equal(board.statistics.at(-1).basic_work, 23);
+  assert.equal(board.schedule[day][88], "T");
+  assert.equal(board.schedule["2027-03-06"][88], "OFF");
   const revision = board.revision;
-  const cell = {day,employee_id:88,code:"1"};
-  await api(path+"/proposed/edit",{revision,cells:[{...cell,code:"4"}],preview:true},400);
-  for (const code of ["1","2","3","1,3"]) {
-    const preview = await api(path+"/proposed/edit",{revision,cells:[{...cell,code}],preview:true});
-    assert.equal(preview.changes[0].code,code);
-    assert.deepEqual(preview.checks,original.checks);
+  const cell = { day, employee_id: 88, code: "1" };
+  await api(path + "/proposed/edit", { revision, cells: [{ ...cell, code: "4" }], preview: true }, 400);
+  for (const code of ["1", "2", "3", "1,3"]) {
+    const preview = await api(path + "/proposed/edit", {
+      revision,
+      cells: [{ ...cell, code }],
+      preview: true,
+    });
+    assert.equal(preview.changes[0].code, code);
+    assert.deepEqual(preview.checks, {
+      ...original.checks,
+      issues: original.checks.issues.map((i) => ({ ...i, existing: true })),
+    });
   }
-  await api(path+"/proposed/edit",{revision,pairs:[[cell,{day,employee_id:1}]],preview:true},403);
-  await api(path+"/proposed/edit",{revision,pairs:[[{day:"2027-03-06",employee_id:88},{day,employee_id:1}]],preview:true},403);
-  board.schedule[day][88]="CT";
-  board.schedule["2027-03-02"][88]="P";
-  board.schedule["2027-03-03"][88]="OFF";
-  board.schedule["2027-03-02"][4]="P";
-  const xlsx = new File([await writeSchedule(board)],"test.xlsx");
+  await api(
+    path + "/proposed/edit",
+    { revision, pairs: [[cell, { day, employee_id: 1 }]], preview: true },
+    403,
+  );
+  await api(
+    path + "/proposed/edit",
+    {
+      revision,
+      pairs: [
+        [
+          { day: "2027-03-06", employee_id: 88 },
+          { day, employee_id: 1 },
+        ],
+      ],
+      preview: true,
+    },
+    403,
+  );
+  board.schedule[day][88] = "CT";
+  board.schedule["2027-03-02"][88] = "P";
+  board.schedule["2027-03-03"][88] = "OFF";
+  board.schedule["2027-03-02"][4] = "P";
+  const xlsx = new File([await writeSchedule(board)], "test.xlsx");
   const book = new Workbook();
   await book.xlsx.load(await xlsx.arrayBuffer());
   const sheet = book.getWorksheet(month);
-  assert.equal(sheet.getCell("A7").value,88);
-  assert.equal(sheet.getCell("C7").fill.fgColor.argb,"FFFFFFFF");
-  assert.match(sheet.getCell("C10").formula,/C[$]3:C[$]6/);
+  assert.equal(sheet.getCell("A7").value, 88);
+  assert.equal(sheet.getCell("C7").fill.fgColor.argb, "FFFFFFFF");
+  assert.match(sheet.getCell("C10").formula, /C[$]3:C[$]6/);
   const schedule = await readSchedule(xlsx, month, board.schedule);
-  assert.deepEqual(schedule,board.schedule);
+  assert.deepEqual(schedule, board.schedule);
   // Simulate editing the actual workbook, including a decimal-comma double.
-  for (const [i,value] of [1,2,3,1.3].entries()) sheet.getCell(7,6+i).value = value;
-  const editedFile = new File([await book.xlsx.writeBuffer()],"edited.xlsx");
-  const edited = await readSchedule(editedFile,month,board.schedule);
-  assert.equal(edited["2027-03-07"][88],"1,3");
-  const payload = {revision,month,schedule:edited,accept:true};
-  assert.deepEqual((await api(path+"/import",{...payload,preview:true})).checks,original.checks);
-  await api(path+"/import",payload);
-  const proposal = await api(path+"/proposed");
-  await api(path+"/publish",{revision:proposal.revision,accept:true});
-  const live = await api(path+"/official");
-  assert.equal(live.schedule[day][88],"CT");
-  assert.equal(live.schedule["2027-03-02"][88],"P");
-  assert.equal(live.schedule["2027-03-03"][88],"OFF");
-  assert.equal(live.statistics.at(-1).basic_work,25);
-  assert.deepEqual(["1","2","3"].map(k=>live.statistics.at(-1).counts[k]),[2,1,2]);
-  assert.deepEqual(live.schedule,edited);
-  assert.deepEqual(live.checks,original.checks);
-  const exported = new File([await writeSchedule(live)],"official.xlsx");
-  assert.deepEqual(await readSchedule(exported,month,live.schedule),edited);
-  assert.equal(live.statistics.at(-1).counts.P,1);
-  assert.equal(live.statistics.find(p => p.employee_id === 4).basic_work,1);
-  await api(path+"/official/edit",{revision:live.revision,accept:true,cells:[{...cell,code:"DT",note:"Test",abroad:true}]});
-  const saved = await api(path+"/official");
-  assert.equal(saved.schedule[day][88],"DT");
-  assert.equal(saved.notes[day+":88"],"Test");
-  assert.equal(saved.abroad[day+":88"],true);
-  assert.ok((await api("/work-events")).events.some(e=>e.name==="Test" && e.abroad));
-  assert.deepEqual(saved.checks,original.checks);
-  const row = await db.prepare("SELECT schedule_json FROM month_versions WHERE id=?").bind(saved.version_id).first();
-  base["2027-03-02"][4]="P";
-  assert.deepEqual(JSON.parse(row.schedule_json),base);
-  await api(path+"/official/edit",{revision:saved.revision,accept:true,cells:[{...cell,code:"P"}]});
-  const leave = await api(path+"/official");
-  assert.equal(leave.statistics.at(-1).basic_work,25);
-  assert.equal(leave.statistics.at(-1).counts.P,2);
-  await api(path+"/official/edit",{revision:leave.revision,accept:true,undo:leave.history[0].id});
-  const roster = await api(personnel+"?month="+month);
-  const {employee_id, name, job_title, email, notify_all_swaps, ...permissions} = person;
-  const profile_revision = roster.people.find(p => p.id===employee_id).profile_revision;
-  await api(personnel+"/88", {
-    generation:roster.generation, profile:{name,job_title,email,notify_all_swaps,profile_revision},
-    staffing:{...permissions,role:"INACTIVE",effective_from:"2027-04-01"},
-  },200,"PATCH");
-  assert.equal(await role("2027-04"),"INACTIVE");
-  assert.equal(await role(month),"OTHER");
-  assert.equal((await api(path+"/official")).schedule[day][88],"DT");
+  for (const [i, value] of [1, 2, 3, 1.3].entries()) sheet.getCell(7, 6 + i).value = value;
+  const editedFile = new File([await book.xlsx.writeBuffer()], "edited.xlsx");
+  const edited = await readSchedule(editedFile, month, board.schedule);
+  assert.equal(edited["2027-03-07"][88], "1,3");
+  const payload = { revision, month, schedule: edited, accept: true };
+  assert.deepEqual((await api(path + "/import", { ...payload, preview: true })).checks, original.checks);
+  await api(path + "/import", payload);
+  const proposal = await api(path + "/proposed");
+  await api(path + "/publish", { revision: proposal.revision, accept: true });
+  const live = await api(path + "/official");
+  assert.equal(live.schedule[day][88], "CT");
+  assert.equal(live.schedule["2027-03-02"][88], "P");
+  assert.equal(live.schedule["2027-03-03"][88], "OFF");
+  assert.equal(live.statistics.at(-1).basic_work, 25);
+  assert.deepEqual(
+    ["1", "2", "3"].map((k) => live.statistics.at(-1).counts[k]),
+    [2, 1, 2],
+  );
+  assert.deepEqual(live.schedule, edited);
+  assert.deepEqual(live.checks, original.checks);
+  const exported = new File([await writeSchedule(live)], "official.xlsx");
+  assert.deepEqual(await readSchedule(exported, month, live.schedule), edited);
+  assert.equal(live.statistics.at(-1).counts.P, 1);
+  assert.equal(live.statistics.find((p) => p.employee_id === 4).basic_work, 1);
+  await api(path + "/official/edit", {
+    revision: live.revision,
+    accept: true,
+    cells: [{ ...cell, code: "DT", note: "Test", abroad: true }],
+  });
+  const saved = await api(path + "/official");
+  assert.equal(saved.schedule[day][88], "DT");
+  assert.equal(saved.notes[day + ":88"], "Test");
+  assert.equal(saved.abroad[day + ":88"], true);
+  assert.ok((await api("/work-events")).events.some((e) => e.name === "Test" && e.abroad));
+  assert.deepEqual(saved.checks, original.checks);
+  const row = await db
+    .prepare("SELECT schedule_json FROM month_versions WHERE id=?")
+    .bind(saved.version_id)
+    .first();
+  base["2027-03-02"][4] = "P";
+  assert.deepEqual(JSON.parse(row.schedule_json), base);
+  await api(path + "/official/edit", {
+    revision: saved.revision,
+    accept: true,
+    cells: [{ ...cell, code: "P" }],
+  });
+  const leave = await api(path + "/official");
+  assert.equal(leave.statistics.at(-1).basic_work, 25);
+  assert.equal(leave.statistics.at(-1).counts.P, 2);
+  await api(path + "/official/edit", { revision: leave.revision, accept: true, undo: leave.history[0].id });
+  const roster = await api(personnel + "?month=" + month);
+  const { employee_id, name, job_title, email, notify_all_swaps, ...permissions } = person;
+  const profile_revision = roster.people.find((p) => p.id === employee_id).profile_revision;
+  await api(
+    personnel + "/88",
+    {
+      generation: roster.generation,
+      profile: { name, job_title, email, notify_all_swaps, profile_revision },
+      staffing: { ...permissions, role: "INACTIVE", effective_from: "2027-04-01" },
+    },
+    200,
+    "PATCH",
+  );
+  assert.equal(await role("2027-04"), "INACTIVE");
+  assert.equal(await role(month), "OTHER");
+  assert.equal((await api(path + "/official")).schedule[day][88], "DT");
 });

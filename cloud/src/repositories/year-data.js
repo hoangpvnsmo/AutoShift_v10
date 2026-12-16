@@ -8,7 +8,7 @@ export async function readYearData(
   const query = (sql) => db.prepare(sql).bind(year);
   const statements = [
     query("SELECT * FROM years WHERE year=?"),
-    query("SELECT employee_id,name FROM employee_profiles WHERE year=?"),
+    query("SELECT employee_id,name,display_order FROM employee_profiles WHERE year=?"),
     db
       .prepare("SELECT payload_json FROM settings WHERE workflow=?")
       .bind("calendar:" + year),
@@ -86,6 +86,7 @@ export async function readYearData(
     row,
     ctx,
     names,
+    displayOrder: report ? new Map(profiles.results.map(p=>[p.employee_id,p.display_order])) : undefined,
     published: published?.results,
     registrations: registrations?.results,
     core: JSON.parse(calendar.results[0]?.payload_json ?? "[]"),

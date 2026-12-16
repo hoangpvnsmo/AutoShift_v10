@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { getPlatformProxy } from "wrangler";
 
-export async function localD1(t) {
-  const dir = await mkdtemp(join(tmpdir(), "autoshift-test-"));
+export async function localD1(t, persistDir = null) {
+  const dir = persistDir ? resolve(persistDir) : await mkdtemp(join(tmpdir(), "autoshift-test-"));
+  if (persistDir) await mkdir(dir, { recursive: true });
 
   let platform;
 
@@ -14,11 +15,12 @@ export async function localD1(t) {
     try {
       await platform?.dispose();
     } finally {
-      await rm(dir, {
-        recursive: true,
-        force: true,
-        maxRetries: 5,
-      });
+      if (!persistDir)
+        await rm(dir, {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+        });
     }
   });
 

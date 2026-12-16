@@ -26,6 +26,9 @@ class QuietLog:
 
 
 def solve(payload):
+    if payload["workflow"] == "attendance":
+        from attendance import balance
+        return balance(payload["data"])
     from autoshift.rules import validate
     from autoshift.snapshots import restore_context, snapshot_from_data
     from autoshift.workflows.repair_inputs import code_start, LOCAL_TZ

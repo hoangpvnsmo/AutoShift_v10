@@ -16,7 +16,8 @@ export function liveRoster(base, delta, registrations) {
     );
     live[day] = { ...base[day], ...changes };
   }
-  const notes = {}, abroad = {};
+  const notes = {},
+    abroad = {};
   for (const r of registrations) {
     if (r.abroad != null && live[r.day]?.[r.employee_id] === r.code)
       abroad[r.day + ":" + r.employee_id] = Boolean(r.abroad);
@@ -45,7 +46,7 @@ export function dayInputs(day, staff, demands, holidays, rules) {
   };
 }
 
-export function boardChecks(days, schedule, rules, previous, following) {
+export function boardChecks(days, schedule, rules, previous, following, names = {}) {
   const issues = [],
     counts = {};
   const rows = [
@@ -84,10 +85,17 @@ export function boardChecks(days, schedule, rules, previous, following) {
     const n = ids.filter((i) => Object.hasOwn(duties, prior[i])).length;
     if (n < rules.partners) issue(day, shift, "overlap", `Gối ca ${n}/${rules.partners} người.`);
   }
+  function rest31(day, row) {
+    if (!prior) return;
+    const bad = assigned(row, 1).filter((i) => duties[prior[i]]?.includes("3"));
+    if (bad.length)
+      issue(day, 1, "rest_3_1", `Ca 3 sang ca 1: ${bad.map((i) => names[i] ?? "#" + i).join(", ")}.`);
+  }
   for (const { date, leader_ids, staffing } of days) {
     const row = schedule[date];
     counts[date] = [];
     if (!prior) issue(date, 0, "overlap", "Chưa có lịch ngày trước để kiểm tra gối ca.");
+    rest31(date, row);
     for (const shift of [1, 2, 3]) {
       const q = staffing[shift - 1];
       const ids = assigned(row, shift);
@@ -103,8 +111,11 @@ export function boardChecks(days, schedule, rules, previous, following) {
     }
     prior = row;
   }
-  if (next)
-    for (const shift of [1, 2, 3]) overlap(shiftDay(days.at(-1).date, 1), shift, assigned(next, shift));
+  if (next) {
+    const day = shiftDay(days.at(-1).date, 1);
+    for (const shift of [1, 2, 3]) overlap(day, shift, assigned(next, shift));
+    rest31(day, next);
+  }
   return {
     issues,
     counts,

@@ -125,6 +125,52 @@ test("Operating rules reject invalid numbers and preserve warnings at month boun
   );
 });
 
+test("rest_3_1 detects afternoon-to-night transitions across days and month boundaries", () => {
+  const days = ["2096-04-01", "2096-04-02"].map((d) => ({
+    date: d,
+    leader_ids: [1, 2, 3],
+    staffing: [1, 2, 3].map(() => ({ minimum: 0, exact: null, leaders: 0 })),
+  }));
+  const rules = { ...defaults, overlap: "off", leader: "off", staffing: "off" };
+  const roster = {
+    "2096-04-01": { 1: "1", 2: "3", 3: "1,3" },
+    "2096-04-02": { 1: "2", 2: "1,3", 3: "1" },
+  };
+  const checks = boardChecks(
+    days,
+    roster,
+    rules,
+    { 1: "3", 2: "2", 3: "OFF" },
+    { 1: "OFF", 2: "1", 3: "2" },
+    { 1: "An", 2: "Bình", 3: "Chi" },
+  );
+  assert.deepEqual(
+    checks.issues.map((i) => ({
+      day: i.day,
+      shift: i.shift,
+      rule: i.rule,
+      level: i.level,
+      message: i.message,
+    })),
+    [
+      { day: "2096-04-01", shift: 1, rule: "rest_3_1", level: "block", message: "Ca 3 sang ca 1: An." },
+      {
+        day: "2096-04-02",
+        shift: 1,
+        rule: "rest_3_1",
+        level: "block",
+        message: "Ca 3 sang ca 1: Bình, Chi.",
+      },
+      { day: "2096-04-03", shift: 1, rule: "rest_3_1", level: "block", message: "Ca 3 sang ca 1: Bình." },
+    ],
+  );
+  assert.equal(
+    boardChecks(days, roster, { ...rules, rest_3_1: "warn" }, { 1: "3" }, null).issues[0].level,
+    "warn",
+  );
+  assert.equal(boardChecks(days, roster, { ...rules, rest_3_1: "off" }, { 1: "3" }, null).issues.length, 0);
+});
+
 test("Report groups consecutive equal notes, applies manual overrides and keeps code filter local to details", () => {
   const base = {
     "2096-01-01": { 1: "CT" },

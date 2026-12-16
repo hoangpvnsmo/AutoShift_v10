@@ -1,4 +1,5 @@
-// AutoShift Cloud - Context Repository
+import { makeDraftContext } from "../services/years.js";
+import { otherAt } from "./other.js";
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -196,9 +197,52 @@ export function prepareDailyWrites(db, year, generation, rows) {
   return statements;
 }
 
-// Create a new year
+// Only a fresh draft inherits staff. Snapshot imports keep their own roster.
+export async function createDraftYear(db, year, actor) {
+  const context = makeDraftContext(year);
+  const previous = year - 1;
+  const last = previous + "-12-31";
+  const source = await db.prepare(`
+    SELECT y.generation,y.demo,d.staff_json,
+      (SELECT json_group_object(e.employee_id,e.name) FROM employees e
+       JOIN json_each(d.staff_json) j ON e.employee_id=CAST(j.key AS INTEGER)) AS names
+    FROM years y LEFT JOIN year_context_days d ON d.year=y.year AND d.day=?
+    WHERE y.year=?`).bind(last,previous).first();
+  if (!source) return createYearContext(db, year, context, actor);
+  if (!source.staff_json) throw new Error("Missing December staff");
 
-export async function createYearContext(db, year, context, actor) {
+  const names = JSON.parse(source.names);
+  for (const [id, person] of Object.entries(JSON.parse(source.staff_json))) {
+    if (!["SHIFT","ADMIN"].includes(person.role) ||
+        (person.ends_before && person.ends_before <= context.start)) continue;
+    if (!names[id]) throw new Error("Missing employee identity");
+    context.employees[id] = names[id];
+    const initial = { ...person, employee_id: Number(id), starts_on: context.start, ends_before: null };
+    for (const day of context.days) context.staff[day][id] = initial;
+    for (const month of Object.values(context.standard_work)) month[id] = null;
+  }
+  // Copy only annual contact fields. The insert trigger also rejects a concurrent rename.
+  const staff = JSON.stringify(context.employees);
+  const writes = [
+    db.prepare(`INSERT INTO write_guard(id,ok) SELECT 1,0 WHERE NOT EXISTS(
+      SELECT 1 FROM years WHERE year=? AND generation=? AND demo=?)`)
+      .bind(previous,source.generation,source.demo),
+    db.prepare(`INSERT INTO employee_profiles(year,employee_id,name,email,job_title,notify_all_swaps,standalone,display_order)
+      SELECT ?,CAST(j.key AS INTEGER),j.value,coalesce(p.email,''),coalesce(p.job_title,''),coalesce(p.notify_all_swaps,0),0,p.display_order
+      FROM json_each(?) j LEFT JOIN employee_profiles p ON p.year=? AND p.employee_id=CAST(j.key AS INTEGER)
+      UNION ALL
+      SELECT ?,employee_id,name,email,job_title,notify_all_swaps,1,display_order
+      FROM employee_profiles WHERE year=? AND ${otherAt("?")}
+      AND employee_id NOT IN (SELECT CAST(key AS INTEGER) FROM json_each(?))`)
+      .bind(year,staff,previous,year,previous,last,staff),
+    db.prepare(`INSERT INTO personnel_changes(year,employee_id,effective_from,payload_json,state,created_by)
+      SELECT year,employee_id,?,json_object('role','OTHER'),'applied',? FROM employee_profiles
+      WHERE year=? AND standalone=1`).bind(context.start,actor.username,year),
+  ];
+  return createYearContext(db, year, context, actor, writes, source.demo);
+}
+
+export async function createYearContext(db, year, context, actor, writes = [], demo = 0) {
   validateFullYear(year, context);
 
   if (!Number.isSafeInteger(actor?.id) || actor.id < 1 || !actor.username) {
@@ -214,11 +258,11 @@ export async function createYearContext(db, year, context, actor) {
       INSERT INTO years (
         year, context_json, generation, demo
       )
-      VALUES (?, ?, 0, 0)
+      VALUES (?, ?, 0, ?)
     `,
       )
-      .bind(year, baseJson),
-
+      .bind(year, baseJson, demo),
+    ...writes,
     ...prepareDailyWrites(db, year, 0, rows),
 
     db

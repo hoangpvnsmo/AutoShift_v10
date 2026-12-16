@@ -16,8 +16,9 @@ export function formatPersonnel(data, admin) {
       ...independent.map((p) => p.employee_id),
       ...profiles.filter(p => p.is_other).map(p => p.employee_id),
     ]),
-  ].sort((a, b) => a - b);
-
+  ];
+  const rank = id => directory.get(id)?.display_order ?? Number.MAX_SAFE_INTEGER;
+  ids.sort((a, b) => rank(a) - rank(b) || a - b);
   const people = ids.map((id) => {
     const profile = directory.get(id);
     const info = staff[id] || {};
@@ -107,10 +108,10 @@ export async function readPersonnel(db, year, month, user) {
         `
       SELECT
         employee_id, name, email,
-        job_title, notify_all_swaps, standalone,profile_revision, ${otherRole} AS is_other
+        job_title, notify_all_swaps, standalone,profile_revision,display_order, ${otherRole} AS is_other
       FROM employee_profiles
       WHERE year = ?
-      ORDER BY employee_id
+      ORDER BY display_order,employee_id
     `,
       )
       .bind(day, year),
@@ -138,6 +139,9 @@ export async function readPersonnel(db, year, month, user) {
       FROM users
       ORDER BY id
     `),
+      db.prepare(`SELECT e.employee_id AS id,e.name,
+        EXISTS(SELECT 1 FROM employee_profiles p WHERE p.employee_id=e.employee_id AND p.year=?) AS in_year
+        FROM employees e ORDER BY e.employee_id`).bind(year),
     );
   }
 
@@ -165,6 +169,7 @@ export async function readPersonnel(db, year, month, user) {
   );
   return {
     ...result,
+    ...(admin ? {directory:results[4].results, order:results[1].results.map(p=>p.employee_id)} : {}),
     year,
     month,
     generation: row.generation,
@@ -264,6 +269,11 @@ export async function createDraftPersonnel(db, year, person, actor) {
   const version = [year, row.generation];
 
   const statements = [
+    // Explicit choice of a returning person. A stale suggestion must never
+    // attach a new hire to an existing ID, even with identical names.
+    db.prepare(`INSERT INTO write_guard(id,ok)
+      SELECT 1,0 WHERE EXISTS(SELECT 1 FROM employees WHERE employee_id=?)<>?`)
+      .bind(id,Number(person.reuse === true)),
     // A reused ID must not silently give a different person access to this year.
     db.prepare(`INSERT INTO write_guard(id,ok)
       SELECT 1, CASE WHEN ${guard} AND NOT EXISTS(
@@ -543,9 +553,12 @@ export async function updatePersonnelProfile(db, year, id, profile, actor) {
     `,
       )
       .bind(year, id),
+    db.prepare(`UPDATE users SET name=? WHERE employee_id=? AND name<>?
+      AND changes()=1`)
+      .bind(profile.name, id, profile.name),
   ]);
 
-  if (updated.meta.changes === 1) {
+  if (updated.meta.changes >= 1) {
     return {
       status: "ok",
       profile: true,

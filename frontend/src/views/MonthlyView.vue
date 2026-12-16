@@ -169,7 +169,6 @@ async function startRepair() {
       <div class="panel-toolbar">
         <h2>Kế hoạch tháng</h2>
         <MonthPicker all-years />
-        <button class="button" @click="navigate('settings')">Cấu hình</button>
         <button
           class="button push-right"
           @click="

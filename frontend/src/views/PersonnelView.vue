@@ -2,13 +2,15 @@
 import { computed, reactive, ref } from "vue";
 import {
   Clock3,
+  Download,
+  GripVertical,
   Pencil,
   Search,
   Star,
   Trash2,
   UserRoundPlus,
 } from "lucide-vue-next";
-import { api } from "../api";
+import { api, saveExcel } from "../api";
 import { admin, fail, notify, roleLabels, state } from "../state";
 import type { Person, PersonnelData } from "../types";
 import Modal from "../components/Modal.vue";
@@ -18,8 +20,25 @@ const { data } = usePersonnel();
 const search = ref("");
 const filter = ref("all");
 const dialog = ref(false);
+const exportDialog = ref(false);
+const exportFiltered = ref(true);
 const busy = ref(false);
 const editing = ref<Person>();
+const reuseId = ref(0);
+const directory = computed(() => data.value?.directory ?? []);
+const available = computed(() => directory.value.filter(p => !p.in_year));
+const nextId = computed(() => (directory.value.at(-1)?.id ?? 0) + 1);
+const existingLogin = computed(() => !editing.value && !!reuseId.value &&
+  data.value?.accounts.some(a => a.employee_id === reuseId.value));
+
+function chooseIdentity() {
+  const selected = available.value.find(p => p.id === reuseId.value);
+  form.employee_id = selected?.id ?? nextId.value;
+  form.name = selected?.name ?? "";
+  login.access_email = "";
+  login.role = "employee";
+}
+
 let originalStaffing = "";
 let editingGeneration: number | undefined;
 let editingPeriod: Pick<PersonnelData, "year" | "month"> | undefined;
@@ -47,9 +66,115 @@ const people = computed(
           `${p.id} ${p.name} ${p.job_title || ""} ${p.email || ""}`
             .toLocaleLowerCase("vi")
             .includes(search.value.toLocaleLowerCase("vi")),
-      )
-      .sort((a, b) => a.id - b.id) || [],
+      ) || [],
 );
+const sorting = ref<{year:number; expected:number[]; order:number[]}>();
+const exportColumns = computed(() => {
+  const cols: {
+    key: string;
+    label: string;
+    value: (p: Person) => string | number;
+  }[] = [
+    { key: "id", label: "ID", value: (p) => p.id },
+    { key: "name", label: "Họ và tên", value: (p) => p.name },
+    { key: "job_title", label: "Chức danh", value: (p) => p.job_title || "" },
+    { key: "role", label: "Hình thức đi ca", value: (p) => roleLabels[p.role] || p.role },
+    { key: "leader", label: "Phụ trách", value: (p) => (["INACTIVE", "OTHER"].includes(p.role) ? "" : p.leader ? "Có" : "") },
+    { key: "can_night", label: "Ca đêm", value: (p) => (["INACTIVE", "OTHER"].includes(p.role) ? "" : p.can_night ? "Có" : "") },
+    { key: "can_morning", label: "Ca ngày", value: (p) => (["INACTIVE", "OTHER"].includes(p.role) ? "" : p.can_morning ? "Có" : "") },
+    { key: "can_afternoon", label: "Ca chiều", value: (p) => (["INACTIVE", "OTHER"].includes(p.role) ? "" : p.can_afternoon ? "Có" : "") },
+    { key: "admin_support", label: "Hỗ trợ thường", value: (p) => (["INACTIVE", "OTHER"].includes(p.role) ? "" : p.admin_support ? "Có" : "") },
+    { key: "admin_holiday_support", label: "Hỗ trợ lễ", value: (p) => (["INACTIVE", "OTHER"].includes(p.role) ? "" : p.admin_holiday_support ? "Có" : "") },
+    { key: "starts_on", label: "Hiệu lực từ", value: (p) => p.starts_on || "" },
+  ];
+  if (admin.value) {
+    const accountOf = (p: Person) => data.value?.accounts.find((a) => a.employee_id === p.id);
+    const appRoles: Record<string, string> = { admin: "Quản lý", employee: "Nhân viên", viewer: "Chỉ xem" };
+    cols.push(
+      { key: "email", label: "Email nhận thông báo", value: (p) => p.email || "" },
+      { key: "notify_all_swaps", label: "Nhận tất cả đổi ca", value: (p) => (p.notify_all_swaps ? "Có" : "") },
+      { key: "access_email", label: "Email Zero Trust", value: (p) => accountOf(p)?.access_email || "" },
+      {
+        key: "account_role",
+        label: "Quyền tài khoản",
+        value: (p) => {
+          const a = accountOf(p);
+          return a ? (appRoles[a.role] || a.role) + (a.active ? "" : " (Khóa)") : "";
+        },
+      },
+    );
+  }
+  return cols;
+});
+const selectedCols = ref<string[]>([
+  "id",
+  "name",
+  "job_title",
+  "role",
+  "leader",
+  "can_night",
+  "can_morning",
+  "can_afternoon",
+  "starts_on",
+]);
+function openExport() {
+  const valid = new Set(exportColumns.value.map((c) => c.key));
+  selectedCols.value = selectedCols.value.filter((k) => valid.has(k));
+  if (!selectedCols.value.length) selectedCols.value = ["id", "name", "job_title", "role"];
+  exportFiltered.value = true;
+  exportDialog.value = true;
+}
+async function runExport() {
+  const cols = exportColumns.value.filter((c) => selectedCols.value.includes(c.key));
+  if (!cols.length) return;
+  const list = exportFiltered.value ? people.value : data.value?.people || [];
+  busy.value = true;
+  try {
+    const { writePersonnel } = await import("../excel");
+    const bytes = await writePersonnel(
+      `Danh sách nhân sự · Tháng ${state.month.slice(5)}/${state.year} · ${list.length} người`,
+      cols.map((c) => c.label),
+      list.map((p) => cols.map((c) => c.value(p))),
+    );
+    saveExcel(bytes, `AutoShift-Nhan-su-${state.month}.xlsx`);
+    exportDialog.value = false;
+  } catch (e) {
+    fail(e);
+  } finally {
+    busy.value = false;
+  }
+}
+const names = computed(() => new Map(directory.value.map(p => [p.id,p.name])));
+const dragged = ref<number>();
+function startSorting() {
+  const current = data.value;
+  if (current?.order) sorting.value = {
+    year:current.year, expected:current.order, order:[...current.order],
+  };
+}
+function move(from:number | undefined, to:number) {
+  const order = sorting.value?.order;
+  if (!order || busy.value || from == null || to < 0 || to >= order.length || from === to) return;
+  order.splice(to,0,...order.splice(from,1));
+}
+async function saveOrder() {
+  if (!sorting.value || busy.value) return;
+  const {year,expected,order} = sorting.value;
+  busy.value = true;
+  try {
+    await api("/years/"+year+"/personnel-order","PUT",{expected,order});
+    sorting.value = undefined;
+    state.refresh++;
+    notify("Đã lưu thứ tự nhân sự năm "+year);
+  } catch(e) {
+    fail(e);
+    state.refresh++;
+    sorting.value = undefined;
+  } finally {
+    busy.value = false;
+  }
+}
+
 function staffingPayload() {
   return {
     effective_from: form.effective_from,
@@ -83,14 +208,9 @@ function edit(person?: Person) {
     active: linked.value?.active ?? 1,
   });
   editing.value = person;
-  const nextId =
-    Math.max(
-      0,
-      ...(data.value?.people.map((p) => p.id) || []),
-      ...(data.value?.pending.map((p) => p.person.employee_id) || []),
-    ) + 1;
+  reuseId.value=0;
   Object.assign(form, {
-    employee_id: person?.id || nextId,
+    employee_id: person?.id || nextId.value,
     name: person?.name || "",
     email: person?.email || "",
     job_title: person?.job_title || "",
@@ -172,7 +292,7 @@ async function savePerson() {
     const saved = await api<{
       profile: boolean;
       schedule: "pending" | "applied" | "unchanged";
-    }>(`/years/${state.year}/personnel`, "POST", { ...form, account });
+    }>(`/years/${state.year}/personnel`, "POST", { ...form, reuse: !!reuseId.value, account });
     dialog.value = false;
     state.refresh++;
     notify(
@@ -219,7 +339,13 @@ async function remove(id: number) {
             {{ label }}
           </option></select
         ><span class="muted push-right">{{ people.length }} người</span>
+        <button class="button" :disabled="!data?.people.length" @click="openExport">
+          <Download :size="15" />Xuất Excel
+        </button>
         <div v-if="admin" class="actions">
+          <button class="button" :disabled="(data?.order?.length ?? 0) < 2" @click="startSorting">
+            <GripVertical :size="15" />Sắp xếp
+          </button>
           <button class="button primary" @click="edit()">
             <UserRoundPlus :size="16" />Thêm nhân sự
           </button>
@@ -360,16 +486,22 @@ async function remove(id: number) {
       ><form class="person-editor" @submit.prevent="savePerson">
         <strong>Thông tin cá nhân</strong>
         <div class="form-grid">
+          <label v-if="!editing && available.length">Nhân sự
+            <select v-model="reuseId" @change="chooseIdentity">
+              <option :value="0">Người mới</option>
+              <option v-for="p in available" :key="p.id" :value="p.id">{{p.name}} · #{{p.id}}</option>
+            </select>
+          </label>
           <label
             >ID nhân sự<input
               v-model.number="form.employee_id"
-              :readonly="!!editing"
+              readonly
               type="number"
               min="1"
               required /></label
           ><label
             >Họ và tên<input
-              v-model="form.name"
+              v-model="form.name" :readonly="!!reuseId"
               required
               maxlength="120" /></label
           ><label
@@ -393,12 +525,13 @@ async function remove(id: number) {
           báo tất cả lần đổi ca chính thức</label
         >
         <p class="form-hint">
-          Hồ sơ áp dụng cho năm {{ state.year }}. Chức danh không thay đổi quyền
+          ID và họ tên dùng chung mọi năm. Chức danh và email thông báo áp dụng cho năm {{ state.year }}. Chức danh không thay đổi quyền
           đăng nhập hay quyền phụ trách ca. Gửi email khi quản lý bật thông báo
           trong Cấu hình.
         </p>
         <strong>Tài khoản ứng dụng</strong>
-        <div class="form-grid">
+        <p v-if="existingLogin" class="form-hint">Giữ nguyên tài khoản đã liên kết.</p>
+        <div v-else class="form-grid">
           <label>Email đăng nhập Zero Trust
             <input v-model.trim="login.access_email" type="email" maxlength="254"
               :required="!!linked" :readonly="self" placeholder="Để trống nếu chưa cấp" />
@@ -481,14 +614,116 @@ async function remove(id: number) {
       </form></Modal
     >
 
+    <Modal v-if="sorting" :title="'Sắp xếp nhân sự · '+sorting.year" @close="!busy && (sorting = undefined)">
+      <p class="order-help">Kéo thả hoặc dùng mũi tên để đổi thứ tự cho cả năm. Lịch trực giữ nguyên.</p>
+      <ol class="order-list">
+        <li v-for="(id,i) in sorting.order" :key="id" :draggable="!busy"
+          @dragstart="dragged=i; $event.dataTransfer?.setData('text/plain', String(id))"
+          @dragend="dragged=undefined" @dragover.prevent @drop.prevent="move(dragged,i); dragged=undefined">
+          <GripVertical :size="16" /><span>{{ names.get(id) }} · #{{id}}</span>
+          <button class="icon-button" :aria-label="'Đưa lên '+names.get(id)" :disabled="busy || !i" @click="move(i,i-1)">↑</button>
+          <button class="icon-button" :aria-label="'Đưa xuống '+names.get(id)" :disabled="busy || i===sorting.order.length-1" @click="move(i,i+1)">↓</button>
+        </li>
+      </ol>
+      <div class="dialog-footer">
+        <button class="button" :disabled="busy" @click="sorting=undefined">Hủy</button>
+        <button class="button primary" :disabled="busy" @click="saveOrder">Lưu thứ tự</button>
+      </div>
+    </Modal>
+
+    <Modal v-if="exportDialog" title="Xuất Excel nhân sự" @close="exportDialog = false">
+      <div class="export-dialog">
+        <div v-if="people.length !== data?.people.length" class="export-scope">
+          <label class="checkbox-line">
+            <input v-model="exportFiltered" type="radio" :value="true" />
+            <span>Theo bộ lọc hiện tại ({{ people.length }} người)</span>
+          </label>
+          <label class="checkbox-line">
+            <input v-model="exportFiltered" type="radio" :value="false" />
+            <span>Toàn bộ danh sách ({{ data?.people.length }} người)</span>
+          </label>
+        </div>
+        <div class="export-head">
+          <span>Chọn cột cần xuất ({{ selectedCols.length }}/{{ exportColumns.length }})</span>
+          <div class="export-quick">
+            <button
+              type="button"
+              class="button small"
+              @click="selectedCols = exportColumns.map((c) => c.key)"
+            >
+              Chọn hết
+            </button>
+            <button type="button" class="button small" @click="selectedCols = ['id', 'name']">
+              Bỏ chọn
+            </button>
+          </div>
+        </div>
+        <div class="export-cols">
+          <label v-for="col in exportColumns" :key="col.key" class="checkbox-line">
+            <input v-model="selectedCols" type="checkbox" :value="col.key" />
+            <span>{{ col.label }}</span>
+          </label>
+        </div>
+        <div class="dialog-footer">
+          <button type="button" class="button" @click="exportDialog = false">Hủy</button>
+          <button
+            type="button"
+            class="button primary"
+            :disabled="busy || !selectedCols.length || (exportFiltered ? !people.length : !data?.people.length)"
+            @click="runExport"
+          >
+            <Download :size="15" />Xuất tệp
+          </button>
+        </div>
+      </div>
+    </Modal>
   </section>
 </template>
 
 <style scoped>
+.order-help,.order-list { padding: 0 16px; }
+.order-list { max-height: 55vh; overflow: auto; }
+.order-list li { display:flex; align-items:center; gap:8px; padding:5px; border-bottom:1px solid var(--line); cursor:grab; }
+.order-list li:hover { background:var(--primary-soft); }
+.order-list span { flex:1; }
 .person-editor label {
   margin: 8px 0;
 }
 .person-editor input[readonly] {
   background: var(--primary-soft);
+}
+.export-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.export-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.export-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.export-quick {
+  display: flex;
+  gap: 6px;
+}
+.export-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+.export-dialog .checkbox-line {
+  margin: 0;
+  font-size: 0.9rem;
+  cursor: pointer;
 }
 </style>

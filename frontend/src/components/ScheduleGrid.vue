@@ -12,7 +12,7 @@ const props = defineProps<{
   hints?: Record<string, string>;
 }>();
 const emit = defineEmits<{
-  cell: [person: Person, day: string, code: string | undefined];
+  cell: [person: Person, day: string, code: string | undefined, anchor: DOMRect];
 }>();
 const groups = computed(() =>
   (["SHIFT", "ADMIN", "OTHER"] as const).map(role => ({
@@ -218,6 +218,7 @@ function cell(person: Person, day: string) {
                   person,
                   day.date,
                   data.schedule[day.date]?.[person.id],
+                  ($event.currentTarget as HTMLElement).getBoundingClientRect(),
                 )
               "
             >

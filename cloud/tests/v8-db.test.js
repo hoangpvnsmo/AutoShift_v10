@@ -1,3 +1,4 @@
+import { planningRoute } from "../src/routes/planning.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -176,6 +177,10 @@ async function exerciseRoutes(db) {
     viewer,
   );
   assert.equal(live.schedule[day][1], "CT");
+  const readTime = user => planningRoute(new Request("https://example.invalid/api/attendance/2096-02"),{DB:db},{email:user.username+"@example.invalid"},null,(v,status=200)=>Response.json(v,{status}));
+  assert.equal((await readTime(viewer)).status,403);
+  const time=await (await readTime(admin)).json();
+  assert.equal(time.people.find(p=>p.id===1).source.at(-1),"CT");
   assert.equal(live.notes[day + ":1"], "Training");
   assert.equal(live.employees[0].name, "Test C");
   assert.equal(live.statistics[0].basic_work, 3);
@@ -310,4 +315,8 @@ async function exerciseRoutes(db) {
     12,
   );
   assert.ok((await route("/events")).some((e) => e.action === "Hủy OT"));
+  await route(base+"/personnel-order","PUT",{expected:[1,2],order:[2,1]});
+  const sortedReport=await route(base+"/reports");
+  assert.deepEqual(sortedReport.annual.map(r=>r.employee_id),[2,1]);
+  assert.deepEqual(sortedReport.people.map(r=>r.id),[2,1]);
 }

@@ -249,3 +249,114 @@ Nghiệm thu bằng tình huống nghiệp vụ đại diện và xác nhận qu
 Đã bỏ tab Tổng hợp CT và ĐT cùng mã sắp xếp riêng trong ReportsView.vue. Giữ số ngày ở Chi tiết, file Excel V9 vẫn có ba trang tính. WorkTracking.vue chỉ hiển thị số đợt CT và ĐT. Cột họ tên và chức danh có chiều rộng tối thiểu tương ứng 170 px và 114 px, tự mở rộng theo nội dung và luôn giữ một dòng. Hai cột Công tác và Đào tạo chỉ ghi số lần tham gia. Không sửa API hay D1 trong lần tinh chỉnh này.
 
 Build đạt. Chạy work-events.test.js và excel.test.js đạt 10/10, không có lỗi. Đã bổ sung kiểm tra đếm một đợt nhiều ngày. Sau khi khôi phục chiều rộng, build đạt. Đã kiểm tra trên Chrome demo với một và năm sự kiện, tên và chức danh dài cùng thao tác cuộn ngang 400 px. Các cột cố định không chồng lên nhau.
+
+## Chấm công tháng và trực lễ (V10, Admin)
+
+### 1. Đối chiếu
+V8 dùng công chuẩn trong cân đối năm và OT. Phân hệ này tính công riêng theo tháng từ lịch chính thức sau sửa của V10. Không cập nhật lịch, công chuẩn năm, OT, đổi ca hoặc thuật toán xếp lịch.
+
+### 2. Cách hoạt động
+- Số ô ca và dấu + phải bằng số ngày thứ Hai đến thứ Sáu trừ lễ, nghỉ bù trong tuần và P. Không có ca kép. 1, 2, 3 hiển thị C3, C2, C1. Ca 1,3 ưu tiên giữ 1. BKD được xử lý như OFF. Dấu + và L chỉ vào ngày thường. Chọn bù riêng nếu lễ trùng cuối tuần.
+- Mỗi người có một L cho mỗi ngày lễ hoặc nghỉ bù trong tuần. L của người trực hoặc có P ưu tiên ngày gần kỳ lễ. Định biên tối thiểu theo ngày và ca. Để hạn chế phát sinh ca thiếu căn cứ, trần từng ca là số trực gốc hoặc mức tối thiểu nếu cao hơn. OTHER và chức danh KSTS, tập sự không được bố trí ca trực.
+- Solver đưa ra đề xuất. Admin phải đối chiếu các thay đổi với hồ sơ thực tế trước khi xác nhận lưu hoặc xuất. Hệ thống không tự xác minh chứng từ. Kiểm tra lại ở Worker khi lưu. Bảng đêm lấy C3 sau cân đối. Trực lễ lấy ca gốc, kể cả ca kép và tăng cường, không lấy từ bảng cân đối.
+
+### 3. Tệp thay đổi
+- solver/attendance.py và solver/runner.py tạo mô hình CP-SAT riêng và điều phối qua runner hiện tại.
+- cloud/src/repositories/attendance.js kiểm tra, đọc và lưu. cloud/src/repositories/solver.js nhận và trả việc. cloud/src/routes/planning.js kiểm tra quyền. cloud/src/routes/bootstrap.js tách việc chấm công khỏi màn hình kết quả xếp lịch.
+- frontend/src/App.vue, state.ts, types.ts thêm điều hướng. views/AttendanceView.vue hiển thị và sửa. attendance.ts quy đổi và tổng hợp. attendance-excel.ts xuất hai mẫu. api.ts dùng chung tải file. frontend/tsconfig.json cho phép import TypeScript trực tiếp để dùng chung trong kiểm thử Node.
+- cloud/tests/attendance.test.js, cloud/tests/v8-db.test.js và frontend/tests/planning.mjs kiểm tra Solver, D1, quyền, Excel và kết xuất Vue.
+
+### 4. Kiểm thử local
+Trong cloud, npm.cmd test đạt 73/73, lỗi 0. npm.cmd run test:solver đạt 1/1, lỗi 0 với Annual, Year Balance, Replan, Repair, Tết Repair. Kịch bản Tết Repair có RESIDUAL_REMAINS. Dữ liệu giả lập, D1 tạm.
+
+### 5. Build
+Trong frontend, npm.cmd run build thành công. Vite cảnh báo dung lượng ExcelJS, thư viện được tải khi cần xuất file.
+
+### 6. Dữ liệu
+cloud/migrations/0012_attendance.sql thêm một bảng attendance, khóa tháng, phiên bản chống ghi đè, cấu hình, bảng công cuối đã lưu và người cập nhật. D1 local mới cần chạy migration. Không có bước công bố. Kết quả Solver tạm trong jobs được dọn khi lưu hoặc chạy lại. Không có bảng riêng cho công lễ hoặc công đêm. Chưa triển khai remote.
+
+### 7. Giới hạn
+Chỉ lưu khi Admin bấm Lưu. Đổi tháng hoặc đóng trang trước khi lưu có thể mất chỉnh sửa. Tự động chấm tính lại từ lịch chính thức. Cần runner V10 đang chạy để tự động chấm. Giới hạn giải 20 giây, phân biệt hết thời gian với vô nghiệm. Chấm an toàn để sau. Kiểm thử Vue bằng renderer, chưa nghiệm thu trực quan trên trình duyệt hoặc bản in Excel. Biểu mẫu dựng lại từ mẫu đã cung cấp, không chép danh sách người thật.
+
+### 8. Nghiệm thu
+1. Đăng nhập Admin trên môi trường thử có tháng đã công bố. Chọn Chấm công, Cấu hình, chọn lễ và ngày bù. Đổi thứ tự ở Nhân sự → Sắp xếp. Tự động chấm rồi kiểm tra cột Lệch bằng 0 và rà ô vàng bằng cách di chuột xem mã gốc.
+2. Thử sửa thiếu một công, Kiểm tra phải báo sai. Sửa lại, xác nhận Lưu, mở lại tháng và đối chiếu lịch chính thức. Xuất hai sheet thời gian và ca đêm, đối chiếu dấu + ca đêm với C3.
+3. Chọn Chấm công lễ, đặt tên, thêm các ngày khác tháng trong năm, lấy lịch chính thức. Với 8 giờ mỗi ca, ca 1,3 phải ra 16 giờ. Sửa giờ, ghi chú, kiểm tra tổng ngày và tổng đợt. Mở Excel xem ba sheet, chỉ Trực ca điền sẵn nhân sự.
+
+### 9. Bước tiếp theo
+Nghiệm thu dữ liệu thử và xem trước bản in hai mẫu trước khi cân nhắc triển khai Cloudflare.
+
+## Định danh nhân sự xuyên năm (0013)
+
+### 1. Nghiệp vụ
+V8 trong autoshift_web/profiles.py quản lý hồ sơ theo năm và tách thông tin liên hệ khỏi Solver. V10 giữ khóa (year, employee_id) của hồ sơ nhưng cấp một ID chung cho mỗi người.
+
+### 2. Cách dùng và đồng bộ
+- Trong Nhân sự → Thêm nhân sự, chọn Người mới hoặc chọn lại người đã có ở năm khác. ID chỉ đọc. Gợi ý lấy từ danh mục toàn hệ thống. Nếu hai Admin cùng lấy một ID mới, lần lưu sau bị từ chối, cần tải lại danh sách.
+- ID và tên dùng chung. Đổi tên cập nhật tên hiển thị ở các hồ sơ năm và tài khoản liên kết, tăng profile_revision của hồ sơ bị đổi. Tên trên báo cáo lịch sử có thể đổi theo. Chức danh và email thông báo giữ riêng từng năm. Email Zero Trust, quyền, lịch và số công đã lưu không bị sửa theo tên.
+- Muốn tạm ra khỏi ca nhưng vẫn làm việc thì dùng OTHER. Dùng INACTIVE khi không hoạt động. Đổi lại hình thức trên hồ sơ cũ khi quay lại trong năm. Áp dụng Replan khi có thay đổi đang chờ. Không suy ra tình trạng đăng nhập từ INACTIVE nội bộ của Solver.
+
+### 3. Tệp chính
+- cloud/migrations/0013_employees.sql thêm danh mục, ràng buộc và chuyển khóa thành viên CT–ĐT sang ID.
+- cloud/src/repositories/personnel.js, personnel-edit.js, accounts.js bảo vệ thao tác tạo, liên kết và cập nhật. work-events.js dùng ID ổn định. cloud/tools/import-v8.js bổ sung định danh khi V8 chỉ có tên trong context.
+- frontend/src/views/PersonnelView.vue và frontend/src/types.ts bổ sung lựa chọn trong form cũ. frontend/tests/planning.mjs kiểm tra form.
+- cloud/tests/employee-migration.test.js và cloud/tests/personnel-edit-db.test.js kiểm tra dữ liệu cũ, lỗi trùng ID, sửa tên, quyền liên kết và hiệu lực theo tháng.
+
+### 4. Kiểm thử
+npm.cmd test tại cloud đạt 76/76, lỗi 0. npm.cmd run test:solver đạt 1/1 gồm Annual, Year Balance, Replan, Repair, Tết Repair và kiểm tra khôi phục snapshot. Tết Repair trả RESIDUAL_REMAINS trong kịch bản thử. Đã chạy lại ca tích hợp xuyên năm sau khi bổ sung kiểm tra INACTIVE và đổi tên qua API hồ sơ. npm.cmd run test:accounts tại frontend đạt với Vue renderer.
+
+### 5. Build
+npm.cmd run build tại frontend thành công. Vite còn cảnh báo kích thước thư viện ExcelJS.
+
+### 6. Migration và an toàn dữ liệu
+Chạy theo thứ tự migration đến 0013. Chỉ thêm employees(employee_id, employee_code, name) cho định danh. employee_code để trống nếu không dùng. Giữ các bảng cũ, dùng trigger để đồng bộ và kiểm tra liên kết. Không đổi thuật toán Solver.
+Đã kiểm tra migration trên D1 local tạm và nâng cấp schema cũ bằng SQLite giả lập. Trước khi triển khai thật cần sao lưu, đối chiếu ID, tên, tài khoản, khóa sự kiện trên bản sao. Nếu cùng ID mang nhiều tên giữa các hồ sơ, liên kết tài khoản không khớp hoặc có nhiều tài khoản cho một ID thì dừng để đối chiếu. Không tự ghép người theo tên.
+
+### 7. Giới hạn
+Không phát hiện chắc chắn hai người trùng cả ID lẫn tên trong dữ liệu cũ. Không tự hợp nhất người có nhiều ID. ID cố định không thay thế việc đối chiếu danh tính trước khi mở quyền đổi ca thật. Chưa kiểm tra dữ liệu thật, chưa deploy. Giữ giới hạn thêm trực tiếp người đi ca trong năm đã khóa, hiệu lực đầu tháng và thao tác khóa tài khoản riêng.
+
+### 8. Nghiệm thu
+Tạo hai năm thử ở trạng thái nháp, thêm người vào năm đầu và chọn lại ở năm sau. Kiểm tra cùng ID, chỉ một tài khoản. Đặt chức danh khác nhau, nhập CT thủ công, đổi tên ở năm sau rồi xem lại cả hai năm và CT–ĐT. Chuyển OTHER sang INACTIVE rồi trở lại OTHER ở hai tháng khác nhau. Kiểm tra tháng trước, trong và sau thay đổi.
+
+### 9. Tiếp theo
+Nghiệm thu dữ liệu thử và rà soát xung đột trên bản sao được phép sử dụng trước khi nâng cấp D1 thật.
+
+## Tự động kế thừa nhân sự khi tạo năm nháp
+
+1. V8 giữ hồ sơ riêng từng năm. V10 dùng chung ID, tên và tài khoản. Khi tạo năm không nhập tệp, lấy nhân sự đã có hiệu lực ngày 31/12 năm liền trước.
+2. Kế thừa SHIFT và ADMIN cùng các quyền đi ca, phụ trách, hỗ trợ. OTHER được ghi nhận riêng từ 01/01 và không vào Solver. Bỏ qua INACTIVE và thay đổi còn chờ Replan. Giữ chức danh, email nhận thông báo và tùy chọn nhận mọi thông báo đổi ca. Không sao chép lịch, đăng ký, OT, chấm công hay công chuẩn. Năm kế thừa từ demo vẫn là demo.
+3. cloud/src/index.js điều phối API tạo năm. cloud/src/repositories/context.js chuẩn bị nhân sự và ghi cùng giao dịch D1 với dữ liệu năm. frontend/src/views/AnnualView.vue cập nhật hướng dẫn trong hộp thoại cũ. cloud/tests/personnel-edit-db.test.js kiểm tra chuyển năm.
+4. npm.cmd test trong cloud đạt 77/77, lỗi 0, gồm năm nhuận 366 ngày, thiếu năm trước, tạo trùng, giữ ID và tài khoản, thay đổi chức danh độc lập, loại người nghỉ và không áp dụng trước Replan.
+5. npm.cmd run build trong frontend đạt, còn cảnh báo dung lượng ExcelJS.
+6. Không thêm migration. Cần schema đến 0013.
+7. Chỉ khởi tạo một lần. Năm đã tạo không tự cập nhật khi hồ sơ năm trước thay đổi. Nếu thiếu năm liền trước thì tạo nháp trống. Nhập JSON vẫn dùng dữ liệu trong tệp.
+8. Nghiệm thu bằng cách tạo năm kế tiếp không chọn tệp, đối chiếu Nhân sự tháng 01 với tháng 12 cũ. Sửa chức danh năm mới và kiểm tra năm cũ vẫn giữ chức danh cũ.
+9. Kiểm tra các thay đổi đang chờ Replan trước khi tạo năm. Cấu hình giờ ca, công chuẩn và định biên cho năm mới trước khi chạy Annual.
+
+## Thứ tự hiển thị theo năm (0014)
+
+1. V8 quản lý lịch theo mã nhân sự. Thứ tự quản lý mới tách khỏi ID, dữ liệu Solver và thứ tự bảng lịch trực.
+2. Admin vào Nhân sự → Sắp xếp, kéo thả hoặc dùng mũi tên rồi Lưu thứ tự. Hộp thoại dùng toàn bộ hồ sơ của năm kể cả khi bảng đang lọc. Worker kiểm tra đủ ID, từ chối danh sách lỗi thời, ghi nhật ký và cập nhật trong cùng giao dịch. Không tăng generation hoặc sửa mã công.
+3. Các tệp chính được cập nhật theo chức năng
+   - cloud/src/routes/catalog.js và repositories/personnel.js kiểm tra và lưu thứ tự. repositories/context.js kế thừa khi tạo năm. cloud/tools/import-v8.js tương thích schema V8.
+   - cloud/src/repositories/year-data.js, work-events.js, attendance.js và cloud/src/services/reports.js áp dụng cho thống kê và chấm công.
+   - frontend/src/views/PersonnelView.vue, AttendanceView.vue, frontend/src/types.ts, attendance.ts, work-events.ts xử lý giao diện và sắp xếp. Bỏ thứ tự riêng trong cấu hình chấm công.
+   - frontend/tests/planning.mjs và cloud/tests/{attendance.test.js,v8-db.test.js} kiểm tra giao diện, API, kế thừa, bảng và Excel.
+4. npm.cmd test trong cloud đạt 77/77, lỗi 0. npm.cmd run test:accounts trong frontend đạt với Vue renderer, gồm kéo thả và mũi tên. Kiểm tra lại tệp Excel thời gian, đêm, lễ và lịch chính thức bằng ExcelJS.
+5. npm.cmd run build đạt. Vite cảnh báo kích thước gói ExcelJS.
+6. cloud/migrations/0014_display_order.sql thêm employee_profiles.display_order. Khởi tạo theo ID, hồ sơ mới mặc định cuối danh sách. Không tạo bảng mới. Mới áp dụng D1 local tạm.
+7. Theo dõi CT–ĐT lấy thứ tự của năm cuối khoảng lọc. Người thiếu hồ sơ năm đó xếp cuối theo ID. Mở lại bảng công cũ sẽ dùng thứ tự năm, bỏ qua thứ tự tháng cũ. Năm đã tạo giữ thứ tự riêng.
+8. Nghiệm thu bằng cách đưa người ID lớn lên đầu, lưu và mở lại Nhân sự, Thống kê, Chấm công. So sánh Excel chấm công với Excel lịch chính thức. Kiểm tra lịch trực vẫn giữ nhóm và ID như trước.
+9. Nghiệm thu thao tác kéo thả trên trình duyệt trước khi triển khai remote.
+
+## Tinh gọn thao tác lịch
+
+1. Giữ quy trình đổi ca, sửa mã và kiểm tra trước khi lưu của V10. Mã 1,3 vẫn hợp lệ.
+2. Trên lịch dự kiến đủ điều kiện hoặc lịch chính thức, bấm ô để xem thao tác được phép. Đổi ca chọn sẵn ô đầu. Sửa ô mở lại biểu mẫu hiện có. Đăng ký vẫn theo luồng cũ.
+3. frontend/src/components/operations/CalendarBoard.vue quản lý thao tác và chú thích. ScheduleGrid.vue và Modal.vue truyền vị trí ô và đặt hộp thoại. views/MonthlyView.vue bỏ nút Cấu hình, views/AnnualView.vue sửa tiêu đề, App.vue đổi biểu tượng Chấm công. frontend/tests/planning.mjs thêm cellActionsUi.
+4. Vue renderer chạy 4 tình huống đạt 4, lỗi 0, gồm Admin ở hai lịch, nhân viên và người xem.
+5. Build frontend thành công, còn cảnh báo kích thước ExcelJS. Git diff --check đạt.
+6. Không thay đổi D1, API hay Solver.
+7. Chưa kiểm tra trực quan vị trí hộp thoại trên trình duyệt.
+8. Bấm ô ở sát mép bảng, kiểm tra đóng bằng Esc, chọn Đổi ca và thử mở Sửa ô ở một ngày CT.
+9. Nghiệm thu giao diện trước khi triển khai.

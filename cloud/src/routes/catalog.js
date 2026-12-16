@@ -14,12 +14,7 @@ import { annualTotals } from "../services/statistics.js";
 import { buildReport } from "../services/reports.js";
 import { operationIndex, readBoard } from "../repositories/boards.js";
 import { saveWindows, registerDays } from "../repositories/registrations.js";
-import {
-  readYearData,
-  yearSummary,
-  audit,
-  guardedWrite,
-} from "../repositories/year-data.js";
+import { readYearData, yearSummary, audit, guardedWrite } from "../repositories/year-data.js";
 import { listTasks, saveTask } from "../repositories/tasks.js";
 
 const conflict = "Dữ liệu đã thay đổi. Vui lòng tải lại trang.";
@@ -28,17 +23,14 @@ const statement =
 
 async function settings(db, user, key, body, editor) {
   if (key === "operations/policy") {
-    const row = await db
-      .prepare("SELECT value FROM web_meta WHERE key='operating_policy'")
-      .first();
-    const policy = row
-      ? JSON.parse(row.value)
-      : {
-          revision: 0,
-          confirm_swaps: false,
-          official: defaults,
-          proposed: defaults,
-        };
+    const row = await db.prepare("SELECT value FROM web_meta WHERE key='operating_policy'").first();
+    const saved = row ? JSON.parse(row.value) : null;
+    const policy = {
+      revision: saved?.revision ?? 0,
+      confirm_swaps: saved?.confirm_swaps ?? false,
+      official: { ...defaults, ...saved?.official },
+      proposed: { ...defaults, ...saved?.proposed },
+    };
     if (body === undefined)
       return editor
         ? {
@@ -48,6 +40,7 @@ async function settings(db, user, key, body, editor) {
               leader: "Điều độ viên phụ trách",
               overlap: "Gối ca",
               staffing: "Đủ người mỗi ca",
+              rest_3_1: "Không trực ca 3 sang ca 1 hôm sau",
             },
           }
         : policy;
@@ -70,13 +63,7 @@ async function settings(db, user, key, body, editor) {
   }
   if (!key)
     return readConfigs(
-      (
-        await db
-          .prepare(
-            "SELECT * FROM settings WHERE workflow NOT LIKE 'calendar:%'",
-          )
-          .all()
-      ).results,
+      (await db.prepare("SELECT * FROM settings WHERE workflow NOT LIKE 'calendar:%'").all()).results,
     );
   const value = workflowConfig(key, body);
   await db.batch([
@@ -88,22 +75,43 @@ async function settings(db, user, key, body, editor) {
 
 async function yearRoute(db, user, year, part, body, url) {
   check(isValidYear(year), "Năm không hợp lệ.");
+  if (part === "personnel-order") {
+    const { order, expected } = body ?? {};
+    check(
+      Array.isArray(order) && order.length && Array.isArray(expected) && expected.length === order.length,
+      "Danh sách sắp xếp không hợp lệ.",
+    );
+    const remaining = new Set(expected);
+    check(
+      order.every((id) => Number.isSafeInteger(id) && id > 0 && remaining.delete(id)),
+      "ID nhân sự bị trùng hoặc không thuộc danh sách.",
+    );
+    await guardedWrite(
+      db,
+      `(SELECT json_group_array(employee_id) FROM
+      (SELECT employee_id FROM employee_profiles WHERE year=? ORDER BY display_order,employee_id))=?`,
+      [year, JSON.stringify(expected)],
+      [
+        db
+          .prepare(
+            `UPDATE employee_profiles SET display_order=j.key+1
+          FROM json_each(?) j WHERE year=? AND employee_id=j.value`,
+          )
+          .bind(JSON.stringify(order), year),
+        audit(db, user, "Sắp xếp nhân sự", String(year)),
+      ],
+    );
+    return { ok: true };
+  }
   if (!part) {
     const summary = await yearSummary(db, year);
     check(summary, "Không tìm thấy năm.", 404);
     return summary;
   }
   if (part === "tasks")
-    return body === undefined
-      ? listTasks(db, year, user)
-      : saveTask(db, user, year, body);
-  const schedule = ["statistics", "overtime-statistics", "reports"].includes(
-    part,
-  );
-  const view =
-    part === "statistics"
-      ? (url.searchParams.get("view") ?? "latest")
-      : "latest";
+    return body === undefined ? listTasks(db, year, user) : saveTask(db, user, year, body);
+  const schedule = ["statistics", "overtime-statistics", "reports"].includes(part);
+  const view = part === "statistics" ? (url.searchParams.get("view") ?? "latest") : "latest";
   check(["latest", "year"].includes(view), "Chọn loại thống kê hợp lệ.");
   const data = await readYearData(db, year, {
     schedule,
@@ -113,10 +121,7 @@ async function yearRoute(db, user, year, part, body, url) {
   check(data, "Không tìm thấy năm.", 404);
   const { row, ctx, core } = data;
   if (schedule) {
-    const totals = annualTotals(
-      data,
-      new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10),
-    );
+    const totals = annualTotals(data, new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10));
     if (part === "reports") return buildReport(data, totals, url.searchParams);
     return part === "statistics"
       ? totals
@@ -150,13 +155,9 @@ async function yearRoute(db, user, year, part, body, url) {
       [year, row.generation],
       [
         db
-          .prepare(
-            "UPDATE years SET context_json=?,generation=generation+1 WHERE year=?",
-          )
+          .prepare("UPDATE years SET context_json=?,generation=generation+1 WHERE year=?")
           .bind(JSON.stringify(next.ctx), year),
-        db
-          .prepare(statement)
-          .bind("calendar:" + year, JSON.stringify(next.core)),
+        db.prepare(statement).bind("calendar:" + year, JSON.stringify(next.core)),
         audit(db, user, "Cập nhật lễ và quy tắc", String(year)),
       ],
     );
@@ -168,16 +169,12 @@ export async function catalogRoute(request, db, email, writeUser, json) {
   const url = new URL(request.url);
   const path = url.pathname;
   const year = path.match(
-    /^\/api\/years\/(\d{4})(?:\/(calendar|tasks|statistics|overtime-statistics|reports))?$/,
+    /^\/api\/years\/(\d{4})(?:\/(calendar|personnel-order|tasks|statistics|overtime-statistics|reports))?$/,
   );
-  const board = path.match(
-    /^\/api\/operations\/(\d{4}-(?:0[1-9]|1[0-2]))\/(official|proposed)$/,
-  );
+  const board = path.match(/^\/api\/operations\/(\d{4}-(?:0[1-9]|1[0-2]))\/(official|proposed)$/);
   const index = path === "/api/operations/index";
   const windows = path === "/api/operations/windows";
-  const registration = path.match(
-    /^\/api\/months\/(\d{4}-(?:0[1-9]|1[0-2]))\/registrations$/,
-  );
+  const registration = path.match(/^\/api\/months\/(\d{4}-(?:0[1-9]|1[0-2]))\/registrations$/);
   const job = path.match(/^\/api\/jobs\/(\d+)(\/audit)?$/);
   const task = path.match(/^\/api\/tasks\/(\d+)\/status$/);
   const config = path.match(/^\/api\/config(?:\/([a-z_]+))?$/);
@@ -204,9 +201,9 @@ export async function catalogRoute(request, db, email, writeUser, json) {
     const method = request.method;
     const read = method === "GET";
     const part = year?.[2];
-    const editable = policy || part === "calendar";
+    const editable = policy || part === "calendar" || part === "personnel-order";
     const allowed = read
-      ? !task && !config?.[1] && !windows && !registration
+      ? part !== "personnel-order" && !task && !config?.[1] && !windows && !registration
       : method === "PUT"
         ? editable || config?.[1] || windows
         : method === "POST" && (tracking || task || part === "tasks" || registration);
@@ -218,7 +215,8 @@ export async function catalogRoute(request, db, email, writeUser, json) {
           board ||
           index ||
           (user.role === "employee" &&
-            ((tracking && read) || registration ||
+            ((tracking && read) ||
+              registration ||
               ["tasks", "overtime-statistics", "reports"].includes(part)))),
       "Bạn không có quyền thực hiện thao tác này.",
       403,
@@ -231,8 +229,7 @@ export async function catalogRoute(request, db, email, writeUser, json) {
         throw new CatalogError("Dữ liệu JSON không hợp lệ.");
       }
     }
-    if (path === "/api/mail")
-      return json({ available: false, enabled: false, configured: false });
+    if (path === "/api/mail") return json({ available: false, enabled: false, configured: false });
     if (tracking) return json(await workEvents(db, user, read ? undefined : body));
     if (mail) {
       const history = await db
@@ -265,17 +262,13 @@ export async function catalogRoute(request, db, email, writeUser, json) {
       const id = Number(job[1]);
       check(Number.isSafeInteger(id) && id > 0);
       if (job[2]) {
-        const audit = await db
-          .prepare("SELECT audit_json FROM job_audits WHERE job_id=?")
-          .bind(id)
-          .first();
+        const audit = await db.prepare("SELECT audit_json FROM job_audits WHERE job_id=?").bind(id).first();
         check(audit, "Không có dữ liệu đối soát cho lần chạy này.", 404);
         return new Response(audit.audit_json, {
           headers: {
             "Content-Type": "application/json",
             "Cache-Control": "no-store",
-            "Content-Disposition":
-              "attachment; filename=AutoShift-audit-" + id + ".json",
+            "Content-Disposition": "attachment; filename=AutoShift-audit-" + id + ".json",
           },
         });
       }
@@ -299,8 +292,7 @@ export async function catalogRoute(request, db, email, writeUser, json) {
     }
     if (index) return json(await operationIndex(db));
     if (windows) return json(await saveWindows(db, user, body));
-    if (registration)
-      return json(await registerDays(db, user, registration[1], body));
+    if (registration) return json(await registerDays(db, user, registration[1], body));
     if (board) {
       const result = await readBoard(db, board[1], board[2]);
       if (user.role !== "admin")
@@ -322,10 +314,8 @@ export async function catalogRoute(request, db, email, writeUser, json) {
       );
     return json(await yearRoute(db, user, Number(year[1]), part, body, url));
   } catch (error) {
-    if (error instanceof CatalogError)
-      return json({ detail: error.message }, error.status);
-    if (error.message.includes("stale_personnel_edit"))
-      return json({ detail: conflict }, 409);
+    if (error instanceof CatalogError) return json({ detail: error.message }, error.status);
+    if (error.message.includes("stale_personnel_edit")) return json({ detail: conflict }, 409);
     throw error;
   }
 }

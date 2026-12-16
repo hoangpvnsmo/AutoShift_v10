@@ -11,6 +11,7 @@ const validPages: Page[] = [
   "personnel",
   "settings",
   "overtime",
+  "attendance",
   "reports",
   "history",
 ];

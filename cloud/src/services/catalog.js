@@ -6,11 +6,7 @@ export class CatalogError extends Error {
     this.status = status;
   }
 }
-export function check(
-  condition,
-  message = "Dữ liệu không hợp lệ.",
-  status = 400,
-) {
+export function check(condition, message = "Dữ liệu không hợp lệ.", status = 400) {
   if (!condition) throw new CatalogError(message, status);
 }
 export function fields(value, keys) {
@@ -38,10 +34,7 @@ export function workflowConfig(key, payload) {
         : Number.isFinite(v) &&
             v >= range[0] &&
             v <= range[1] &&
-            (!["workers", "extra_changes", "monthly_shift_relief"].includes(
-              name,
-            ) ||
-              Number.isInteger(v)),
+            (!["workers", "extra_changes", "monthly_shift_relief"].includes(name) || Number.isInteger(v)),
       "Thông số không hợp lệ: " + name,
     );
   }
@@ -56,17 +49,13 @@ export function workflowConfig(key, payload) {
   return payload;
 }
 export function readConfigs(rows) {
-  const saved = new Map(
-    rows.map((r) => [r.workflow, JSON.parse(r.payload_json)]),
-  );
+  const saved = new Map(rows.map((r) => [r.workflow, JSON.parse(r.payload_json)]));
   const workflows = {};
   for (const [key, definition] of Object.entries(config.workflows)) {
     const entry = saved.get(key);
     const { parameters, order } = definition.defaults;
     // Preserve the remaining order of older V8 configurations without rewriting D1.
-    const selected = entry?.order?.filter(
-      (id) => id !== "ANNOUNCED_KEEP" && id !== "PREFERENCES",
-    );
+    const selected = entry?.order?.filter((id) => id !== "ANNOUNCED_KEEP" && id !== "PREFERENCES");
     workflows[key] = {
       ...definition,
       ...workflowConfig(key, {
@@ -101,31 +90,21 @@ export function calendarData(ctx, payload) {
     dates[item.day] = item.name.trim();
   }
   check(
-    core_days.every(
-      (day) => typeof day === "string" && Object.hasOwn(dates, day),
-    ),
+    core_days.every((day) => typeof day === "string" && Object.hasOwn(dates, day)),
     "Ngày lõi phải là ngày lễ đã khai báo.",
   );
-  fields(rules, [
-    "max_consecutive_nights",
-    "max_consecutive_shift_days",
-    "min_rest_hours",
-  ]);
+  fields(rules, ["max_consecutive_nights", "max_consecutive_shift_days", "min_rest_hours"]);
   check(
-    integer(rules.max_consecutive_nights, 1, 31) &&
-      integer(rules.max_consecutive_shift_days, 1, 31),
+    integer(rules.max_consecutive_nights, 1, 31) && integer(rules.max_consecutive_shift_days, 1, 31),
     "Giới hạn chuỗi ca phải là số nguyên 1–31.",
   );
   check(
-    Number.isFinite(rules.min_rest_hours) &&
-      rules.min_rest_hours >= 8 &&
-      rules.min_rest_hours <= 24,
+    Number.isFinite(rules.min_rest_hours) && rules.min_rest_hours >= 8 && rules.min_rest_hours <= 24,
     "Nghỉ giữa ca cần từ 8 đến 24 giờ.",
   );
   const next = structuredClone(ctx);
   next.holidays = dates;
-  for (const month of Object.values(next.months))
-    Object.assign(month.rules, rules);
+  for (const month of Object.values(next.months)) Object.assign(month.rules, rules);
   return { ctx: next, core: [...new Set(core_days)].sort() };
 }
 
@@ -133,20 +112,18 @@ export const defaults = {
   staffing: "block",
   leader: "block",
   overlap: "block",
+  rest_3_1: "block",
   leaders: null,
   partners: 1,
   headcount: null,
 };
 export function policyData(item) {
   fields(item, ["revision", "confirm_swaps", "official", "proposed"]);
-  check(
-    typeof item.confirm_swaps === "boolean" &&
-      Number.isSafeInteger(item.revision),
-  );
+  check(typeof item.confirm_swaps === "boolean" && Number.isSafeInteger(item.revision));
   for (const r of [item.official, item.proposed]) {
     fields(r, Object.keys(defaults));
     check(
-      [r.staffing, r.leader, r.overlap].every((mode) =>
+      [r.staffing, r.leader, r.overlap, r.rest_3_1].every((mode) =>
         ["block", "warn", "off"].includes(mode),
       ) &&
         integer(r.partners, 1, 100) &&
@@ -156,7 +133,7 @@ export function policyData(item) {
     );
   }
   check(
-    ["headcount", "leaders", "partners"].every(k => item.proposed[k] === item.official[k]),
+    ["headcount", "leaders", "partners"].every((k) => item.proposed[k] === item.official[k]),
     "Hai lịch phải dùng chung định biên. Vui lòng tải lại trang.",
   );
   return { ...item, revision: item.revision + 1 };

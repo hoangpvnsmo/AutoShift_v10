@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test",
     "test:solver": "node --test tests/solver-pipeline.js",
-    "demo:solver": "npm --prefix ../frontend run build && node tests/demo-site.js"
+    "demo:solver": "npm --prefix ../frontend run build && node tests/demo-site.js",
+    "demo:reset": "npm --prefix ../frontend run build && node tests/demo-site.js --reset"
   },
   "keywords": [],
   "author": "",

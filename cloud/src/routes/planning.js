@@ -1,3 +1,4 @@
+import { attendance } from "../repositories/attendance.js";
 import { editBoard } from "../repositories/board-edit.js";
 import { findActiveUser } from "../auth/users.js";
 import { CatalogError, check } from "../services/catalog.js";
@@ -10,6 +11,7 @@ import { snapshotRoute } from "../repositories/snapshots.js";
 export async function planningRoute(request, env, identity, writeUser, json) {
   const url = new URL(request.url);
   const path = url.pathname;
+  const time = path.match(/^\/api\/attendance\/(\d{4}-(?:0[1-9]|1[0-2]))$/);
   const start = path === "/api/jobs";
   const job = path.match(/^\/api\/jobs\/(\d+)\/(apply|cancel)$/);
   const month = path.match(/^\/api\/months\/(\d{4}-(?:0[1-9]|1[0-2]))(\/action)?$/);
@@ -21,10 +23,10 @@ export async function planningRoute(request, env, identity, writeUser, json) {
   );
   const publish = path.match(/^\/api\/operations\/(\d{4}-(?:0[1-9]|1[0-2]))\/(publish|recall)$/);
   const snapshot = path.match(/^\/api\/years\/(\d{4})\/snapshot(\/verify)?$/);
-  if (!start && !job && !month && !next && !solver && !publish && !edit && !file && !snapshot) return null;
+  if (!time && !start && !job && !month && !next && !solver && !publish && !edit && !file && !snapshot) return null;
   const db = env.DB;
   try {
-    const read = file || (month && !month[2]) || (snapshot && !snapshot[2] && request.method === "GET");
+    const read = (time && request.method === "GET") || file || (month && !month[2]) || (snapshot && !snapshot[2] && request.method === "GET");
     check(request.method === (read ? "GET" : "POST"), "Phương thức không được hỗ trợ.", 405);
     const user = read ? await findActiveUser(db, identity.email) : writeUser;
     if (edit) {
@@ -56,6 +58,7 @@ export async function planningRoute(request, env, identity, writeUser, json) {
       );
     }
     check(user?.role === "admin", "Chỉ quản trị viên được thực hiện thao tác này.", 403);
+    if (time) return json(await attendance(db,user,time[1],read ? null : await request.json(),url.searchParams.get("job")));
     if (file) {
       const id = Number(file[2]);
       check(Number.isSafeInteger(id));

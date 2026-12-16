@@ -2,6 +2,7 @@
 import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue";
 import {
   ArrowRightLeft,
+  Pencil,
   History,
   Upload,
   Download,
@@ -46,7 +47,8 @@ const showLegend = ref(false);
 const proposed = props.channel === "proposed";
 const board = ref<Board>(),
   index = ref<Index>();
-const mode = ref<"swap" | "edit" | "register" | null>(null);
+const anchor = ref<DOMRect>();
+const mode = ref<"swap" | "register" | null>(null);
 const dialog = ref<
   | "history"
   | "windows"
@@ -254,7 +256,7 @@ watch(
 const otherFocus = computed(() => board.value?.employees.some(
   p => p.id === focus.value?.employee_id && p.role === "OTHER",
 ));
-function choose(person: Person, day: string, code?: string) {
+function choose(person: Person, day: string, code: string | undefined, rect: DOMRect) {
   if (person.role === "OTHER" && (mode.value === "swap" || mode.value === "register"))
     return notify("Nhóm Khác không đổi hoặc đăng ký ca.", true);
   const cell = { day, employee_id: person.id };
@@ -280,13 +282,7 @@ function choose(person: Person, day: string, code?: string) {
     return;
   }
   focus.value = cell;
-  if (mode.value === "edit") {
-    assignment.value = code || "OFF";
-    assignmentAbroad.value = !!board.value?.abroad?.[key(cell)];
-    assignmentNote.value = board.value?.notes?.[key(cell)] || "";
-    dialog.value = "assignment";
-    return;
-  }
+  anchor.value = rect;
   if (
     person.role !== "OTHER" && canRegister.value &&
     (!board.value?.temporary || mode.value === "register") &&
@@ -296,6 +292,13 @@ function choose(person: Person, day: string, code?: string) {
     return;
   }
   dialog.value = "info";
+}
+function openAssignment(cell: PickedCell) {
+  const current = board.value!;
+  assignment.value = current.schedule[cell.day][cell.employee_id] || "OFF";
+  assignmentAbroad.value = !!current.abroad?.[key(cell)];
+  assignmentNote.value = current.notes?.[key(cell)] || "";
+  dialog.value = "assignment";
 }
 function setMode(m: typeof mode.value) {
   clear();
@@ -468,16 +471,6 @@ function confirmReview(accept: boolean, approval: Approval) {
               Đăng ký
             </button></template
           >
-          <button v-if="canSwap" class="button" @click="setMode('swap')">
-            <ArrowRightLeft :size="15" />Đổi ca
-          </button>
-          <button
-            v-if="admin && canSwap"
-            class="button"
-            @click="setMode('edit')"
-          >
-            Sửa ô
-          </button>
           <button class="button" @click="dialog = 'history'">
             <History :size="15" />Lịch sử
           </button>
@@ -531,8 +524,6 @@ function confirmReview(accept: boolean, approval: Approval) {
           <span>{{
             mode === "swap"
               ? "Chọn từng cặp ô cần đổi, kể cả khác ngày trong tháng."
-              : mode === "edit"
-                ? "Chọn ô lịch để sửa mã."
                 : "Chọn ngày bắt đầu trên hàng của điều độ viên."
           }}</span>
           <button
@@ -604,8 +595,8 @@ function confirmReview(accept: boolean, approval: Approval) {
           class="table-toolbar"
           :class="{ folded: !showLegend }"
         >
-          <ShiftLegend /><span v-if="canSwap">1,3 · Đêm + Chiều</span
-          ><span v-if="!proposed || board.temporary" class="op-legend"
+          <ShiftLegend />
+          <span v-if="!proposed || board.temporary" class="op-legend"
             >Đã đổi so với {{ baselineLabel }}</span
           >
         </div>
@@ -648,6 +639,7 @@ function confirmReview(accept: boolean, approval: Approval) {
       />
       <Modal
         v-if="dialog === 'info' && focus"
+        :anchor="anchor"
         :title="name(focus.employee_id) + ' · ' + focus.day"
         @close="clear"
       >
@@ -657,23 +649,18 @@ function confirmReview(accept: boolean, approval: Approval) {
             codeLabels[board.schedule[focus.day][focus.employee_id]]
           }}
         </p>
-        <button
-          v-if="
-            canSwap && !otherFocus &&
-            board.swappable.includes(
-              board.schedule[focus.day][focus.employee_id],
-            ) &&
-            (admin || focus.day >= board.today)
-          "
-          class="button primary"
-          @click="
-            dialog = null;
-            mode = 'swap';
-            selected = [focus];
-          "
-        >
-          Bắt đầu đổi ca
-        </button>
+        <div v-if="canSwap" class="actions">
+          <button
+            v-if="!otherFocus && board.swappable.includes(board.schedule[focus.day][focus.employee_id]) && (admin || focus.day >= board.today)"
+            class="button primary"
+            @click="dialog = null; mode = 'swap'; selected = [focus]"
+          >
+            <ArrowRightLeft :size="15" />Đổi ca
+          </button>
+          <button v-if="admin" class="button" @click="openAssignment(focus)">
+            <Pencil :size="15" />Sửa ô
+          </button>
+        </div>
       </Modal>
       <Modal
         v-if="dialog === 'assignment' && focus"

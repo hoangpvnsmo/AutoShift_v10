@@ -6,8 +6,8 @@ import { getBootstrap, listJobs } from "./routes/bootstrap.js";
 
 import { catalogRoute } from "./routes/catalog.js";
 import { planningRoute } from "./routes/planning.js";
-import { isValidYear, makeDraftContext } from "./services/years.js";
-import { createYearContext } from "./repositories/context.js";
+import { isValidYear } from "./services/years.js";
+import { createDraftYear } from "./repositories/context.js";
 import {
   readPersonnel,
   createDraftPersonnel,
@@ -208,15 +208,8 @@ export default {
         }
 
         const year = payload.year;
-        const context = makeDraftContext(year);
-
         try {
-          const result = await createYearContext(
-            env.DB,
-            year,
-            context,
-            writeUser,
-          );
+          const result = await createDraftYear(env.DB, year, writeUser);
 
           return json(
             {
@@ -227,6 +220,8 @@ export default {
             201,
           );
         } catch (error) {
+          if (String(error.message).includes("stale_personnel_edit"))
+            return json({detail:"Nhân sự năm trước đã thay đổi. Hãy tạo lại năm."},409);
           if (
             String(error.message).includes(
               "UNIQUE constraint failed: years.year",

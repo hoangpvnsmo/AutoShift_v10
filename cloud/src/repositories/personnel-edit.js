@@ -348,6 +348,8 @@ export async function savePersonnelEdit(
   );
 
   statements.push(...linkStatements(db, account, actor));
+  if (!account && profile.name !== old.name)
+    statements.push(db.prepare("UPDATE users SET name=? WHERE employee_id=?").bind(profile.name,id));
   try {
     await db.batch(statements);
   } catch (error) {

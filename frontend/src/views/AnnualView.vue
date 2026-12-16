@@ -246,7 +246,7 @@ async function inspect(month: string) {
     <div class="panel annual-overview">
       <div class="panel-toolbar">
         <div>
-          <h2>Lịch nền & tiến độ các tháng</h2>
+          <h2>Kế hoạch năm</h2>
           <p class="muted small-text">
             Base #{{ summary?.base_revision_id || "—" }} · Kế hoạch đang dùng
             #{{ summary?.current_revision_id || "—" }}
@@ -507,7 +507,8 @@ async function inspect(month: string) {
     <Modal v-if="dialog === 'new'" title="Khởi tạo năm" @close="dialog = null"
       ><p>
         Chọn tệp JSON lịch năm AutoShift đã kiểm định. Trên Cloud, để trống tệp
-        sẽ tạo năm nháp chưa có cấu hình giờ ca và định biên.
+        sẽ tạo năm nháp, kế thừa nhân sự đang hoạt động ngày 31/12 năm trước nếu có.
+        Giờ ca và định biên cần được cấu hình cho năm mới.
       </p>
       <label
         >Tệp lịch năm (tối đa 32 MB)<input

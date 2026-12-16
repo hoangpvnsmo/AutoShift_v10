@@ -16,15 +16,16 @@ const startOf = (e) => e.members[0].start;
 const byStart = (a, b) => a.start.localeCompare(b.start) || a.person.localeCompare(b.person);
 
 // A profile number alone isn't an identity. Keep renames and reused numbers separate for review.
-export function directory(rows) {
+export function directory(rows, permanent = false) {
   const people = new Map(),
     keys = new Map(),
     ids = new Map(),
     names = new Map();
-  for (const { year, employee_id: id, name, job_title: title } of rows) {
+  for (const { year, employee_id: id, name, job_title: title, display_order } of rows) {
     const n = normal(name),
-      key = id + ":" + n;
+      key = permanent ? String(id) : id + ":" + n;
     const p = people.get(key) ?? { key, id, name, first: year };
+    if (display_order != null) (p.orders ??= {})[year] = display_order;
     people.set(key, { ...p, title: title || "", last: year });
     keys.set(year + ":" + id, key);
     for (const [index, k] of [
@@ -266,8 +267,9 @@ export async function workEvents(db, user, body) {
   check(admin || (body === undefined && user.role === "employee"), "Không có quyền.", 403);
   const [version, profiles, months, regs, records, links] = await db.batch([
     db.prepare("SELECT " + stamp + " AS revision"),
-    db.prepare(`SELECT year,employee_id,name,job_title FROM employee_profiles
-      UNION ALL SELECT y.year,CAST(j.key AS INTEGER),j.value,'' FROM years y,json_each(y.context_json,'$.employees') j
+    db.prepare(`SELECT year,employee_id,name,job_title,display_order FROM employee_profiles
+      UNION ALL SELECT y.year,e.employee_id,e.name,'',NULL FROM years y,json_each(y.context_json,'$.employees') j
+      JOIN employees e ON e.employee_id=CAST(j.key AS INTEGER)
       WHERE NOT EXISTS(SELECT 1 FROM employee_profiles p WHERE p.year=y.year AND p.employee_id=CAST(j.key AS INTEGER))
       ORDER BY year,employee_id`),
     db.prepare(`SELECT o.month,o.official_changes_json,o.other_official,v.schedule_json,
@@ -281,7 +283,7 @@ export async function workEvents(db, user, body) {
   ]);
   const revision = version.results[0].revision,
     last = records.results.at(-1);
-  const { people, keys } = directory(profiles.results);
+  const { people, keys } = directory(profiles.results,true);
   const current = project(collect(months.results, regs.results, keys), records.results, links.results);
   if (body === undefined)
     return {

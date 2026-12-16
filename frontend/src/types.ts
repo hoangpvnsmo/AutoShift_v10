@@ -7,6 +7,7 @@ export type Page =
   | "personnel"
   | "settings"
   | "overtime"
+  | "attendance"
   | "reports"
   | "history";
 export type Workflow =
@@ -175,6 +176,8 @@ export interface Job {
   };
 }
 export interface PersonnelData {
+  order?: number[];
+  directory?: { id: number; name: string; in_year: number }[];
   year: number;
   month: string;
   generation: number;
@@ -239,6 +242,7 @@ export interface Checks {
     level: "block" | "warn";
     key?: string;
     approved?: boolean;
+    existing?: boolean;
     message: string;
   }[];
   counts: Record<string, number[]>;

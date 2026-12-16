@@ -36,7 +36,7 @@ export async function listJobs(db) {
       finished_at,
       result_id,
       applied
-    FROM jobs
+    FROM jobs WHERE workflow <> 'attendance'
     ORDER BY id DESC
     LIMIT 100
   `).all();

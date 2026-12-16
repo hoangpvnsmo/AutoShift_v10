@@ -16,8 +16,8 @@ const email = "solver@example.invalid";
 const issuer = "https://access.example.invalid";
 const audience = crypto.randomUUID();
 
-export async function isolatedSite(t, assets = null, seed = true) {
-  const db = await localD1(t);
+export async function isolatedSite(t, assets = null, seed = true, persistDir = null) {
+  const db = await localD1(t, persistDir);
   const env = {
     DB: db,
     CF_ACCESS_TEAM_DOMAIN: issuer,
@@ -36,15 +36,16 @@ export async function isolatedSite(t, assets = null, seed = true) {
   t.after(() => {
     globalThis.fetch = originalFetch;
   });
+  const existing = persistDir && (await db.prepare("SELECT 1 FROM users LIMIT 1").first());
+  const fresh = !existing;
   const tokens = {};
   for (const role of ["admin", "employee", "solver"]) {
     const address = role + "@example.invalid";
-    await db
-      .prepare(
-        "INSERT INTO users(username,name,access_email,role) VALUES(?,?,?,?)",
-      )
-      .bind(role, "Test", address, role === "employee" ? role : "admin")
-      .run();
+    if (fresh)
+      await db
+        .prepare("INSERT INTO users(username,name,access_email,role) VALUES(?,?,?,?)")
+        .bind(role, "Test", address, role === "employee" ? role : "admin")
+        .run();
     tokens[role] = await new SignJWT({ email: address })
       .setProtectedHeader({ alg: "RS256" })
       .setIssuer(env.CF_ACCESS_TEAM_DOMAIN)
@@ -53,7 +54,7 @@ export async function isolatedSite(t, assets = null, seed = true) {
       .setExpirationTime("24h")
       .sign(privateKey);
   }
-  if (seed) {
+  if (seed && fresh) {
     const ctx = JSON.parse(
       execFileSync(
         "python",
@@ -95,9 +96,7 @@ export async function isolatedSite(t, assets = null, seed = true) {
       for await (const c of req) chunks.push(c);
       const headers = new Headers(req.headers);
       headers.delete("Cf-Access-Jwt-Assertion");
-      const cookie = headers
-        .get("cookie")
-        ?.match(/CF_Authorization=([^;]+)/)?.[1];
+      const cookie = headers.get("cookie")?.match(/CF_Authorization=([^;]+)/)?.[1];
       if (
         assets &&
         !cookie &&
@@ -105,8 +104,7 @@ export async function isolatedSite(t, assets = null, seed = true) {
         (req.url === "/" ||
           req.url === "/nsmo.png" ||
           /^\/assets\/[\w.-]+$/.test(req.url) ||
-          (req.url.startsWith("/api/") &&
-            headers.get("sec-fetch-site") === "same-origin"))
+          (req.url.startsWith("/api/") && headers.get("sec-fetch-site") === "same-origin"))
       )
         headers.set("Cf-Access-Jwt-Assertion", tokens.admin);
       if (cookie) headers.set("Cf-Access-Jwt-Assertion", cookie);
@@ -136,12 +134,7 @@ export async function isolatedSite(t, assets = null, seed = true) {
       Origin: origin,
       Cookie: "CF_Authorization=" + tokens[role],
     };
-    async function call(
-      path,
-      body,
-      expected = 200,
-      method = body === undefined ? "GET" : "POST",
-    ) {
+    async function call(path, body, expected = 200, method = body === undefined ? "GET" : "POST") {
       const r = await originalFetch(origin + "/api" + path, {
         method,
         headers,
@@ -154,5 +147,5 @@ export async function isolatedSite(t, assets = null, seed = true) {
     headers["X-CSRF-Token"] = (await call("/auth/me")).csrf;
     return call;
   }
-  return { db, client, origin, tokens };
+  return { db, client, origin, tokens, fresh };
 }
