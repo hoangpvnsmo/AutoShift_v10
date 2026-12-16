@@ -16,6 +16,7 @@ defineProps<{ rows: Statistics[]; compact?: boolean }>();
           <th>Công lễ</th>
           <th>CT</th>
           <th>ĐT</th>
+          <th title="Nghỉ phép">P</th>
           <th>BKĐ</th>
           <th>OT ca <small>(phút)</small></th>
           <th>OT ngoài giờ <small>(phút)</small></th>
@@ -38,6 +39,7 @@ defineProps<{ rows: Statistics[]; compact?: boolean }>();
           <td class="holiday-number">{{ person.holiday_work }}</td>
           <td>{{ person.counts.CT || 0 }}</td>
           <td>{{ person.counts.DT || 0 }}</td>
+          <td>{{ person.counts.P || 0 }}</td>
           <td>{{ person.counts.BKD || 0 }}</td>
           <td>{{ numberText(person.shift_ot_minutes) }}</td>
           <td>{{ numberText(person.task_ot_minutes) }}</td>

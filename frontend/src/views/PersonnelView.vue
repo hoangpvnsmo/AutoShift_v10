@@ -261,7 +261,7 @@ async function remove(id: number) {
                   >{{ roleLabels[person.role] }}</span
                 >
               </td>
-              <td v-if="person.role === 'INACTIVE'" colspan="6" class="muted">
+              <td v-if="['INACTIVE', 'OTHER'].includes(person.role)" colspan="6" class="muted">
                 —
               </td>
               <template v-else>
@@ -431,7 +431,7 @@ async function remove(id: number) {
               </option>
             </select></label
           ><label
-            v-if="form.role !== 'INACTIVE' || (editing && !editing.standalone)"
+            v-if="form.role !== 'INACTIVE' || editing"
             >Hiệu lực từ<input
               v-model="form.effective_from"
               type="date"
@@ -441,7 +441,7 @@ async function remove(id: number) {
             ></label
           >
         </div>
-        <div v-if="form.role !== 'INACTIVE'" class="permission-grid">
+        <div v-if="['SHIFT', 'ADMIN'].includes(form.role)" class="permission-grid">
           <label class="checkbox-line"
             ><input v-model="form.leader" type="checkbox" />Người phụ
             trách</label
@@ -462,7 +462,7 @@ async function remove(id: number) {
           >
         </div>
         <div
-          v-if="form.role === 'INACTIVE' && (!editing || editing.standalone)"
+          v-if="['INACTIVE', 'OTHER'].includes(form.role) && (!editing || editing.standalone)"
           class="inline-note"
         >
           Chỉ lưu hồ sơ nhân sự. Người này không tham gia lập lịch và không cần

@@ -1,3 +1,4 @@
+import { otherAt, showOther } from "./other.js";
 // Read all inputs for one request in the same D1 snapshot.
 export async function readYearData(
   db,
@@ -23,9 +24,14 @@ export async function readYearData(
       db
         .prepare(
           `
-    SELECT r.month,v.schedule_json FROM years y
+    SELECT r.month,v.schedule_json,
+      CASE WHEN o.current IS NULL THEN o.other_proposed ELSE o.other_official END AS other_calendar,
+      (SELECT json_group_array(employee_id) FROM employee_profiles
+       WHERE year=y.year AND ${otherAt("r.month || '-01'")}) AS other_ids
+    FROM years y
     JOIN revision_months r ON r.revision_id=y.current_revision_id
     LEFT JOIN month_states s ON s.month=r.month
+    LEFT JOIN operation_months o ON o.month=r.month
     JOIN month_versions v ON v.id=CASE WHEN ? THEN r.version_id
       ELSE COALESCE(s.published_id,r.version_id) END AND v.month=r.month
     WHERE y.year=? ORDER BY r.month`,
@@ -36,7 +42,7 @@ export async function readYearData(
     statements.push(
       db
         .prepare(
-          `SELECT o.month,o.official_changes_json,v.schedule_json FROM operation_months o
+          `SELECT o.month,o.other_official,o.official_changes_json,v.schedule_json FROM operation_months o
       JOIN month_versions v ON v.id=o.current AND v.month=o.month WHERE o.month LIKE ? ORDER BY o.month`,
         )
         .bind(year + "-%"),
@@ -59,8 +65,22 @@ export async function readYearData(
   if (!row) return null;
   const ctx = JSON.parse(row.context_json);
   const names = { ...ctx.employees };
-  for (const p of profiles.results) {
-    if (Object.hasOwn(names, p.employee_id)) names[p.employee_id] = p.name;
+  const staff = Object.fromEntries(
+    (days?.results ?? []).map((d) => [d.day, JSON.parse(d.staff_json)]),
+  );
+  const roster = {};
+  const directory = new Map(profiles.results.map(p => [p.employee_id, p.name]));
+  for (const [id, name] of directory)
+    if (Object.hasOwn(names, id)) names[id] = name;
+  for (const v of versions?.results ?? []) {
+    const cells = JSON.parse(v.schedule_json);
+    const others = JSON.parse(v.other_ids).map(id => {
+      names[id] = directory.get(id);
+      return { employee_id: id, name: names[id], is_other: true };
+    });
+    const employees = Object.keys(cells[v.month + "-01"] ?? {}).map(Number).map(id => ({ id }));
+    showOther({ employees, schedule: cells }, others, v.other_calendar, ctx.holidays, staff);
+    Object.assign(roster, cells);
   }
   return {
     row,
@@ -69,13 +89,8 @@ export async function readYearData(
     published: published?.results,
     registrations: registrations?.results,
     core: JSON.parse(calendar.results[0]?.payload_json ?? "[]"),
-    staff: Object.fromEntries(
-      (days?.results ?? []).map((d) => [d.day, JSON.parse(d.staff_json)]),
-    ),
-    schedule: Object.assign(
-      {},
-      ...(versions?.results ?? []).map((v) => JSON.parse(v.schedule_json)),
-    ),
+    staff,
+    schedule: roster,
   };
 }
 

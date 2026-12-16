@@ -737,6 +737,10 @@ input[type="checkbox"] {
 .staff-shift {
   --staff-row-bg: #fbecee;
 }
+.schedule-table .staff-other td,
+.shift-legend .staff-other {
+  background: #fff;
+}
 .staff-admin {
   --staff-row-bg: var(--weekend-bg);
 }

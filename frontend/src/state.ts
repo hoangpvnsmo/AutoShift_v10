@@ -150,7 +150,8 @@ export const statuses: Record<string, string> = {
 export const roleLabels: Record<Person["role"], string> = {
   SHIFT: "Đi ca toàn phần",
   ADMIN: "Đi ca bán phần",
-  INACTIVE: "Không tham gia đi ca",
+  OTHER: "Khác",
+  INACTIVE: "Không hoạt động",
 };
 export const codeLabels: Record<string, string> = {
   "1": "Đêm",
@@ -158,6 +159,7 @@ export const codeLabels: Record<string, string> = {
   "3": "Chiều",
   "1,3": "Đêm + Chiều",
   T: "Hành chính",
+  P: "Nghỉ phép",
   CT: "Công tác",
   DT: "Đào tạo",
   BKD: "Bất khả dụng",

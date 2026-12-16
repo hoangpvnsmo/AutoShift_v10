@@ -1,7 +1,7 @@
 import { check } from "./catalog.js";
 import { duties, shiftDay } from "./operations.js";
 
-export const validCode = (code) => ["1", "2", "3", "1,3", "T", "OFF", "CT", "DT", "BKD"].includes(code);
+export const validCode = (code) => ["1", "2", "3", "1,3", "T", "OFF", "CT", "DT", "P", "BKD"].includes(code);
 
 // A grant covers one rule and the exact assignments involved, never an entire month.
 async function fingerprint(issue, board, schedule, checks) {
@@ -144,6 +144,8 @@ export function prepareChanges(board, body, notes, admin) {
       cell(b);
       const i = a.employee_id,
         j = b.employee_id;
+      check(!board.employees?.some(p => p.role === "OTHER" && (p.id === i || p.id === j)),
+        "Nhóm Khác không đổi ca.", 403);
       const left = before[a.day][i],
         right = before[b.day][j];
       check(

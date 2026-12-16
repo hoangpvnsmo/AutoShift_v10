@@ -92,7 +92,13 @@ test(
       }
       return { id, preview };
     }
+    await api("/years/2027/personnel", {
+      employee_id: 88, name: "Test", job_title: "", email: "", role: "OTHER",
+      effective_from: "2027-03-01", notify_all_swaps: false, leader: false, can_night: false,
+      can_morning: false, can_afternoon: false, admin_support: false, admin_holiday_support: false,
+    }, 201);
     await run("annual");
+    assert.equal((await api("/months/2027-03")).schedule["2027-03-12"][88], "T");
     await run("year_balance", { start_month: 12 });
     const preceding = (await api("/months/2027-11")).schedule;
     const directory = "/years/2027/personnel";
@@ -157,6 +163,13 @@ test(
       path = "/months/" + month,
       day = month + "-12";
     const before = await api(path);
+    assert.equal(before.employees.at(-1).role, "OTHER");
+    const other = before.statistics.find(p => p.employee_id === 88);
+    assert.equal(other.basic_work, 23);
+    assert.equal(other.q, 23);
+    assert.equal(other.shift_ot_minutes, 0);
+    const report = await api("/years/2027/reports");
+    assert.ok(report.annual.find(p => p.employee_id === 88).basic_work > 23);
     const id = Number(
       Object.keys(before.schedule[day]).find(
         (i) =>
@@ -174,6 +187,7 @@ test(
       revision: before.state.operation_revision,
     });
     const repair = await run("repair", { month });
+    assert.equal(repair.preview.schedule[day][88], "T");
     assert.equal(repair.preview.schedule[day][id], "BKD");
     assert.equal((await api(path)).schedule[day][id], "OFF");
     const action = {

@@ -1,4 +1,5 @@
 import test from "node:test";
+import { showOther } from "../src/repositories/other.js";
 import assert from "node:assert/strict";
 import { isolatedSite } from "./isolated-site.js";
 import { monthVersion } from "../src/repositories/year-data.js";
@@ -209,3 +210,101 @@ test("Reports export three V9 sheets with literal names, notes and filtered tota
 });
 
 test("ReviewDialog and HistoryDialog enforce admin exception approval and render audit details", reviewUi);
+
+test("OTHER defaults to T except holidays and weekends, explicit entries win", () => {
+  const view = { employees: [], schedule: {
+    "2027-03-01":{}, "2027-03-02":{}, "2027-03-06":{}, "2027-03-07":{},
+  }};
+  showOther(view,[{employee_id:7,is_other:1}], '{"2027-03-07:7":{"code":"P"}}',{"2027-03-02":"Test"});
+  assert.deepEqual(Object.values(view.schedule).map(d=>d[7]),["T","OFF","OFF","P"]);
+});
+
+test("OTHER never replaces active staff or exposes inactive profiles", () => {
+  const view = { employees: [{id:1,role:"SHIFT"}], schedule: {"2027-03-01":{1:"2"}} };
+  showOther(view, [
+    {employee_id:1,is_other:1}, {employee_id:2,is_other:0}, {employee_id:3,is_other:1},
+  ], JSON.stringify({"2027-03-01:3":{code:"DT"}}));
+  assert.deepEqual(view.schedule["2027-03-01"], {1:"2",3:"DT"});
+  assert.deepEqual(view.employees.map(p=>p.role), ["SHIFT","OTHER"]);
+});
+
+test("OTHER calendar survives Excel, publication and edits outside shift versions", async t => {
+  const { db, client } = await isolatedSite(t);
+  const api = await client("admin");
+  const month = "2027-03", day = month + "-01", path = "/operations/" + month;
+  const personnel = "/years/2027/personnel";
+  const person = { employee_id: 88, name: "Test", job_title: "", email: "", role: "OTHER",
+    effective_from: day, notify_all_swaps: false, leader: false, can_night: false,
+    can_morning: false, can_afternoon: false, admin_support: false, admin_holiday_support: false };
+  const base = Object.fromEntries(Array.from({length:31}, (_,i) =>
+    [month + "-" + String(i+1).padStart(2,"0"), {1:"1",2:"2",3:"3",4:"OFF"}]));
+  const {insert,digest} = await monthVersion(db, month, base, "test");
+  await db.batch([insert, db.prepare(
+    "INSERT INTO operation_months(month,proposal,proposal_baseline,applied_generation) SELECT month,id,id,0 FROM month_versions WHERE digest=?"
+  ).bind(digest)]);
+  const rules = {...defaults, leaders:0, headcount:1, overlap:"warn"};
+  await api("/operations/policy", {revision:0, proposed:rules,official:rules,confirm_swaps:false},200,"PUT");
+  const original = await api(path + "/proposed");
+  await api(personnel, person, 201);
+  const role = async m => (await api(personnel+"?month="+m)).people.find(p => p.id===88).role;
+  assert.equal(await role("2027-02"),"INACTIVE");
+  assert.equal(await role(month),"OTHER");
+  const board = await api(path + "/proposed");
+  assert.equal(board.employees.at(-1).role,"OTHER");
+  assert.deepEqual(board.checks,original.checks);
+  assert.deepEqual(board.statistics.filter(p => p.employee_id !== 88),original.statistics);
+  assert.equal(board.statistics.at(-1).basic_work,23);
+  assert.equal(board.schedule[day][88],"T");
+  assert.equal(board.schedule["2027-03-06"][88],"OFF");
+  const revision = board.revision;
+  const cell = {day,employee_id:88,code:"1"};
+  await api(path+"/proposed/edit",{revision,cells:[cell],preview:true},400);
+  await api(path+"/proposed/edit",{revision,pairs:[[cell,{day,employee_id:1}]],preview:true},403);
+  await api(path+"/proposed/edit",{revision,pairs:[[{day:"2027-03-06",employee_id:88},{day,employee_id:1}]],preview:true},403);
+  board.schedule[day][88]="CT";
+  board.schedule["2027-03-02"][88]="P";
+  board.schedule["2027-03-03"][88]="OFF";
+  board.schedule["2027-03-02"][4]="P";
+  const xlsx = new File([await writeSchedule(board)],"test.xlsx");
+  const book = new Workbook();
+  await book.xlsx.load(await xlsx.arrayBuffer());
+  const sheet = book.getWorksheet(month);
+  assert.equal(sheet.getCell("A7").value,88);
+  assert.equal(sheet.getCell("C7").fill.fgColor.argb,"FFFFFFFF");
+  assert.match(sheet.getCell("C10").formula,/C[$]3:C[$]6/);
+  const schedule = await readSchedule(xlsx, month, board.schedule);
+  assert.deepEqual(schedule,board.schedule);
+  await api(path+"/import",{revision,month,schedule,accept:true});
+  const proposal = await api(path+"/proposed");
+  await api(path+"/publish",{revision:proposal.revision,accept:true});
+  const live = await api(path+"/official");
+  assert.equal(live.schedule[day][88],"CT");
+  assert.equal(live.schedule["2027-03-02"][88],"P");
+  assert.equal(live.schedule["2027-03-03"][88],"OFF");
+  assert.equal(live.statistics.at(-1).basic_work,22);
+  assert.equal(live.statistics.at(-1).counts.P,1);
+  assert.equal(live.statistics.find(p => p.employee_id === 4).basic_work,1);
+  await api(path+"/official/edit",{revision:live.revision,accept:true,cells:[{...cell,code:"DT",note:"Test"}]});
+  const saved = await api(path+"/official");
+  assert.equal(saved.schedule[day][88],"DT");
+  assert.equal(saved.notes[day+":88"],"Test");
+  assert.deepEqual(saved.checks,original.checks);
+  const row = await db.prepare("SELECT schedule_json FROM month_versions WHERE id=?").bind(saved.version_id).first();
+  base["2027-03-02"][4]="P";
+  assert.deepEqual(JSON.parse(row.schedule_json),base);
+  await api(path+"/official/edit",{revision:saved.revision,accept:true,cells:[{...cell,code:"P"}]});
+  const leave = await api(path+"/official");
+  assert.equal(leave.statistics.at(-1).basic_work,22);
+  assert.equal(leave.statistics.at(-1).counts.P,2);
+  await api(path+"/official/edit",{revision:leave.revision,accept:true,undo:leave.history[0].id});
+  const roster = await api(personnel+"?month="+month);
+  const {employee_id, name, job_title, email, notify_all_swaps, ...permissions} = person;
+  const profile_revision = roster.people.find(p => p.id===employee_id).profile_revision;
+  await api(personnel+"/88", {
+    generation:roster.generation, profile:{name,job_title,email,notify_all_swaps,profile_revision},
+    staffing:{...permissions,role:"INACTIVE",effective_from:"2027-04-01"},
+  },200,"PATCH");
+  assert.equal(await role("2027-04"),"INACTIVE");
+  assert.equal(await role(month),"OTHER");
+  assert.equal((await api(path+"/official")).schedule[day][88],"DT");
+});

@@ -121,7 +121,8 @@ export function monthlyTotals(schedule, people, holidays) {
       const code = row[id];
       const shifts = duties[code] ?? [];
       for (const s of shifts) counts[s]++;
-      basic_work += shifts.length + Number(["T", "CT", "DT"].includes(code));
+      if (!shifts.length && code) counts[code] = (counts[code] ?? 0) + 1;
+      basic_work += shifts.length + Number(["T", "CT", "DT", "P"].includes(code));
       if (Object.hasOwn(holidays, day)) holiday_work += shifts.length;
     }
     return { employee_id: id, counts, basic_work, holiday_work };

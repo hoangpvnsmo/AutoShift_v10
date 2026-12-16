@@ -14,16 +14,12 @@ const props = defineProps<{
 const emit = defineEmits<{
   cell: [person: Person, day: string, code: string | undefined];
 }>();
-const groups = computed(() => [
-  {
-    name: roleLabels.SHIFT.toUpperCase(),
-    people: props.data.employees.filter((p) => p.role === "SHIFT"),
-  },
-  {
-    name: roleLabels.ADMIN.toUpperCase(),
-    people: props.data.employees.filter((p) => p.role === "ADMIN"),
-  },
-]);
+const groups = computed(() =>
+  (["SHIFT", "ADMIN", "OTHER"] as const).map(role => ({
+    name: roleLabels[role].toUpperCase(),
+    people: props.data.employees.filter(p => p.role === role),
+  })),
+);
 const totalLabels = ["Công", "Đêm", "Ngày", "Chiều", "Lễ"];
 function totals(rows: Statistics[]) {
   return new Map(
@@ -177,7 +173,7 @@ function cell(person: Person, day: string) {
           v-for="person in group.people"
           :key="person.id"
           :class="
-            person.role === 'ADMIN'
+            person.role === 'OTHER' ? 'staff-other' : person.role === 'ADMIN'
               ? 'staff-admin'
               : person.leader
                 ? 'staff-leader'

@@ -15,7 +15,7 @@ export type Workflow =
   | "replan"
   | "repair"
   | "tet_repair";
-export type Code = "1" | "2" | "3" | "T" | "CT" | "DT" | "BKD" | "OFF";
+export type Code = "1" | "2" | "3" | "T" | "CT" | "DT" | "P" | "BKD" | "OFF";
 export type Roster = Record<string, Record<string, Code>>;
 export interface User {
   access_email?: string;
@@ -34,7 +34,7 @@ export interface Person {
   id: number;
   employee_id?: number;
   name: string;
-  role: "SHIFT" | "ADMIN" | "INACTIVE";
+  role: "SHIFT" | "ADMIN" | "OTHER" | "INACTIVE";
   leader: boolean;
   can_night: boolean;
   can_morning: boolean;

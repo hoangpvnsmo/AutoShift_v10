@@ -94,7 +94,7 @@ export async function importV8(source, db) {
         .map((c) => c.name)
         .filter(
           (c) =>
-            !["actor_user_id", "input_status", "profile_revision"].includes(c),
+            !["actor_user_id", "input_status", "profile_revision", "other_proposed", "other_official"].includes(c),
         );
       const columns = fields.join(",");
       const sql =

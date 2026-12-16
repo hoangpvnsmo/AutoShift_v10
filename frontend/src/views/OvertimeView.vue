@@ -120,7 +120,7 @@ watch(
         `/years/${state.year}/personnel?month=${period}`,
       );
       if (!current) return;
-      people.value = result.people.filter((p) => p.role !== "INACTIVE");
+      people.value = result.people.filter((p) => p.role === "SHIFT" || p.role === "ADMIN");
       if (!people.value.some((p) => p.id === form.employee_id))
         form.employee_id = 0;
     } catch (e) {

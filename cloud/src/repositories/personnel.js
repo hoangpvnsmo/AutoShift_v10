@@ -1,3 +1,4 @@
+import { otherRole } from "./other.js";
 import { linkStatements, accountConflict } from "./accounts.js";
 // Build personnel data for the frontend
 export function formatPersonnel(data, admin) {
@@ -13,6 +14,7 @@ export function formatPersonnel(data, admin) {
     ...new Set([
       ...Object.keys(staff).map(Number),
       ...independent.map((p) => p.employee_id),
+      ...profiles.filter(p => p.is_other).map(p => p.employee_id),
     ]),
   ].sort((a, b) => a - b);
 
@@ -25,7 +27,7 @@ export function formatPersonnel(data, admin) {
       name: profile?.name ?? employees[id] ?? `#${id}`,
       job_title: profile?.job_title ?? "",
 
-      role: info.role ?? "INACTIVE",
+      role: profile?.is_other && (!info.role || info.role === "INACTIVE") ? "OTHER" : info.role ?? "INACTIVE",
       leader: Boolean(info.leader),
       can_night: Boolean(info.can_night),
       can_morning: Boolean(info.can_morning),
@@ -105,13 +107,13 @@ export async function readPersonnel(db, year, month, user) {
         `
       SELECT
         employee_id, name, email,
-        job_title, notify_all_swaps, standalone,profile_revision
+        job_title, notify_all_swaps, standalone,profile_revision, ${otherRole} AS is_other
       FROM employee_profiles
       WHERE year = ?
       ORDER BY employee_id
     `,
       )
-      .bind(year),
+      .bind(day, year),
 
     db
       .prepare(
@@ -222,11 +224,10 @@ export async function createDraftPersonnel(db, year, person, actor) {
     return { status: "missing" };
   }
 
-  if (
-    row.current_revision_id !== null ||
-    row.base_revision_id !== null ||
-    row.input_status !== "draft"
-  ) {
+  const other = person.role === "OTHER";
+  const locked = row.current_revision_id !== null ||
+    row.base_revision_id !== null || row.input_status !== "draft";
+  if (!other && locked) {
     return { status: "locked" };
   }
 
@@ -244,9 +245,9 @@ export async function createDraftPersonnel(db, year, person, actor) {
     throw new Error("Incomplete year context");
   }
 
-  const standalone = person.role === "INACTIVE";
+  const standalone = other || person.role === "INACTIVE";
 
-  const condition = `
+  const condition = other ? "year = ? AND generation = ?" : `
     year = ? AND generation = ?
     AND input_status = 'draft'
     AND current_revision_id IS NULL
@@ -293,6 +294,11 @@ export async function createDraftPersonnel(db, year, person, actor) {
       ),
   ];
 
+  if (other) {
+    statements.push(db.prepare(
+      "INSERT INTO personnel_changes(year,employee_id,effective_from,payload_json,state,created_by) VALUES(?,?,?,?,'applied',?)"
+    ).bind(year, id, person.effective_from, JSON.stringify({ role: "OTHER" }), actor.username));
+  }
   if (!standalone) {
     context.employees[id] = person.name;
 
@@ -432,8 +438,8 @@ export async function createDraftPersonnel(db, year, person, actor) {
 
   statements.push(...linkStatements(db, person.account, actor));
 
-  // Update generation last
-  statements.push(
+  // A display-only profile does not invalidate an in-flight solver job.
+  if (!other) statements.push(
     db
       .prepare(
         `
@@ -454,13 +460,13 @@ export async function createDraftPersonnel(db, year, person, actor) {
     return { status: "conflict", detail: accountConflict(error) };
   }
 
-  if (results.at(-1).meta.changes !== 1) {
+  if (!other && results.at(-1).meta.changes !== 1) {
     return { status: "conflict" };
   }
 
   return {
     status: "ok",
-    generation: row.generation + 1,
+    generation: row.generation + Number(!other),
     profile: true,
     schedule: standalone ? "unchanged" : "applied",
   };

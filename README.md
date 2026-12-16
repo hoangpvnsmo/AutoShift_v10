@@ -128,3 +128,49 @@ Mở C:\AutoShift_v10 làm thư mục làm việc chính. Sau nghiệm thu local
 7. Chưa deploy Cloudflare và chưa bật đổi ca cho nhân viên trên dữ liệu năm thật trước khi xác minh tính ổn định ID nhân sự xuyên năm. Tệp nhập trên 1 MB vẫn nhập đầy đủ lịch và nhật ký nhưng không lưu nhị phân tệp gốc trong D1.
 8. Chạy demo:solver, sau khi có lịch Công bố tạm vào Lịch dự kiến bấm Xuất Excel, mở sửa thử tạo thiếu ĐĐVPT hoặc gối ca, bấm Nhập lịch lãnh đạo, tích duyệt từng ngoại lệ kèm lý do rồi Công bố chính thức; kiểm tra Lịch sử tháng để xem lý do duyệt, tải lại tệp gốc và thử sửa thêm một ô vi phạm mới để xác nhận hệ thống yêu cầu duyệt lại. Vào Thống kê bấm Xuất Excel kiểm tra đủ 3 sheet.
 9. Nghiệm thu trực quan trên trình duyệt local trước khi kiểm tra môi trường Cloudflare và phê duyệt triển khai.
+
+## Excel V9 và ngoại lệ vận hành
+
+1. Đã đối chiếu reader, writer, styles, schedule_checks/excel và reports của V9 cùng luồng kiểm tra V8.
+2. Nhập vào lịch dự kiến sau công bố tạm. Worker kiểm tra mã ca và cơ cấu. Admin chọn từng lỗi bắt buộc và ghi lý do. Lịch thay đổi làm sai khác điều kiện đã duyệt phải kiểm tra lại.
+3. frontend/src/excel.ts và api.ts xử lý Excel, package.json và lockfile thêm ExcelJS, fflate. types.ts, MonthlyView, ReportsView, CalendarBoard, ReviewDialog và HistoryDialog phục vụ xuất nhập và duyệt. Worker sửa routes/planning, routes/catalog, repositories/boards, board-edit, month-view, publication và services/review. cloud/tests/excel.test.js kiểm thử tích hợp.
+4. 60 kiểm thử backend, 2 Vue, 1 chuỗi Solver và 5 kiểm thử V9 với tệp V10 đều đạt. Tổng 68 PASS, 0 FAIL. Đọc chéo tệp tháng 2 năm nhuận khớp cả ba sheet.
+5. Build Vue và Worker dry-run đạt. Gói Excel tải riêng khoảng 283 KB gzip.
+6. Dùng operation_events và month_versions, giữ nguyên schema. Chưa triển khai remote.
+7. Tệp nhập tối đa 5 MB, sau giải nén tối đa 30 MB. Tệp gốc chỉ lưu đến 1 MB. Chưa nghiệm thu trực tiếp bằng Excel desktop. Quyền nhân viên đổi ca thực tế còn chờ xác minh ID.
+8. Thử Xuất Excel, thay ca, Nhập lịch lãnh đạo và kiểm tra ngoại lệ trong hộp thoại trước khi công bố.
+9. Kiểm tra bản in A3 và lịch sử duyệt trước khi triển khai. Xuất JSON năm lưu lịch nền, không sao lưu toàn bộ lịch sử vận hành.
+
+
+## Nhóm KHÁC trên lịch V10
+
+1. **Đối chiếu V8**. Trong autoshift_web/catalog.py, hồ sơ độc lập có thể nằm ngoài danh sách xếp ca. autoshift/domain/employee.py loại INACTIVE. Vì vậy không tự chuyển toàn bộ INACTIVE sang OTHER.
+2. **Cách hoạt động**. Nhóm Khác theo tháng hiệu lực trong personnel_changes. Hồ sơ mới không vào Solver. Chuyển người đang đi ca sang Khác sau Annual vẫn chờ Replan với trạng thái INACTIVE ở đầu vào Solver. Lịch Khác ghép khi đọc, tách trước khi kiểm tra và lưu phiên bản ca. Không sửa Python.
+3. **Tệp thay đổi** trong các thư mục sau
+   - cloud/src/services/{personnel,staffing}.js và cloud/src/repositories/{personnel,personnel-edit,solver}.js xử lý hình thức, ngày hiệu lực và dữ liệu Replan.
+   - cloud/src/repositories/{other,month-view,boards,board-edit,publication}.js xử lý hiển thị, ghi chú, sửa ô, công bố và thu hồi.
+   - frontend/src/{types.ts,state.ts,style.css,excel.ts}, components/{ScheduleGrid,ShiftLegend,operations/CalendarBoard}.vue và views/{PersonnelView,OvertimeView}.vue xử lý lựa chọn, màu trắng, thứ tự, mã và công thức Excel. Không đưa Khác vào tăng ca.
+   - cloud/tests/{excel.test,solver-pipeline}.js kiểm tra API, Excel và Solver. cloud/tools/import-v8.js bỏ qua hai cột chỉ có tại V10.
+4. **Kiểm thử local**. npm.cmd test đạt 63/63 sau khi sửa lỗi đọc cột mới từ V8. npm.cmd run test:solver đạt 1/1 với Annual, Year Balance, Replan, Repair và Tết Repair. Tổng 64 PASS, 0 FAIL. Tết Repair hợp lệ nhưng còn chênh lệch (RESIDUAL_REMAINS).
+5. **Build**. npm.cmd run build đạt. Vite cảnh báo gói Excel tải khi cần khoảng 964 kB trước gzip. git diff --check đạt trong phạm vi sửa.
+6. **D1**. cloud/migrations/0010_other_calendar.sql thêm other_proposed và other_official vào operation_months để giữ mã và ghi chú khi thay phiên bản lịch ca, kèm chỉ mục ngày hiệu lực. Đã chạy trên D1 test, chưa chạy remote.
+7. **Giới hạn**. Chưa nghiệm thu trực quan trên trình duyệt và Excel desktop. JSON năm không sao lưu lịch vận hành Khác. Ô trống theo quy ước OFF. Không hoạt động ở đây là trạng thái lịch, không tự khóa tài khoản.
+8. **Nghiệm thu**. Trong Nhân sự chọn Khác từ đầu tháng. Mở lịch dự kiến có bản tạm, kiểm tra nhóm cuối nền trắng. Sửa CT hoặc ĐT kèm ghi chú, xuất Excel, sửa một ô khác thành T và nhập lại. Kiểm tra số ca giữ nguyên, công bố và xem lại lịch chính thức. Thử chuyển sang Không hoạt động từ tháng sau và kiểm tra tháng trước.
+9. **Tiếp theo**. Nghiệm thu local trước khi áp dụng migration và triển khai Worker cùng frontend.
+
+
+### Cập nhật công hành chính và nghỉ phép
+
+1. V8 tính một công cho T của nhóm ADMIN và cho CT, ĐT theo autoshift/metrics/credit.py.
+2. KHÁC mặc định T từ thứ Hai đến thứ Sáu trừ lễ, ngày còn lại OFF. Ô đã lưu ưu tiên hơn mặc định. P là nghỉ phép hưởng một công, không cần ghi chú, không tính trực hoặc OT ca.
+3. Các tệp đã cập nhật
+   - cloud/src/repositories/{other,boards,month-view,year-data,board-edit}.js áp dụng lịch hành chính khi đọc và giữ OFF tường minh.
+   - cloud/src/services/{operations,statistics,reports,review}.js tính công, kiểm tra mã, chặn đổi ca của nhóm Khác.
+   - frontend/src/{types.ts,state.ts,excel.ts}, components/{ShiftLegend,StatisticsTable,operations/CalendarBoard}.vue và views/ReportsView.vue hiển thị và nhập xuất P.
+   - cloud/tests/{excel.test,solver-pipeline}.js kiểm tra ngày lễ, cuối tuần, P, OFF, công và quy trình Solver.
+4. Kiểm thử local đạt 64/64 với npm.cmd test và 1/1 với npm.cmd run test:solver. Tổng 65 PASS, 0 FAIL. Tết Repair còn chênh lệch dù lịch hợp lệ.
+5. Build frontend đạt, Vite cảnh báo gói Excel khoảng 964 kB. Git diff --check đạt với mã và test.
+6. Dùng migration 0010 đã có, không thêm cột. Chưa deploy.
+7. P dùng tại Sửa ô và Excel, không đưa vào đăng ký Repair. Công năm của hai nhóm đi ca vẫn theo lịch năm và Repair đã chốt. Nhóm Khác lấy lịch chính thức nếu có, nếu chưa thì lấy dự kiến. Dữ liệu cũ không lưu phân biệt OFF với ô chưa nhập của nhóm Khác, cần đối chiếu các ngày nghỉ trước nâng cấp.
+8. Nghiệm thu bằng cách đổi T sang P, tổng công giữ nguyên. Đổi P sang OFF, tổng công giảm một. Tải lại, xuất nhập Excel và đối chiếu lịch chính thức.
+9. Kiểm tra thực tế trên trình duyệt và Excel desktop trước khi triển khai Cloudflare.

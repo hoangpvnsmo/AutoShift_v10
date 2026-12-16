@@ -41,7 +41,7 @@ export function parseStaffingChange(year, data, now = new Date()) {
     throw new Error("Không thay đổi quyền đi ca trong tháng đã qua.");
   }
 
-  if (!["SHIFT", "ADMIN", "INACTIVE"].includes(change.role)) {
+  if (!["SHIFT", "ADMIN", "OTHER", "INACTIVE"].includes(change.role)) {
     throw new Error("Hình thức đi ca không hợp lệ.");
   }
 
@@ -51,7 +51,7 @@ export function parseStaffingChange(year, data, now = new Date()) {
     }
   }
 
-  if (change.role === "INACTIVE") {
+  if (["OTHER", "INACTIVE"].includes(change.role)) {
     for (const key of permissions) {
       change[key] = false;
     }

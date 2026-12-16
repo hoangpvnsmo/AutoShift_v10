@@ -36,7 +36,7 @@ export async function publication(db, user, month, action, body) {
     .bind(month)
     .first();
   check(op && op.revision === body.revision, "Lịch đã thay đổi. Vui lòng tải lại.", 409);
-  const proposal = await readBoard(db, month, "proposed", "official");
+  const proposal = await readBoard(db, month, "proposed", "official", false);
   const writes = [];
   const now = new Date().toISOString();
   const log = (channel, label, before, after, changes = [], exceptions = []) => {
@@ -91,7 +91,7 @@ export async function publication(db, user, month, action, body) {
           `UPDATE operation_months SET revision=revision+1,epoch=epoch+1,
       current=(SELECT id FROM month_versions WHERE month=?1 AND digest=?2),
       baseline=(SELECT id FROM month_versions WHERE month=?1 AND digest=?2),
-      official_changes_json=?3,is_open=0,deadline=NULL WHERE month=?1`,
+      other_official=other_proposed,official_changes_json=?3,is_open=0,deadline=NULL WHERE month=?1`,
         )
         .bind(month, digest, delta),
       db
@@ -104,7 +104,7 @@ export async function publication(db, user, month, action, body) {
     );
   } else {
     check(op.current && op.proposal, "Tháng chưa công bố.", 409);
-    const official = await readBoard(db, month, "official");
+    const official = await readBoard(db, month, "official", "official", false);
     const keep = body.keep ?? true;
     const selected = keep ? official.schedule : official.before;
     const notes = JSON.parse(keep ? op.official_changes_json : op.proposal_changes_json)._notes;
@@ -131,9 +131,9 @@ export async function publication(db, user, month, action, body) {
       db
         .prepare(
           `UPDATE operation_months SET revision=revision+1,current=NULL,baseline=NULL,
-      proposal_changes_json=?,official_changes_json='{}',is_open=0 WHERE month=?`,
+      other_proposed=?,other_official='{}',proposal_changes_json=?,official_changes_json='{}',is_open=0 WHERE month=?`,
         )
-        .bind(packChanges(proposal.before, selected, notes), month),
+        .bind(keep ? op.other_official : op.other_proposed, packChanges(proposal.before, selected, notes), month),
     );
   }
   writes.push(

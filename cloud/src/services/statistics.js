@@ -1,7 +1,7 @@
 import { check } from "./catalog.js";
 
 const shiftMinutes = { 1: 45, 2: 30, 3: 30 };
-const codes = ["1", "2", "3", "BKD", "CT", "DT", "OFF", "T"];
+const codes = ["1", "2", "3", "BKD", "CT", "DT", "P", "OFF", "T"];
 
 export function annualTotals({ ctx, names, staff, schedule, row }, today) {
   if (row.current_revision_id === null) return [];
@@ -28,7 +28,7 @@ export function annualTotals({ ctx, names, staff, schedule, row }, today) {
     for (const [id, code] of Object.entries(cells)) {
       const role = staff[day][id]?.role;
       check(
-        ["SHIFT", "ADMIN"].includes(role) &&
+        ["SHIFT", "ADMIN", "OTHER"].includes(role) &&
           codes.includes(code) &&
           !(role === "SHIFT" && code === "T"),
         invalid,
@@ -51,10 +51,12 @@ export function annualTotals({ ctx, names, staff, schedule, row }, today) {
         });
       const item = totals.get(id);
       if (item.lastMonth !== month) {
-        const quota = ctx.standard_work[month]?.[id];
+        const quota = role === "OTHER"
+          ? ctx.months[month]?.standard_work
+          : ctx.standard_work[month]?.[id];
         if (quota == null) item.quota_complete = false;
         else item.standard_work += quota;
-        item.task_ot_minutes += extra.get(month + "/" + id) ?? 0;
+        if (role !== "OTHER") item.task_ot_minutes += extra.get(month + "/" + id) ?? 0;
         item.lastMonth = month;
       }
       item.counts[code]++;

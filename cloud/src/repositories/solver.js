@@ -194,7 +194,7 @@ export async function claim(db) {
           .bind(job.source_months_json),
         db
           .prepare(
-            "SELECT effective_from,payload_json FROM personnel_changes WHERE year=? AND state='pending' ORDER BY effective_from,id",
+            "SELECT effective_from,CASE WHEN json_extract(payload_json,'$.role')='OTHER' THEN json_set(payload_json,'$.role','INACTIVE') ELSE payload_json END AS payload_json FROM personnel_changes WHERE year=? AND state='pending' ORDER BY effective_from,id",
           )
           .bind(year),
         db

@@ -1,3 +1,4 @@
+import { otherRole, showOther } from "./other.js";
 import { eventData, reviewChecks } from "../services/review.js";
 import { defaults, check } from "../services/catalog.js";
 import {
@@ -51,7 +52,7 @@ function changedCells(base, live, events) {
   return changed;
 }
 
-export async function readBoard(db, month, channel, checkChannel = channel) {
+export async function readBoard(db, month, channel, checkChannel = channel, includeOther = true) {
   const proposed = channel === "proposed";
   const year = Number(month.slice(0, 4));
   const start = month + "-01";
@@ -82,7 +83,7 @@ export async function readBoard(db, month, channel, checkChannel = channel) {
     ),
     sql(
       `SELECT m.month,m.current,m.proposal,m.revision,m.epoch,m.is_open,m.deadline,m.imported,m.applied_generation,
-      m.official_changes_json,m.proposal_changes_json,c.schedule_json AS official,p.schedule_json AS proposed
+      m.other_proposed,m.other_official,m.official_changes_json,m.proposal_changes_json,c.schedule_json AS official,p.schedule_json AS proposed
       FROM operation_months m LEFT JOIN month_versions c ON c.id=m.current AND c.month=m.month
       LEFT JOIN month_versions p ON p.id=m.proposal AND p.month=m.month WHERE m.month IN (?,?,?)`,
       before.slice(0, 7),
@@ -99,7 +100,7 @@ export async function readBoard(db, month, channel, checkChannel = channel) {
       month,
       channel,
     ),
-    sql("SELECT employee_id,name FROM employee_profiles WHERE year=?", year),
+    sql(`SELECT employee_id,name, ${otherRole} AS is_other FROM employee_profiles WHERE year=?`, start, year),
     sql(
       "SELECT day,staff_json,demands_json FROM year_context_days WHERE year=? AND day>=? AND day<? ORDER BY day",
       year,
@@ -229,7 +230,7 @@ export async function readBoard(db, month, channel, checkChannel = channel) {
   const latest = history[0];
   if (latest?.epoch === meta.epoch && latest.exceptions?.length)
     await reviewChecks({ ...meta, days }, live, checks, { preview: true }, null, latest.exceptions);
-  return {
+  const view = {
     ...meta,
     kind: channel,
     year,
@@ -244,7 +245,6 @@ export async function readBoard(db, month, channel, checkChannel = channel) {
       "OFF|1,3": split,
     },
     status: info.current ? "published" : "draft",
-    statistics: monthlyTotals(live, employees, ctx.holidays),
     changed: changedCells(base, live, history),
     notes,
     registrations: proposed ? registration.results : [],
@@ -252,4 +252,8 @@ export async function readBoard(db, month, channel, checkChannel = channel) {
     employees,
     checks,
   };
+  if (includeOther)
+    showOther(view, profiles.results, proposed ? info.other_proposed : info.other_official, ctx.holidays);
+  view.statistics = monthlyTotals(live, employees, ctx.holidays);
+  return view;
 }

@@ -33,6 +33,11 @@ export async function editBoard(db, user, month, channel, body, requestId) {
     );
   const field = proposed ? "proposal_changes_json" : "official_changes_json";
   const notes = JSON.parse(op[field])._notes ?? {};
+  const otherField = proposed ? "other_proposed" : "other_official";
+  const calendar = JSON.parse(op[otherField]);
+  const other = board.employees.filter(p => p.role === "OTHER").map(p => p.id);
+  for (const [key, entry] of Object.entries(calendar))
+    if (entry.note && other.includes(Number(key.split(":")[1]))) notes[key] = entry.note;
   const stamp = new Date().toISOString();
   let result,
     waiting = [];
@@ -106,6 +111,21 @@ export async function editBoard(db, user, month, channel, body, requestId) {
     }
   }
   const { schedule, changes, action } = result;
+  // Keep informational rows out of version hashes, operating checks and solver inputs.
+  for (const c of changes) {
+    if (!other.includes(c.employee_id)) continue;
+    check(admin && !body.pairs && !requestId, "Nhóm Khác không đổi ca.", 403);
+    check(["OFF", "T", "CT", "DT", "P", "BKD"].includes(c.code), "Nhóm Khác không nhận ca trực.");
+    const key = c.day + ":" + c.employee_id;
+    calendar[key] = { code: c.code, note: notes[key] };
+  }
+  for (const day of Object.keys(schedule)) {
+    for (const id of other) {
+      delete schedule[day][id];
+      delete board.before[day][id];
+      delete notes[day + ":" + id];
+    }
+  }
   const { rules, previous, following } = board.checks;
   const checks = boardChecks(board.days, schedule, rules, previous, following);
   const exceptions = await reviewChecks(board, schedule, checks, body, user, prior);
@@ -152,6 +172,9 @@ export async function editBoard(db, user, month, channel, body, requestId) {
     );
   }
   if (!waiting.length) {
+    if (other.length) writes.push(db.prepare(
+      "UPDATE operation_months SET " + otherField + "=? WHERE month=?"
+    ).bind(JSON.stringify(calendar), month));
     if (body.schedule && !requestId) {
       const { digest, insert } = await monthVersion(db, month, schedule, user.username);
       writes.push(

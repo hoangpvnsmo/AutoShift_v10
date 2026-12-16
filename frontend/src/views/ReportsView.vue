@@ -133,6 +133,7 @@ const published = computed(() =>
             <option value="">Cả hai nhóm</option>
             <option value="SHIFT">{{ roleLabels.SHIFT }}</option>
             <option value="ADMIN">{{ roleLabels.ADMIN }}</option>
+            <option value="OTHER">{{ roleLabels.OTHER }}</option>
           </select>
           <select v-if="tab === 2" v-model="code" aria-label="Loại đăng ký">
             <option value="">Tất cả loại</option>
@@ -159,8 +160,7 @@ const published = computed(() =>
         <template v-if="tab === 0">
           <div class="inline-note">
             Cả năm {{ state.year }} · Dùng bản Repair đã chốt của từng tháng,
-            các tháng còn lại lấy từ kế hoạch năm. Các lần đổi ca và sửa lịch
-            vận hành không ảnh hưởng bảng này.
+            các tháng còn lại lấy từ kế hoạch năm. Nhóm Khác dùng lịch chính thức nếu đã công bố, nếu chưa thì dùng lịch dự kiến.
           </div>
           <StatisticsTable :rows="report.annual" />
           <div class="panel-footer">

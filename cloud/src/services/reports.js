@@ -9,10 +9,10 @@ const metrics = {
   total: "CT + ĐT (ngày)",
 };
 const labels = { CT: "CT", DT: "ĐT" };
-const groups = { SHIFT: "Đi ca toàn phần", ADMIN: "Đi ca bán phần" };
+const groups = { SHIFT: "Đi ca toàn phần", ADMIN: "Đi ca bán phần", OTHER: "Khác" };
 
 export function buildReport(
-  { row, names, staff, published, registrations },
+  { row, names, staff, published, registrations, schedule },
   annual,
   query,
 ) {
@@ -48,7 +48,14 @@ export function buildReport(
       JSON.parse(publishedMonth.official_changes_json),
       registrations,
     );
+    const other = JSON.parse(publishedMonth.other_official ?? "{}");
     for (const day of Object.keys(live).sort()) {
+      for (const [id, p] of Object.entries(staff[day] ?? {})) {
+        if (p.role !== "OTHER" || Object.hasOwn(live[day], id)) continue;
+        live[day][id] = schedule[day][id];
+        const key = day + ":" + id;
+        notes[key] = other[key]?.note ?? "";
+      }
       for (const [id, code] of Object.entries(live[day])) {
         const employee_id = Number(id),
           name = names[id] ?? id;

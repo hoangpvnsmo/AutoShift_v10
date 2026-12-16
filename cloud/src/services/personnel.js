@@ -34,7 +34,7 @@ export function parseNewPerson(year, data) {
     throw new Error("Cần nhập họ và tên.");
   }
 
-  if (!["SHIFT", "ADMIN", "INACTIVE"].includes(person.role)) {
+  if (!["SHIFT", "ADMIN", "OTHER", "INACTIVE"].includes(person.role)) {
     throw new Error("Hình thức đi ca không hợp lệ.");
   }
 
@@ -70,7 +70,7 @@ export function parseNewPerson(year, data) {
     throw new Error("Cần nhập email để nhận thông báo.");
   }
 
-  if (person.role === "INACTIVE") {
+  if (["OTHER", "INACTIVE"].includes(person.role)) {
     for (const key of permissions) {
       person[key] = false;
     }

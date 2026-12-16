@@ -248,7 +248,15 @@ watch(
     if (ready) load();
   },
 );
+const otherFocus = computed(() => board.value?.employees.some(
+  p => p.id === focus.value?.employee_id && p.role === "OTHER",
+));
+const assignmentChoices = computed(() => otherFocus.value
+  ? Object.fromEntries(Object.entries(codeLabels).filter(([code]) => ["OFF", "CT", "DT", "T", "P", "BKD"].includes(code)))
+  : codeLabels);
 function choose(person: Person, day: string, code?: string) {
+  if (person.role === "OTHER" && (mode.value === "swap" || mode.value === "register"))
+    return notify("Nhóm Khác không đổi hoặc đăng ký ca.", true);
   const cell = { day, employee_id: person.id };
   if (mode.value === "swap") {
     if (!admin.value && day < board.value!.today)
@@ -279,7 +287,7 @@ function choose(person: Person, day: string, code?: string) {
     return;
   }
   if (
-    canRegister.value &&
+    person.role !== "OTHER" && canRegister.value &&
     (!board.value?.temporary || mode.value === "register") &&
     (admin.value || person.id === state.user?.employee_id)
   ) {
@@ -650,7 +658,7 @@ function confirmReview(accept: boolean, approval: Approval) {
         </p>
         <button
           v-if="
-            canSwap &&
+            canSwap && !otherFocus &&
             board.swappable.includes(
               board.schedule[focus.day][focus.employee_id],
             ) &&
@@ -681,7 +689,7 @@ function confirmReview(accept: boolean, approval: Approval) {
                   : ''
             "
           >
-            <option v-for="(label, c) in codeLabels" :value="c">
+            <option v-for="(label, c) in assignmentChoices" :value="c">
               {{ codeText(c) || "OFF" }} · {{ label }}
             </option>
           </select></label

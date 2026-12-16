@@ -1,3 +1,4 @@
+import { otherRole } from "./other.js";
 import { linkStatements, accountConflict } from "./accounts.js";
 import { mergeContext, splitContext, prepareDailyWrites } from "./context.js";
 
@@ -28,11 +29,11 @@ export async function savePersonnelEdit(
     db
       .prepare(
         `
-      SELECT * FROM employee_profiles
+      SELECT *, ${otherRole} AS is_other FROM employee_profiles
       WHERE year = ? AND employee_id = ?
     `,
       )
-      .bind(year, id),
+      .bind(staffing?.effective_from ?? null, year, id),
   ];
 
   if (staffing) {
@@ -76,8 +77,10 @@ export async function savePersonnelEdit(
     return { status: "conflict" };
   }
 
+  const other = staffing?.role === "OTHER";
+  const displayChanged = staffing && other !== Boolean(old.is_other);
   const profileChanged =
-    old.name !== profile.name ||
+    Boolean(displayChanged) || old.name !== profile.name ||
     old.email !== profile.email ||
     old.job_title !== profile.job_title ||
     Boolean(old.notify_all_swaps) !== profile.notify_all_swaps;
@@ -111,15 +114,17 @@ export async function savePersonnelEdit(
       const hasAnnual =
         row.current_revision_id !== null || row.base_revision_id !== null;
 
+      const solverChange = other ? { ...staffing, role: "INACTIVE" } : staffing;
       plan = onboarding
         ? planStandaloneStaffingEdit(
             context,
             id,
             profile.name,
-            staffing,
+            solverChange,
             hasAnnual,
           )
-        : planStaffingEdit(context, id, staffing, hasAnnual);
+        : planStaffingEdit(context, id, solverChange, hasAnnual);
+      if (other && plan.change) plan.change.role = "OTHER";
     } catch (error) {
       return {
         status: "invalid",
@@ -142,6 +147,7 @@ export async function savePersonnelEdit(
     }
 
     if (existing && plan.schedule === "unchanged") {
+      if (displayChanged) return { status: "conflict" };
       plan.schedule = "pending";
     }
   }
@@ -212,6 +218,12 @@ export async function savePersonnelEdit(
           id,
         ),
     );
+  }
+
+  if (displayChanged && !scheduleChanged && plan.schedule === "unchanged") {
+    statements.push(db.prepare(
+      "INSERT INTO personnel_changes(year,employee_id,effective_from,payload_json,state,created_by) VALUES(?,?,?,?,'applied',?)"
+    ).bind(year, id, staffing.effective_from, JSON.stringify({ role: staffing.role }), actor.username));
   }
 
   // Update scheduling information

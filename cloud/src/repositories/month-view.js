@@ -1,3 +1,4 @@
+import { otherRole, showOther } from "./other.js";
 import { check, defaults, CatalogError } from "../services/catalog.js";
 import { dayInputs, shiftDay } from "../services/operations.js";
 import { annualTotals } from "../services/statistics.js";
@@ -29,12 +30,12 @@ export async function monthView(db, month, query) {
       db.prepare("SELECT * FROM month_states WHERE month=?").bind(month),
       db
         .prepare(
-          "SELECT revision,current,source_job,rollback_json IS NOT NULL AS undo FROM operation_months WHERE month=?",
+          "SELECT other_proposed,other_official,revision,current,source_job,rollback_json IS NOT NULL AS undo FROM operation_months WHERE month=?",
         )
         .bind(month),
       db
-        .prepare("SELECT employee_id,name FROM employee_profiles WHERE year=?")
-        .bind(year),
+        .prepare(`SELECT employee_id,name, ${otherRole} AS is_other FROM employee_profiles WHERE year=?`)
+        .bind(month + "-01", year),
       db
         .prepare(
           "SELECT * FROM registrations WHERE month=? ORDER BY day,employee_id",
@@ -206,6 +207,9 @@ export async function monthView(db, month, query) {
       return [];
     }
   }
+  const employees = Object.values(people);
+  showOther({ employees, schedule, before }, profiles.results,
+    op?.current ? op.other_official : op?.other_proposed, ctx.holidays, ctx.staff);
   return {
     year,
     month,
@@ -215,7 +219,7 @@ export async function monthView(db, month, query) {
     state,
     days: inputs,
     previous,
-    employees: Object.values(people),
+    employees,
     schedule,
     before,
     registrations: registrations.results,

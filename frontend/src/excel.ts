@@ -107,7 +107,7 @@ export async function readSchedule(file: File, month: string, reference: Roster)
           ? "1,3"
           : text.trim().toUpperCase().replaceAll("Đ", "D").replace("1, 3", "1,3") || "OFF";
       requireValid(
-        ["1", "2", "3", "1,3", "OFF", "T", "DT", "CT", "BKD"].includes(code),
+        ["1", "2", "3", "1,3", "OFF", "T", "DT", "CT", "P", "BKD"].includes(code),
         "Mã ca không hợp lệ hoặc có công thức tại " + cell.address,
       );
       if (Object.hasOwn(reference[date], id)) schedule[date][id] = code as Roster[string][number];
@@ -297,8 +297,9 @@ export async function writeSchedule(view: MonthView) {
     "Lễ",
   ]);
 
+  const order = { SHIFT: 0, ADMIN: 1, OTHER: 2, INACTIVE: 3 };
   const people = [...view.employees].sort(
-    (a, b) => Number(b.role === "SHIFT") - Number(a.role === "SHIFT") || a.id - b.id,
+    (a, b) => order[a.role] - order[b.role] || a.id - b.id,
   );
   for (const p of people) {
     const stat = view.statistics.find((x) => x.employee_id === p.id);
@@ -332,7 +333,7 @@ export async function writeSchedule(view: MonthView) {
     const row = sheet.getRow(n),
       person = people[n - 3];
     if (n > 2) row.height = 22;
-    const color = person?.role === "ADMIN" ? weekend : person?.leader ? "F0EBF8" : "FBECEE";
+    const color = person?.role === "OTHER" ? "FFFFFF" : person?.role === "ADMIN" ? weekend : person?.leader ? "F0EBF8" : "FBECEE";
     for (let c = 1; c <= days.length + 7; c++) {
       const cell = row.getCell(c),
         d = days[c - 3];
@@ -347,13 +348,13 @@ export async function writeSchedule(view: MonthView) {
         cell.fill = fill(d?.holiday ? "FDEBEC" : rest ? weekend : navy);
         cell.font = { color: { argb: "FF" + (d?.holiday ? "B43B44" : rest ? ink : "FFFFFF") } };
       } else if (d) {
-        cell.fill = fill(view.changed?.[d.date + ":" + person.id] ? "FFF2CC" : rest ? weekend : color);
+        cell.fill = fill(person.role === "OTHER" ? color : view.changed?.[d.date + ":" + person.id] ? "FFF2CC" : rest ? weekend : color);
         cell.font = { size: 12, color: { argb: "FF" + ink } };
         if (["official", "proposed"].includes(view.kind)) cell.numFmt = "@";
       } else if (c === 2) cell.fill = fill(color);
     }
   }
-  addChecks(sheet, view, people);
+  addChecks(sheet, view, people.filter(p => p.role === "SHIFT" || p.role === "ADMIN"));
   if (view.kind === "proposed") {
     const reg = book.addWorksheet("Tổng hợp đăng ký");
     reg.addRow(["ID", "Nhân viên", "Ngày", "Loại", "Nội dung", "Người đăng ký", "Cập nhật"]);
@@ -424,6 +425,7 @@ export async function writeReport(report: import("./types").Report) {
       "Công lễ",
       "CT",
       "ĐT",
+      "P",
       "BKĐ",
       "OT ca (phút)",
       "OT ngoài giờ (phút)",
@@ -444,6 +446,7 @@ export async function writeReport(report: import("./types").Report) {
         r.holiday_work,
         r.counts.CT ?? 0,
         r.counts.DT ?? 0,
+        r.counts.P ?? 0,
         r.counts.BKD ?? 0,
         r.shift_ot_minutes,
         r.task_ot_minutes,
