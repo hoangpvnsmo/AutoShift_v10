@@ -54,6 +54,84 @@ const pending = computed(() =>
 );
 const optional = (n: number | null | "") => (n === "" ? null : n);
 
+const showHistory = ref(false);
+const historyCodes = ["1", "2", "3", "OFF", "T", "CT", "DT", "BKD"];
+const normalize = (s: string) => s.normalize("NFC").trim().replace(/\s+/g, " ").toUpperCase();
+const shiftCode = (s: string) => normalize(s).replaceAll("Đ", "D") || "OFF";
+
+// Focus the cell on the first click so the native dropdown doesn't swallow Ctrl+V.
+function focusCell(event: MouseEvent) {
+  const select = event.currentTarget as HTMLSelectElement;
+  if (event.button === 0 && document.activeElement !== select && event.offsetX < select.clientWidth - 22) {
+    event.preventDefault();
+    select.focus();
+  }
+}
+
+function pasteHistory(event: ClipboardEvent, startRow: number, startDay: string) {
+  const d = data.value;
+  const text = event.clipboardData?.getData("text/plain");
+  if (!d?.history || !text || busy.value) return;
+  error.value = "";
+  const dates = Object.keys(d.history);
+  const start = dates.indexOf(startDay);
+  const lines = text.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n");
+  if (lines.length > d.people.length || text.length > 100000) {
+    error.value = "Vùng dán quá lớn. Chỉ sao chép các dòng nhân sự, không lấy tiêu đề.";
+    return;
+  }
+  const cells = lines.map((line) => line.split("\t"));
+  const width = cells[0].length;
+  const named =
+    width > 1 && cells.some((row) => !historyCodes.includes(shiftCode(row[0])) && /\p{L}/u.test(row[0]));
+  const count = width - Number(named);
+  if (
+    cells.some((row) => row.length !== width) ||
+    start < 0 ||
+    start + count > dates.length ||
+    (!named && startRow + cells.length > d.people.length)
+  ) {
+    error.value = "Vùng dán lệch cột hoặc vượt bảng. Kiểm tra ô bắt đầu và số ngày.";
+    return;
+  }
+
+  const used = new Set<string>();
+  const next = { ...d.history };
+  for (const date of dates.slice(start, start + count)) next[date] = { ...next[date] };
+  for (const [i, row] of cells.entries()) {
+    let person = d.people[startRow + i];
+    if (named) {
+      const name = normalize(row[0]);
+      const matches = d.people.filter((p) => normalize(p.name) === name);
+      if (!name || matches.length !== 1 || used.has(matches[0].id)) {
+        error.value = "Dòng " + (i + 1) + " thiếu tên, trùng tên hoặc không khớp nhân sự. Chưa dán dữ liệu.";
+        return;
+      }
+      person = matches[0];
+      used.add(person.id);
+    }
+    for (let j = 0; j < count; j++) {
+      const code = shiftCode(row[j + Number(named)]);
+      if (!historyCodes.includes(code)) {
+        error.value =
+          "Mã ca không hợp lệ ở dòng " + (i + 1) + ", cột " + (j + 1 + Number(named)) + ". Chưa dán dữ liệu.";
+        return;
+      }
+      next[dates[start + j]][person.id] = code;
+    }
+  }
+  d.history = next;
+  notify(
+    "Đã dán " +
+      cells.length +
+      " dòng × " +
+      count +
+      " ngày " +
+      (named ? "theo họ tên." : "theo thứ tự bảng.") +
+      " Kiểm tra trước khi lưu.",
+  );
+}
+
 function pick() {
   if (!data.value) return;
   rows.value = JSON.parse(JSON.stringify(data.value.months[from.value - 1]!.rows));
@@ -66,6 +144,9 @@ async function load() {
     if (result.generation !== props.generation)
       throw new Error("Dữ liệu đã đổi. Tải lại trang trước khi cấu hình.");
     data.value = result;
+    error.value = "";
+    showHistory.value =
+      !!result.history && Object.values(result.history).some((day) => Object.values(day).includes(""));
     const first = result.months.findIndex((m) => m.pending || !m.configured);
     from.value = first < 0 ? 1 : first + 1;
     to.value = result.months.every((m) => !m.configured) ? 12 : from.value;
@@ -257,16 +338,17 @@ async function save(cancel = false) {
           />
         </label>
       </div>
-      <details
-        v-if="data.history && data.people.length"
-        :open="Object.values(data.history).some((day) => Object.values(day).includes(''))"
-      >
+      <details v-if="data.history && data.people.length" :open="showHistory">
         <summary>
           Lịch cuối năm {{ year - 1 }} · {{ Object.keys(data.history).length }} ngày trước 01/01
         </summary>
         <p class="form-hint">
           Cần nhập đủ trước khi chạy Annual. Dùng giờ ca tháng 1 cho các ngày này. Nhập đúng ca từng người để
           kiểm tra nghỉ và gối ca. OFF là nghỉ.
+        </p>
+        <p class="form-hint">
+          Dán từ Excel bằng Ctrl + V tại ô đầu tiên, không lấy tiêu đề. Có cột họ tên thì ghép theo tên, nếu
+          không sẽ theo thứ tự bảng. Ô trống trong vùng dán là OFF. Bấm mũi tên để chọn từng ca.
         </p>
         <div class="table-scroll">
           <table class="data-table">
@@ -277,12 +359,17 @@ async function save(cancel = false) {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="p in data.people" :key="p.id">
+              <tr v-for="(p, index) in data.people" :key="p.id">
                 <td>{{ p.name }}</td>
                 <td v-for="(day, d) in data.history" :key="d">
-                  <select v-model="day[p.id]" :aria-label="p.name + ' ' + d">
+                  <select
+                    @mousedown="focusCell"
+                    @paste.prevent="pasteHistory($event, index, String(d))"
+                    v-model="day[p.id]"
+                    :aria-label="p.name + ' ' + d"
+                  >
                     <option value="">—</option>
-                    <option v-for="code in ['1', '2', '3', 'OFF', 'T', 'CT', 'DT', 'BKD']" :key="code">
+                    <option v-for="code in historyCodes" :key="code">
                       {{ code }}
                     </option>
                   </select>
@@ -324,6 +411,10 @@ input[type="number"] {
 }
 input[type="time"] {
   width: 116px;
+}
+td select:focus {
+  outline: 2px solid #165db6;
+  outline-offset: 1px;
 }
 summary {
   cursor: pointer;

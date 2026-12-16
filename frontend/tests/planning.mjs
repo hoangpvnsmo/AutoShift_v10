@@ -606,5 +606,33 @@ export async function shiftSettingsUi(view) {
     assert.equal(saved.from,1);
     assert.equal(saved.to,12);
     assert.equal(saved.history,null);
+
+    const dates=Object.keys(view.history);
+    const [first,second,third]=view.people;
+    const paste=async (person,date,value)=>{
+      const target=flatten(root).find(n=>n.props["aria-label"]===person.name+" "+date);
+      let prevented=false;
+      target.props.onPaste({preventDefault(){prevented=true;}, clipboardData:{getData:()=>value}});
+      assert.ok(prevented);
+      await vue.nextTick();
+      const failed=text(root).includes("Chưa dán") || text(root).includes("vượt bảng");
+      await nodes.find(n=>n.type==="form").props.onSubmit({preventDefault(){}});
+      await vue.nextTick();
+      return failed;
+    };
+    assert.equal(await paste(first,dates[0],"1\t2\t\tđt\tBKĐ\r\nCT\tT\t3\t\t\r\n"),false);
+    assert.deepEqual(dates.map(d=>saved.history[d][first.id]),["1","2","OFF","DT","BKD"]);
+    assert.deepEqual(dates.map(d=>saved.history[d][second.id]),["CT","T","3","OFF","OFF"]);
+    assert.equal(saved.history[dates[0]][third.id],"");
+    assert.equal(await paste(first,dates[1]," "+second.name.toLowerCase()+" \tĐT\t1\n"+first.name+"\t3\t2"),false);
+    assert.equal(saved.history[dates[1]][second.id],"DT");
+    assert.equal(saved.history[dates[1]][first.id],"3");
+    const before=structuredClone(saved.history);
+    for(const invalid of ["2\t1\n3\t1,3","1\t2\n3",first.name+"\t3\n"+first.name+"\t2","Unknown\t1","1\t2\t3\t1\t2\t3"]){
+      assert.equal(await paste(first,dates[0],invalid),true);
+      assert.deepEqual(saved.history,before);
+    }
+    assert.equal(await paste(view.people.at(-1),dates[0],"2\n1"),true);
+    assert.deepEqual(saved.history,before);
   } finally { app.unmount(); }
 }

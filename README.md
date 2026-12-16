@@ -440,3 +440,11 @@ Chỉ thực hiện khi đã duyệt triển khai Worker. Dùng Gmail được p
 - Tại cloud, npm.cmd test đạt 85/85 PASS, 0 FAIL, không bỏ qua. Chạy lại riêng với `$env:TEST_SHIFT_SOLVER="1"; node --test tests/shifts.test.js` đạt 3/3, gồm hai bài đơn vị chạy lặp. Ca tích hợp dùng dữ liệu tổng hợp 13 toàn phần, 3 bán phần, 1 Khác, Annual SEED_READY, Replan VALIDATED. Thử khóa tháng đã công bố, số công nhập tay cao hơn ngày đủ điều kiện, lịch sử thiếu, ngày tăng cường và năm nhuận.
 - npm.cmd run test:solver đạt 1/1 với Annual, Year Balance, Replan, Repair, Tết Repair và kiểm định snapshot. Tết Repair còn RESIDUAL_REMAINS trong tình huống thử. Không coi đây là xử lý hết tồn dư.
 - Tại frontend, npm.cmd run build đạt. Vite cảnh báo gói ExcelJS trên 500 kB. Chưa nghiệm thu trực quan trên web thật. Không ghi D1 remote, không deploy. Bước tiếp theo là nghiệm thu trên môi trường được phép bằng giờ ca, định biên và lịch biên đã xác nhận.
+
+### Dán lịch cuối năm từ Excel
+
+Trong **Cấu hình → Cấu hình ca trực → Lịch cuối năm trước**, sao chép các ô ca liên tiếp theo ngày, không lấy tiêu đề hoặc STT. Có thể kèm cột họ tên ở đầu. Bấm phần giữa ô bắt đầu rồi nhấn **Ctrl + V**. Bấm mũi tên nếu muốn chọn thủ công.
+
+- Có tên thì dò theo họ tên duy nhất, bỏ qua khác biệt hoa thường và khoảng trắng. Không có tên thì điền lần lượt từ dòng được chọn. Kiểm tra thứ tự trước khi dán. Ô Excel trống trong vùng dán thành OFF. Các ô ngoài vùng giữ nguyên.
+- Dùng bộ mã lịch biên của V8 và V10, nhận thêm ĐT và BKĐ rồi đổi thành DT và BKD. Nếu tên trùng, không khớp, mã sai, số cột lệch hoặc vượt phạm vi thì từ chối cả vùng. Không quy đổi ca kép hay P. Kiểm tra trước khi bấm lưu, thao tác dán không tự ghi D1.
+- Thay đổi ở frontend/src/components/ShiftSettings.vue và frontend/tests/planning.mjs. Chạy node --test tests/shifts.test.js tại cloud đạt 3/3, 0 lỗi, gồm mô phỏng sự kiện dán trên component Vue và kiểm tra D1 local. Frontend build đạt, còn cảnh báo kích thước gói ExcelJS. Không sửa cơ sở dữ liệu hoặc Solver. Nghiệm thu thêm thao tác Ctrl + V thật từ Excel trên trình duyệt.
