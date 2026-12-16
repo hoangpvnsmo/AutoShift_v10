@@ -13,3 +13,4 @@ __pycache__/
 .venv/
 data/
 backups/
+solver/cloudflared.exe

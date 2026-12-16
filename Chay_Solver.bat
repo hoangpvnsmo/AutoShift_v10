@@ -4,10 +4,11 @@ cd /d "%~dp0" || exit /b 1
 set "PY=python"
 if exist ".venv\Scripts\python.exe" set "PY=.venv\Scripts\python.exe"
 if exist "solver\.venv\Scripts\python.exe" set "PY=solver\.venv\Scripts\python.exe"
-set "CF=cloudflared.exe"
-where cloudflared.exe >nul 2>&1
-if errorlevel 1 set "CF=C:\AutoShift_v9\.local\cloudflared.exe"
-if exist "solver\cloudflared.exe" set "CF=%CD%\solver\cloudflared.exe"
+set "CF=%CD%\solver\cloudflared.exe"
+if not exist "%CF%" (
+  echo Khong tim thay %CF%.
+  goto failed
+)
 set "CHECK="
 if /I "%~1"=="--check" set "CHECK=--check"
 set "AUTOSHIFT_ACCESS_JWT="
