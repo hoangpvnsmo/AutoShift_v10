@@ -9,15 +9,22 @@ const site = await isolatedSite(
   {
     async fetch(request) {
       const path = new URL(request.url).pathname;
-      const type = path === "/nsmo.png" ? "image/png" :
-        path === "/"
-          ? "text/html"
-          : path.endsWith(".js")
-            ? "text/javascript"
-            : path.endsWith(".css")
-              ? "text/css"
-              : null;
-      if (!type || (path !== "/" && path !== "/nsmo.png" && !/^\/assets\/[\w.-]+$/.test(path)))
+      const type =
+        path === "/nsmo.png"
+          ? "image/png"
+          : path === "/"
+            ? "text/html"
+            : path.endsWith(".js")
+              ? "text/javascript"
+              : path.endsWith(".css")
+                ? "text/css"
+                : null;
+      if (
+        !type ||
+        (path !== "/" &&
+          path !== "/nsmo.png" &&
+          !/^\/assets\/[\w.-]+$/.test(path))
+      )
         return new Response(null, { status: 404 });
       return new Response(
         await readFile(
@@ -66,11 +73,15 @@ for (const [workflow, { defaults }] of Object.entries(configs)) {
     "PUT",
   );
 }
-const proc = spawn("python", ["-B", "../solver/runner.py", "--url", site.origin], {
-  env: { ...process.env, AUTOSHIFT_ACCESS_JWT: site.tokens.solver },
-  stdio: ["ignore", "inherit", "inherit"],
-  windowsHide: true,
-});
+const proc = spawn(
+  "python",
+  ["-B", "../solver/runner.py", "--url", site.origin],
+  {
+    env: { ...process.env, AUTOSHIFT_ACCESS_JWT: site.tokens.solver },
+    stdio: ["ignore", "inherit", "inherit"],
+    windowsHide: true,
+  },
+);
 console.log("Local synthetic demo:", site.origin + "/#annual");
 let done = false;
 async function close() {
@@ -82,4 +93,3 @@ async function close() {
 }
 process.on("SIGINT", close);
 process.on("SIGTERM", close);
-setTimeout(close, 15 * 60 * 1000);

@@ -50,7 +50,7 @@ export async function isolatedSite(t, assets = null, seed = true) {
       .setIssuer(env.CF_ACCESS_TEAM_DOMAIN)
       .setSubject(crypto.randomUUID())
       .setAudience(audience)
-      .setExpirationTime("1h")
+      .setExpirationTime("24h")
       .sign(privateKey);
   }
   if (seed) {
@@ -102,9 +102,11 @@ export async function isolatedSite(t, assets = null, seed = true) {
         assets &&
         !cookie &&
         // Only the loopback demo supplies a synthetic identity for its static files.
-        (req.url === "/" || req.url === "/nsmo.png" ||
+        (req.url === "/" ||
+          req.url === "/nsmo.png" ||
           /^\/assets\/[\w.-]+$/.test(req.url) ||
-          (req.url.startsWith("/api/") && headers.get("sec-fetch-site") === "same-origin"))
+          (req.url.startsWith("/api/") &&
+            headers.get("sec-fetch-site") === "same-origin"))
       )
         headers.set("Cf-Access-Jwt-Assertion", tokens.admin);
       if (cookie) headers.set("Cf-Access-Jwt-Assertion", cookie);
