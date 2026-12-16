@@ -10,7 +10,7 @@ export const unlocked = `NOT EXISTS(SELECT 1 FROM operation_months WHERE month I
 
 export async function shiftSettings(db, user, year, body) {
   const key = pendingKey(year);
-  const [years, days, queue, locks] = await db.batch([
+  const [years, days, queue, locks, profiles] = await db.batch([
     db
       .prepare("SELECT context_json,generation,current_revision_id,base_revision_id FROM years WHERE year=?")
       .bind(year),
@@ -23,6 +23,7 @@ export async function shiftSettings(db, user, year, body) {
         "SELECT month FROM operation_months WHERE current IS NOT NULL AND month LIKE ?1 UNION SELECT month FROM month_states WHERE published_id IS NOT NULL AND month LIKE ?1",
       )
       .bind(year + "-%"),
+    db.prepare("SELECT employee_id,name FROM employee_profiles WHERE year=?").bind(year),
   ]);
   const row = years.results[0];
   check(row, "Không tìm thấy năm.", 404);
@@ -36,9 +37,11 @@ export async function shiftSettings(db, user, year, body) {
     !planned && dates.some((d) => ["MANUAL", "MISSING", undefined].includes(ctx.boundary_sources[d]));
   const locked = locks.results.map((r) => r.month);
   if (body === undefined) {
+    // The Solver snapshot can predate a profile rename. Keep the original IDs and row order.
+    const names = new Map(profiles.results.map((p) => [String(p.employee_id), p.name]));
     const people = Object.entries(ctx.staff[ctx.start])
       .filter(([, p]) => p.role !== "INACTIVE")
-      .map(([id]) => ({ id, name: ctx.employees[id] }));
+      .map(([id]) => ({ id, name: names.get(id) ?? ctx.employees[id] ?? "#" + id }));
     return {
       generation: row.generation,
       planned,

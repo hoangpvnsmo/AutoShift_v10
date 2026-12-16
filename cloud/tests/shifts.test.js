@@ -77,7 +77,7 @@ test("Fresh year → shifts → history → Annual and inherited leap-year quota
       root + "/personnel",
       {
         employee_id: i,
-        name: "Test " + i,
+        name: "Test " + (i === 2 ? 1 : i),
         job_title: "",
         email: "",
         role: i === 17 ? "OTHER" : i <= 13 ? "SHIFT" : "ADMIN",
@@ -92,6 +92,9 @@ test("Fresh year → shifts → history → Annual and inherited leap-year quota
       },
       201,
     );
+  const rename = (name, profile_revision) =>
+    api(root + "/personnel/2/profile", { name, profile_revision, job_title: "", email: "", notify_all_swaps: false }, 200, "PATCH");
+  await rename("Test 2", 0);
   const job = { year, workflow: "annual" };
   await api("/jobs", job, 400);
   const rule = { max_consecutive_nights: 3, max_consecutive_shift_days: 5, min_rest_hours: 8 };
@@ -109,6 +112,8 @@ test("Fresh year → shifts → history → Annual and inherited leap-year quota
     );
   await updateCalendar(["2027-01-01", "2027-01-02"]);
   const view = await api(url);
+  assert.deepEqual(view.people.slice(0, 2), [{id:"1",name:"Test 1"}, {id:"2",name:"Test 2"}]);
+  assert.equal(new Set(view.people.map(p=>p.name)).size,16);
   await shiftSettingsUi(view);
   assert.equal(view.people.length, 16);
   assert.equal(view.months[0].auto, 20);
@@ -123,6 +128,10 @@ test("Fresh year → shifts → history → Annual and inherited leap-year quota
     for (const id in people)
       people[id] = day.endsWith("31") && Number(id) <= 9 ? String(1 + ((Number(id) - 1) % 3)) : "OFF";
   await api(url, { ...body, generation, history }, 200, "PUT");
+  await rename("Test renamed", 1);
+  const renamed = await api(url);
+  assert.deepEqual(renamed.people[1], { id: "2", name: "Test renamed" });
+  assert.deepEqual(renamed.history, history);
   await updateCalendar(["2027-01-02", "2027-02-01"]);
   const { context } = await readYearContext(db, year);
   assert.equal(context.standard_work["2027-01"][1], 21);

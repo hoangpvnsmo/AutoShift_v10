@@ -448,3 +448,7 @@ Trong **Cấu hình → Cấu hình ca trực → Lịch cuối năm trước**,
 - Có tên thì dò theo họ tên duy nhất, bỏ qua khác biệt hoa thường và khoảng trắng. Không có tên thì điền lần lượt từ dòng được chọn. Kiểm tra thứ tự trước khi dán. Ô Excel trống trong vùng dán thành OFF. Các ô ngoài vùng giữ nguyên.
 - Dùng bộ mã lịch biên của V8 và V10, nhận thêm ĐT và BKĐ rồi đổi thành DT và BKD. Nếu tên trùng, không khớp, mã sai, số cột lệch hoặc vượt phạm vi thì từ chối cả vùng. Không quy đổi ca kép hay P. Kiểm tra trước khi bấm lưu, thao tác dán không tự ghi D1.
 - Thay đổi ở frontend/src/components/ShiftSettings.vue và frontend/tests/planning.mjs. Chạy node --test tests/shifts.test.js tại cloud đạt 3/3, 0 lỗi, gồm mô phỏng sự kiện dán trên component Vue và kiểm tra D1 local. Frontend build đạt, còn cảnh báo kích thước gói ExcelJS. Không sửa cơ sở dữ liệu hoặc Solver. Nghiệm thu thêm thao tác Ctrl + V thật từ Excel trên trình duyệt.
+
+### Sửa tên trong lịch cuối năm
+
+Theo cách V8 áp dụng hồ sơ trong autoshift_web/profiles.py, cloud/src/repositories/shifts.js ưu tiên tên trong employee_profiles theo năm và ID. Tên trong bản lưu Solver chỉ dùng khi thiếu hồ sơ. Giữ nguyên ID, thứ tự và mã ca. Không cần migration hay sửa dữ liệu. cloud/tests/shifts.test.js kiểm tra sửa tên trùng trước khi dán và đổi tên sau khi lưu lịch. D1 local đạt 3/3, không lỗi. Để nghiệm thu, tải lại Cấu hình và đối chiếu với Nhân sự trước khi dán. Nếu hai hồ sơ hiện tại thực sự trùng tên thì nhập theo từng dòng, tránh ghép theo tên.
