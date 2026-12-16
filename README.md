@@ -360,3 +360,83 @@ Nghiệm thu dữ liệu thử và rà soát xung đột trên bản sao đượ
 7. Chưa kiểm tra trực quan vị trí hộp thoại trên trình duyệt.
 8. Bấm ô ở sát mép bảng, kiểm tra đóng bằng Esc, chọn Đổi ca và thử mở Sửa ô ở một ngày CT.
 9. Nghiệm thu giao diện trước khi triển khai.
+
+## Chạy Solver Windows
+Nhấp đúp Chay_Solver.bat trong thư mục gốc V10. Giữ cửa sổ mở khi muốn nhận việc. Nếu Access yêu cầu đăng nhập, hoàn tất trên trình duyệt bằng tài khoản Solver. Đợi thông báo kết nối rồi chạy tác vụ trên web. Dùng Ctrl+C khi không còn việc đang chạy.
+
+BAT ưu tiên solver/cloudflared.exe, sau đó PATH, cuối cùng là bản sẵn có trong C:/AutoShift_v9/.local. Cần Python với OR-Tools trong môi trường hiện tại hoặc .venv. Không ghi JWT vào BAT. cloudflared quản lý phiên của người dùng trên máy. Khi Access chuyển về đăng nhập hoặc trả 401, runner lấy lại JWT và CSRF rồi thử lại đúng yêu cầu một lần. Nếu đăng nhập thất bại hoặc quá 180 giây, runner dừng. Không thử lại lỗi 403 hoặc yêu cầu ghi chưa rõ kết quả.
+
+Trong PowerShell, chạy `./Chay_Solver.bat --check` nếu chỉ cần kiểm tra kết nối. Kiểm thử ngoại tuyến trong thư mục solver bằng `python -B -m unittest test_runner_access`.
+
+## Kiểm tra Solver trên Cloudflare Access
+Runner V10 khai báo User-Agent AutoShift-Solver/10. Trên workers.dev, mã 1010 có thể xuất hiện với User-Agent mặc định của urllib trước khi yêu cầu tới Worker.
+
+Trong PowerShell ở thư mục V10, dùng cloudflared đã cài (hoặc đường dẫn đầy đủ) để cấp phiên cho đúng ứng dụng. Không dán JWT vào lệnh hoặc ghi ra log.
+
+```powershell
+$url = "https://lichtruc.nsmo.workers.dev"
+cloudflared access login $url | Out-Null
+$env:AUTOSHIFT_ACCESS_JWT = cloudflared access token --app=$url
+python -B .\solver\runner.py --url $url --check
+```
+
+Kiểm tra gọi /api/auth/me và heartbeat chỉ đọc. Khi báo Solver access OK, bỏ --check để chạy nhận việc. Nếu đổi ứng dụng hoặc hết phiên, đăng nhập và gán lại biến trong cùng cửa sổ PowerShell. Khi dừng, có thể xóa biến bằng Remove-Item Env:AUTOSHIFT_ACCESS_JWT. Không tắt CSRF hay bỏ điều kiện SOLVER_EMAIL.
+
+## Thông báo đổi ca qua Gmail cá nhân · V10
+
+### Kết nối lần đầu
+
+Chỉ thực hiện khi đã duyệt triển khai Worker. Dùng Gmail được phép gửi thông tin lịch trực của đơn vị. Không gửi mật khẩu, client secret hoặc token qua chat, không ghi vào Git, log, D1 hay wrangler.json.
+
+1. Trong [Google Cloud Console](https://console.cloud.google.com/), tạo hoặc chọn dự án, bật Gmail API. Trong Google Auth Platform, thiết lập Branding và Audience loại External cho Gmail cá nhân. Chỉ cấp phạm vi `https://www.googleapis.com/auth/gmail.send`. Để dùng lâu dài, chuyển ứng dụng sang Production trước khi cấp quyền. Google có thể yêu cầu xác minh. Với ứng dụng External ở Testing, [refresh token Gmail hết hạn sau 7 ngày](https://developers.google.com/identity/protocols/oauth2#expiration).
+2. Tạo OAuth client loại Web application, đặt Authorized redirect URI là `https://developers.google.com/oauthplayground`. Mở [Google OAuth Playground](https://developers.google.com/oauthplayground/), bấm bánh răng, chọn **Use your own OAuth credentials**, nhập Client ID và Client Secret của dự án. Chọn Offline và yêu cầu Consent. Nếu dùng thông tin mặc định của Playground thì token có thể bị thu hồi sau 24 giờ.
+3. Nhập đúng phạm vi gmail.send ở trên, chọn Authorize APIs, đăng nhập đúng Gmail gửi và đồng ý. Chọn Exchange authorization code for tokens. Lấy **Refresh token**, tránh nhầm với Access token ngắn hạn.
+4. Vào Cloudflare Workers & Pages, chọn đúng Worker, Settings → Variables and Secrets. Đặt bốn [Secret](https://developers.cloudflare.com/workers/configuration/secrets/) dưới đây. Việc lưu thay đổi trên Cloudflare có thể tạo bản triển khai mới.
+
+| Secret | Giá trị |
+|---|---|
+| GMAIL_SENDER | Địa chỉ @gmail.com đã cấp quyền, hiển thị cho Admin và người nhận thư |
+| GMAIL_CLIENT_ID | OAuth Client ID |
+| GMAIL_CLIENT_SECRET | OAuth Client Secret |
+| GMAIL_REFRESH_TOKEN | Refresh token của cùng client và Gmail |
+
+5. Sau khi triển khai V10 và kiểm tra Cron Trigger mỗi phút, Admin vào **Cấu hình → Thông báo email**. Lưu tên hiển thị và tùy chọn kèm liên kết. Bấm **Gửi thử đến Gmail gửi** khi thông báo vẫn tắt. Kiểm tra thư đã gửi, hộp thư đến và thư rác. Chỉ bật gửi tự động sau khi đã kiểm tra địa chỉ nhận ở Nhân sự. Nếu Google thu hồi quyền, cấp lại và thay secret tương ứng.
+
+### Nghiệp vụ và nghiệm thu
+
+- Đối chiếu V8 ở autoshift_web/operations/swaps.py, notifications/outbox.py, templates.py, mailer.py và profiles.py. V10 chỉ tạo thư khi đổi ca chính thức hoàn tất, kể cả bước xác nhận cuối. Xem trước, đề nghị đang chờ, sửa ô, hoàn tác, công bố và đổi lịch dự kiến không tạo thư.
+- Kiểm tra trên dữ liệu thử đã được duyệt. Đổi ca chính thức rồi mở **Lịch sử → Email đổi ca**. Người đổi ca và người tích nhận tất cả của đúng năm được đưa vào Bcc, bỏ địa chỉ lặp. Dùng employee_profiles.email độc lập với users.access_email. Nội dung lấy từ sự kiện gốc, không kèm lý do riêng. Không có địa chỉ thì ghi nhận bỏ qua.
+- Tắt gửi sẽ tạm dừng hàng đợi và bỏ qua thay đổi mới. Bật lại sẽ tiếp tục thư đang chờ của V10. Thư đã bắt đầu gửi có thể hoàn tất. Worker gửi nền ngay sau khi lưu, Cron xử lý tối đa 10 thư mỗi phút và thử lại sau tối thiểu 1, 5, 15 phút. Hết lượt thì Admin có thể bấm Gửi lại. Gmail chấp nhận thư chưa đảm bảo thư vào hộp đến. Nếu mất phản hồi sau khi Gmail đã nhận, lần thử lại có thể tạo thư trùng. Kiểm tra mã sự kiện trong thư đã gửi trước khi gửi lại thủ công.
+- Không thêm bảng, migration hoặc dependency. Dùng settings với khóa mail:gmail, operation_events và mail_outbox. Ghi hàng đợi cùng giao dịch với lịch. Lỗi Gmail sau khi lưu không hoàn tác lịch. Máy Solver không tham gia.
+
+### Báo cáo kiểm thử local
+
+- cloud/src/services/mail.js xử lý Gmail API, nội dung UTF-8, hàng đợi và cấu hình. cloud/src/repositories/board-edit.js và cloud/src/routes/planning.js gắn thông báo vào lần đổi ca đã lưu. cloud/src/routes/catalog.js kiểm tra quyền quản trị và xử lý API cấu hình, thử và gửi lại. cloud/src/index.js và cloud/wrangler.json chạy nền và định kỳ.
+- frontend/src/components/MailSettings.vue bỏ mật khẩu, dùng Gmail do Worker quản lý. frontend/src/views/SettingsView.vue chỉ mở phần này cho Admin. Dùng lại HistoryView.vue.
+- cloud/tests/isolated-site.js cung cấp môi trường thử cho cloud/tests/mail.test.js. Kiểm tra mẫu thư, quyền, D1 tạm, lọc địa chỉ, gửi đồng thời, tạm dừng, thử lại, không có người nhận. Gmail và OAuth được giả lập.
+- npm.cmd test tại cloud đạt 82/82 PASS, 0 FAIL, 0 bỏ qua. npm.cmd run build tại frontend đạt, Vite cảnh báo kích thước gói ExcelJS. Chưa triển khai, chưa kiểm tra hộp thư thật hoặc Cron trên Cloudflare. Bước tiếp theo là nghiệm thu kết nối theo hướng dẫn trên.
+
+## Cấu hình ca trực theo tháng · AutoShift V10
+
+### Nghiệm thu năm nháp
+
+1. Đăng nhập Admin, chọn năm ở **Cấu hình**. Giữ nguyên năm và nhân sự hiện có. Lưu **Ngày lễ & ngày lõi** cùng giới hạn đêm liên tiếp, số ngày đi ca liên tiếp và nghỉ tối thiểu giữa ca trước khi nhập giờ. Ngày lễ đã lưu được loại khỏi công chuẩn tự tính. Ngày lõi dùng cho Tết Repair.
+2. Trong **Cấu hình ca trực**, chọn tháng đầu và cuối. Khi tạo năm trống, chọn 1–12 nếu áp dụng cùng mẫu. Khai báo giờ thực tế cho ca 1, 2, 3. Ngày bắt đầu và kết thúc so với ngày ghi trên lịch. Nếu ca 1 bắt đầu tối hôm trước, chọn Hôm trước và Cùng ngày. Không dùng giờ của dữ liệu demo làm giờ vận hành.
+3. Nhập tối thiểu, số chính xác nếu có, phụ trách và gối ca từng ca. Mẫu hiển thị theo tháng đầu. Khi các tháng khác nhau hãy sửa từng khoảng riêng. Chỉ chọn thay định biên riêng khi muốn ghi đè cả các ngày tăng cường. Để trống công chuẩn cho tháng tự tính theo thứ Hai đến thứ Sáu trừ ngày lễ. Muốn bỏ mức nhập tay, xóa số và lưu. Công riêng từng người đã khác mức chung được giữ.
+4. Nếu có mục **Lịch cuối năm trước**, nhập mã thực tế cho từng người và từng ngày được yêu cầu. Không suy diễn ô trống là nghỉ. Nhập thủ công dùng nhân sự đang hoạt động ngày 01/01 và giờ ca tháng 1. Nếu giờ hoặc nhân sự cuối năm khác, cần đối chiếu trước khi chạy. V8 Solver chỉ nhận 1, 2, 3, OFF, T, CT, DT và BKD ở lịch biên. Không tự đổi ca kép hoặc P thành mã khác. Khi tạo năm và đã có tháng 12 chính thức tương thích, hệ thống sao chép lịch cuối năm sau chỉnh sửa tại thời điểm khởi tạo. Không đồng bộ lại khi sau đó lịch cũ thay đổi.
+5. Lưu, mở lại kiểm tra, khởi động Solver V10 đã cập nhật và chọn **Kế hoạch năm → Annual**. Kiểm tra kết quả trước khi áp dụng. Với năm có lịch nền, chọn tháng tương lai chưa công bố, chọn **Lưu chờ Replan**, rồi chọn ngày hiệu lực không muộn hơn tháng thay đổi đầu tiên. Để trống số người mỗi ca trong hộp thoại Replan. Chỉ khi áp dụng thành công, cấu hình mới thay thế cấu hình đang dùng. Có thể hủy phần chờ trong khoảng tháng đã chọn.
+6. Kiểm tra lịch dự kiến, lịch chính thức và Excel. Mức Bắt buộc/Cảnh báo/Tắt vẫn dùng chính sách vận hành. Số người gối ca theo từng ca dùng để kiểm tra và xuất Excel. Ràng buộc R2 của Solver vẫn giữ ít nhất một người. Chấm công dùng mức tối thiểu từng ca, ưu tiên công chuẩn nhập tay nếu có, còn lại theo ngày nghỉ đã chọn trong chấm công.
+
+### Bảo trì và phạm vi thay đổi
+
+- Đối chiếu V8 ở autoshift/context.py, storage/repository.py, domain/shift.py, solver/inputs.py và rules/validator.py. Tệp rules/demo.py xác định rõ giờ mẫu chỉ dùng cho kiểm thử. Khi cấu hình mới chưa có hai quy tắc nền, dùng cấm 3 sang 1 và không tự tính T ngày lễ cho nhóm bán phần.
+- cloud/src/services/{shifts,years,catalog}.js kiểm tra giờ, quy tắc, công chuẩn và lịch trước năm. cloud/src/repositories/{shifts,context}.js và cloud/src/routes/catalog.js xử lý API Admin GET/PUT /api/years/{year}/shifts, kế thừa và ghi đồng thời với nhật ký, kiểm tra generation. Dùng years.context_json, year_context_days.demands_json và settings với khóa shifts:{year} cho thay đổi chờ. Không thêm bảng, migration hay thư viện.
+- cloud/src/repositories/{solver,plans}.js, solver/adapter.py và solver/autoshift/workflows/replan_inputs.py truyền cấu hình vào bản sao để kiểm định Replan. Giữ nguyên mô hình và thuật toán OR-Tools. Cập nhật Worker và Solver cùng phiên bản trước khi sử dụng.
+- cloud/src/services/operations.js, cloud/src/repositories/{boards,attendance}.js, frontend/src/{types,excel,attendance}.ts và frontend/src/views/AttendanceView.vue đồng bộ định biên, gối ca và công chuẩn. Định biên cũ ở quy tắc vận hành chỉ dùng cho lịch chưa chuyển sang cấu hình tháng.
+- frontend/src/components/ShiftSettings.vue, components/operations/OperationalPolicy.vue và views/{SettingsView,AnnualView}.vue tích hợp trong tab hiện có. cloud/tests/shifts.test.js và frontend/tests/planning.mjs kiểm tra D1 cục bộ, API và kết xuất component Vue.
+
+### Kết quả chạy cục bộ
+
+- Tại cloud, npm.cmd test đạt 85/85 PASS, 0 FAIL, không bỏ qua. Chạy lại riêng với `$env:TEST_SHIFT_SOLVER="1"; node --test tests/shifts.test.js` đạt 3/3, gồm hai bài đơn vị chạy lặp. Ca tích hợp dùng dữ liệu tổng hợp 13 toàn phần, 3 bán phần, 1 Khác, Annual SEED_READY, Replan VALIDATED. Thử khóa tháng đã công bố, số công nhập tay cao hơn ngày đủ điều kiện, lịch sử thiếu, ngày tăng cường và năm nhuận.
+- npm.cmd run test:solver đạt 1/1 với Annual, Year Balance, Replan, Repair, Tết Repair và kiểm định snapshot. Tết Repair còn RESIDUAL_REMAINS trong tình huống thử. Không coi đây là xử lý hết tồn dư.
+- Tại frontend, npm.cmd run build đạt. Vite cảnh báo gói ExcelJS trên 500 kB. Chưa nghiệm thu trực quan trên web thật. Không ghi D1 remote, không deploy. Bước tiếp theo là nghiệm thu trên môi trường được phép bằng giờ ca, định biên và lịch biên đã xác nhận.

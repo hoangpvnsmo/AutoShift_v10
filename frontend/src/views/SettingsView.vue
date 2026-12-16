@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { ArrowDown, ArrowUp, CirclePlus, Save, Trash2 } from "lucide-vue-next";
 import AccountSettings from "../components/AccountSettings.vue";
+import ShiftSettings from "../components/ShiftSettings.vue";
 import MailSettings from "../components/MailSettings.vue";
 import OperationalPolicy from "../components/operations/OperationalPolicy.vue";
 import { api } from "../api";
@@ -10,6 +11,7 @@ import type { CalendarConfig, Workflow, WorkflowConfig } from "../types";
 const configs = ref<Record<Workflow, WorkflowConfig> | null>(null);
 const labels = ref<Record<string, string>>({});
 const workflow = ref<Workflow>("repair");
+const managed=ref(false);
 const calendar = ref<CalendarConfig | null>(null);
 const goal = ref("");
 const holidayDay = ref(`${state.year}-01-01`);
@@ -32,6 +34,7 @@ let requestId = 0;
 async function load() {
   const current = ++requestId;
   calendar.value = null;
+  managed.value = false;
   holidayDay.value = `${state.year}-01-01`;
   holidayName.value = "";
   try {
@@ -247,7 +250,7 @@ async function saveCalendar() {
         </div>
       </div>
     </div>
-    <OperationalPolicy />
+    <OperationalPolicy :managed="managed" />
     <div class="panel">
       <div class="panel-toolbar">
         <div>
@@ -344,8 +347,11 @@ async function saveCalendar() {
         </div>
       </div>
     </div>
+    <ShiftSettings v-if="admin && calendar" :key="state.year+'-'+calendar.generation"
+      :year="state.year" :generation="calendar.generation" @managed="managed=$event"
+      @saved="calendar.generation=$event; state.refresh++" />
     <AccountSettings v-if="admin" :key="state.year" />
-    <MailSettings />
+    <MailSettings v-if="admin" />
   </section>
 </template>
 <style scoped>

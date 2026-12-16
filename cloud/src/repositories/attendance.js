@@ -138,6 +138,7 @@ export async function attendance(db, user, month, body, job) {
       revision,
       stamp: board.revision,
       saved: JSON.parse(saved?.data_json ?? "null"),
+      quota_override: board.quota_override,
       defaults: board.days.filter((d) => d.holiday).map((d) => d.date),
     };
   check(
@@ -167,7 +168,7 @@ export async function attendance(db, user, month, body, job) {
     people,
     holidays,
     leave,
-    quota: weekdays.length - leave,
+    quota: board.quota_override ?? weekdays.length - leave,
   };
   const guard =
     "EXISTS(SELECT 1 FROM operation_months WHERE month=? AND revision=? AND current IS NOT NULL) AND COALESCE((SELECT revision FROM attendance WHERE month=?),0)=?";

@@ -109,7 +109,7 @@ export interface MonthView {
     day: number;
     weekday: number;
     holiday: string | null;
-    staffing?: { minimum: number; exact: number | null; leaders: number }[];
+    staffing?: { minimum: number; exact: number | null; leaders: number; partners?: number }[];
   }[];
   employees: Person[];
   schedule: Roster;

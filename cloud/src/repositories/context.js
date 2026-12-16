@@ -1,3 +1,5 @@
+import { configureMonth, monthRows, historyDates } from "../services/shifts.js";
+import { liveRoster } from "../services/operations.js";
 import { makeDraftContext } from "../services/years.js";
 import { otherAt } from "./other.js";
 
@@ -203,7 +205,7 @@ export async function createDraftYear(db, year, actor) {
   const previous = year - 1;
   const last = previous + "-12-31";
   const source = await db.prepare(`
-    SELECT y.generation,y.demo,d.staff_json,
+    SELECT y.generation,y.demo,y.context_json,d.staff_json,
       (SELECT json_group_object(e.employee_id,e.name) FROM employees e
        JOIN json_each(d.staff_json) j ON e.employee_id=CAST(j.key AS INTEGER)) AS names
     FROM years y LEFT JOIN year_context_days d ON d.year=y.year AND d.day=?
@@ -221,9 +223,39 @@ export async function createDraftYear(db, year, actor) {
     for (const day of context.days) context.staff[day][id] = initial;
     for (const month of Object.values(context.standard_work)) month[id] = null;
   }
+  // Carry the monthly template only, never last year's holiday dates, exceptions or job pointers.
+  const prior=JSON.parse(source.context_json);
+  const inputs=await db.prepare("SELECT day,demands_json FROM year_context_days WHERE year=? ORDER BY day").bind(previous).all();
+  prior.demands=Object.fromEntries(inputs.results.map(d=>[d.day,JSON.parse(d.demands_json)]));
+  for(const [month,cfg] of Object.entries(context.months)){
+    const old=previous+month.slice(4);
+    const rules=prior.months[old]?.rules;
+    if(!rules?.shift_hours || !prior.demands[old+"-01"]?.[3]) continue;
+    for(const k of ["max_consecutive_nights","max_consecutive_shift_days","min_rest_hours","forbidden_transitions","admin_holiday_work"])
+      cfg.rules[k]=rules[k];
+    configureMonth(context,month,monthRows(prior,old),null);
+  }
+  const december=previous+"-12";
+  const published=await db.prepare(`SELECT o.current,o.revision,o.official_changes_json,v.schedule_json
+    FROM operation_months o JOIN month_versions v ON v.id=o.current WHERE o.month=?`).bind(december).first();
+  if(published && prior.months[december].rules.shift_hours){
+    const {live}=liveRoster(JSON.parse(published.schedule_json),JSON.parse(published.official_changes_json),[]);
+    const dates=historyDates({...context,boundary_months:{[december]:prior.months[december]}});
+    const days=await db.prepare("SELECT day,staff_json FROM year_context_days WHERE year=? AND day>=?").bind(previous,dates[0]).all();
+    if(dates.every(d=>live[d] && Object.values(live[d]).every(c=>["1","2","3","OFF","T","CT","DT","BKD"].includes(c)))){
+      context.boundary_months[december]=prior.months[december];
+      for(const d of days.results){
+        context.boundary[d.day]=live[d.day];
+        context.boundary_staff[d.day]=JSON.parse(d.staff_json);
+        context.boundary_sources[d.day]=published.current;
+      }
+    }
+  }
   // Copy only annual contact fields. The insert trigger also rejects a concurrent rename.
   const staff = JSON.stringify(context.employees);
   const writes = [
+    ...(published ? [db.prepare("INSERT INTO write_guard(id,ok) SELECT 1,0 WHERE NOT EXISTS(SELECT 1 FROM operation_months WHERE month=? AND current=? AND revision=?)")
+      .bind(december,published.current,published.revision)] : []),
     db.prepare(`INSERT INTO write_guard(id,ok) SELECT 1,0 WHERE NOT EXISTS(
       SELECT 1 FROM years WHERE year=? AND generation=? AND demo=?)`)
       .bind(previous,source.generation,source.demo),

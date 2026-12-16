@@ -578,3 +578,33 @@ export async function cellActionsUi() {
     }
   }
 }
+
+export async function shiftSettingsUi(view) {
+  setupDocument();
+  let saved;
+  const component = compile("components/ShiftSettings.vue", {
+    "../state": { notify() {}, fail: assert.fail },
+    "../api": { async api(path, method, body) {
+      assert.equal(path, "/years/2027/shifts");
+      if (method==="PUT") {
+        saved = JSON.parse(JSON.stringify(body));
+        return {generation:view.generation+1,planned:false};
+      }
+      return structuredClone(view);
+    }},
+  }).default;
+  const root=node("root");
+  const app=renderer.createApp(component,{year:2027,generation:view.generation});
+  app.mount(root);
+  await wait(0);
+  try {
+    const nodes=flatten(root);
+    assert.equal(nodes.filter(n=>n.props.type==="time").length,6);
+    assert.match(text(root),/Cấu hình ca trực/);
+    await nodes.find(n=>n.type==="form").props.onSubmit({preventDefault(){}});
+    assert.deepEqual(saved.rows,view.months[0].rows);
+    assert.equal(saved.from,1);
+    assert.equal(saved.to,12);
+    assert.equal(saved.history,null);
+  } finally { app.unmount(); }
+}

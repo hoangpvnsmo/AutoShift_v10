@@ -94,3 +94,15 @@ export function makeDraftContext(year) {
     ]
   };
 }
+
+export function standardDays(ctx, month) {
+  return ctx.days.filter(d=>d.startsWith(month) && !ctx.holidays[d] && (new Date(d).getUTCDay()+6)%7<5).length;
+}
+
+export function setQuota(ctx, month, value) {
+  const cfg = ctx.months[month];
+  const quotas = ctx.standard_work[month];
+  for (const id of Object.keys(quotas))
+    if (quotas[id]==null || quotas[id]===cfg.standard_work) quotas[id]=value;
+  cfg.standard_work=value;
+}

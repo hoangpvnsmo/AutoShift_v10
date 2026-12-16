@@ -1,3 +1,4 @@
+import { setQuota, standardDays } from "./years.js";
 import config from "./config-v8.json" with { type: "json" };
 
 export class CatalogError extends Error {
@@ -104,7 +105,10 @@ export function calendarData(ctx, payload) {
   );
   const next = structuredClone(ctx);
   next.holidays = dates;
-  for (const month of Object.values(next.months)) Object.assign(month.rules, rules);
+  for (const [key,month] of Object.entries(next.months)) {
+    Object.assign(month.rules, rules);
+    if (month.quota_override === null) setQuota(next,key,standardDays(next,key));
+  }
   return { ctx: next, core: [...new Set(core_days)].sort() };
 }
 

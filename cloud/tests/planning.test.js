@@ -135,3 +135,18 @@ test("Loopback demo serves Vue assets but guards API and unknown paths", async (
   });
   assert.equal(me.status, 200);
 });
+
+test("Solver connection check verifies identity without consuming a queued job", async t => {
+  const { isolatedSite } = await import("./isolated-site.js");
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const { db, origin, tokens, client } = await isolatedSite(t);
+  const api = await client("admin");
+  const { id } = await api("/jobs", { year: 2027, workflow: "annual" }, 202);
+  const probe = role => promisify(execFile)("python",
+    ["-B", "../solver/runner.py", "--url", origin, "--check"],
+    {env:{...process.env, AUTOSHIFT_ACCESS_JWT:tokens[role]}, windowsHide:true, timeout:30000});
+  assert.match((await probe("solver")).stdout, /Solver access OK/);
+  await assert.rejects(probe("admin"), /HTTP 403 .*heartbeat/);
+  assert.equal((await db.prepare("SELECT status FROM jobs WHERE id=?").bind(id).first()).status,"queued");
+});

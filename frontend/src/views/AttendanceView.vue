@@ -25,7 +25,7 @@ const issues = ref<string[]>([]),
 const path = () => "/attendance/" + month.value;
 const people = computed(() => data.value?.people ?? []);
 const quota = computed(
-  () => data.value?.days.filter((d) => d.weekday < 5 && !holidays.value.includes(d.date)).length ?? 0,
+  () => data.value?.quota_override ?? data.value?.days.filter((d) => d.weekday < 5 && !holidays.value.includes(d.date)).length ?? 0,
 );
 const sum = (a: number[]) => a.reduce((x, y) => x + Number(y), 0);
 const daily = computed(() => dates.value.map((_, i) => sum(duty.value.map((p) => p.hours[i]))));

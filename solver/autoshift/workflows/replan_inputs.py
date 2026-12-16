@@ -14,6 +14,20 @@ def apply_changes(ctx, changes, effective_from, *, staff_per_shift=None):
     if not changes and staff_per_shift is None:
         raise ValueError("Declare staffing changes explicitly")
     out = deepcopy(ctx)
+    # Apply the staged input only to the candidate. The reference stays immutable.
+    if changes and "shift_config" in changes[0]:
+        updates = changes[0]["shift_config"]
+        if not updates or staff_per_shift is not None:
+            raise ValueError("Conflicting shift configuration")
+        for month, update in updates.items():
+            dates = {d for d in ctx.days if d.startswith(month)}
+            if month not in ctx.months or month + "-01" < effective_from or dates != set(update["demands"]):
+                raise ValueError("Invalid shift configuration scope")
+            out.months[month] = deepcopy(update["config"])
+            out.standard_work[month] = {int(i): n for i, n in update["quotas"].items()}
+            for day, row in update["demands"].items():
+                out.demands[day] = {int(i): dict(q) for i, q in row.items()}
+        changes = changes[1:]
     if staff_per_shift is not None:
         if type(staff_per_shift) is not int or staff_per_shift < 1:
             raise ValueError("Expected a positive integer for staff_per_shift")

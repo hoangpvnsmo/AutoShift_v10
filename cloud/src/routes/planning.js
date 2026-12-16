@@ -8,7 +8,7 @@ import { monthView } from "../repositories/month-view.js";
 import { publication } from "../repositories/publication.js";
 import { snapshotRoute } from "../repositories/snapshots.js";
 
-export async function planningRoute(request, env, identity, writeUser, json) {
+export async function planningRoute(request, env, identity, writeUser, json, onOfficialSwap) {
   const url = new URL(request.url);
   const path = url.pathname;
   const time = path.match(/^\/api\/attendance\/(\d{4}-(?:0[1-9]|1[0-2]))$/);
@@ -54,6 +54,7 @@ export async function planningRoute(request, env, identity, writeUser, json) {
           upload ? "proposed" : channel,
           body,
           action === "requests" ? Number(id) : null,
+          onOfficialSwap,
         ),
       );
     }

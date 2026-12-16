@@ -3,21 +3,16 @@ import { ref, onMounted } from "vue";
 import { api } from "../api";
 import { fail, notify } from "../state";
 type Settings = {
-  available?: boolean;
   sender: string;
   link: string;
   name: string;
   enabled: boolean;
   configured: boolean;
-  environment: boolean;
 };
 const saved = ref<Settings>();
 const form = ref<Settings>();
-const password = ref("");
+const origin = window.location.origin;
 const busy = ref(false);
-const secure =
-  location.protocol === "https:" ||
-  ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 async function update(save = false) {
   busy.value = true;
   try {
@@ -26,18 +21,14 @@ async function update(save = false) {
       save ? "PUT" : "GET",
       save
         ? {
-            sender: form.value?.sender,
             link: form.value?.link,
             name: form.value?.name,
             enabled: form.value?.enabled,
-            password: password.value,
           }
         : undefined,
     );
-    if (data.available === false) return;
     saved.value = data;
     form.value = { ...data };
-    password.value = "";
     if (save) notify("Đã lưu cấu hình email.");
   } catch (e) {
     fail(e);
@@ -63,46 +54,35 @@ onMounted(() => update());
     <div class="panel-toolbar">
       <h2>Thông báo email</h2>
       <label class="checkbox-line"
-        ><input type="checkbox" v-model="form.enabled" />Gửi ngay khi thay đổi
-        lịch chính thức</label
+        ><input
+          type="checkbox"
+          v-model="form.enabled"
+          :disabled="!saved.configured && !form.enabled"
+        />Gửi khi đổi ca trên lịch chính thức</label
       >
     </div>
     <div class="mail-body">
       <div class="form-grid">
         <label
-          >Gmail gửi<input
-            type="email"
-            v-model.trim="form.sender"
-            :required="form.enabled"
-            autocomplete="off"
+          >Gmail gửi<input :value="saved.sender || 'Chưa cấu hình'" readonly
         /></label>
         <label
           >Tên hiển thị<input v-model.trim="form.name" maxlength="80" required
         /></label>
-        <label v-if="!form.environment"
-          >Mật khẩu ứng dụng<input
-            type="password"
-            autocomplete="new-password"
-            v-model="password"
-            :disabled="!secure"
-            :placeholder="
-              saved.configured && saved.sender === form.sender
-                ? 'Đã lưu · để trống để giữ nguyên'
-                : '16 ký tự'
-            "
-        /></label>
-        <label
-          >Địa chỉ web AutoShift (tùy chọn)<input
-            type="url"
-            v-model.trim="form.link"
-            placeholder="http://ten-may-chu:8008"
-        /></label>
+        <label class="checkbox-line"
+          ><input
+            type="checkbox"
+            :checked="!!form.link"
+            @change="form.link = form.link ? '' : origin"
+          />Kèm đường dẫn lịch chính thức</label
+        >
       </div>
-      <p class="form-hint" v-if="form.environment">
-        Mật khẩu do máy chủ quản lý.
-      </p>
-      <p class="form-hint" v-else-if="!secure">
-        Đặt mật khẩu trên máy chủ qua localhost hoặc dùng HTTPS.
+      <p class="form-hint">
+        {{
+          saved.configured
+            ? "Đã có cấu hình Gmail trên Worker. Dùng Gửi thử để kiểm tra."
+            : "Chưa cấu hình Gmail OAuth trên Worker."
+        }}
       </p>
       <p class="form-hint">
         Người có ca thay đổi và người được chọn trong Nhân sự sẽ nhận thư. Khi
@@ -113,13 +93,7 @@ onMounted(() => update());
         <button
           type="button"
           class="button"
-          :disabled="
-            busy ||
-            !saved.configured ||
-            !!password ||
-            saved.sender !== form.sender ||
-            saved.name !== form.name
-          "
+          :disabled="busy || !saved.configured || saved.name !== form.name"
           @click="test"
         >
           Gửi thử đến Gmail gửi

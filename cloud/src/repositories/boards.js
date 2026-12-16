@@ -157,7 +157,7 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
         ? "proposed"
         : null;
     if (!active)
-      return day < ctx.start && !priorYears.results.length && Object.keys(ctx.boundary[day] ?? {}).length
+      return day < ctx.start && (!priorYears.results.length || ctx.boundary_sources?.[day]==='MANUAL') && Object.keys(ctx.boundary[day] ?? {}).length
         ? ctx.boundary[day]
         : null;
     const delta = JSON.parse(
@@ -186,6 +186,11 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
     registration.results,
   );
   const rules = { ...defaults, ...policy[checkChannel] };
+  if(adjacent(after)){
+    const next=await db.prepare("SELECT demands_json FROM year_context_days WHERE year=? AND day=?").bind(Number(after.slice(0,4)),after).first();
+    const demands=JSON.parse(next?.demands_json??"{}");
+    rules.nextPartners=[1,2,3].map(i=>demands[i]?.partners??rules.partners);
+  }
   const people = {};
   const names = { ...ctx.employees };
   for (const p of profiles.results) names[p.employee_id] = p.name;
@@ -208,6 +213,7 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
     kind: channel,
     year,
     demo: Boolean(yearRow.demo),
+    quota_override: ctx.months[month].quota_override ?? null,
     schedule: live,
     before: base,
     swappable: ["1", "2", "3", "1,3", "OFF"],

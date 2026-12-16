@@ -1,3 +1,4 @@
+import { deliverMail } from "./services/mail.js";
 import { authenticate } from "./auth/access.js";
 import { checkDatabase } from "./database/health.js";
 import { findActiveUser } from "./auth/users.js";
@@ -32,7 +33,10 @@ function json(data, status = 200) {
 }
 
 export default {
-  async fetch(request, env) {
+  async scheduled(_event, env) {
+    await deliverMail(env, 10);
+  },
+  async fetch(request, env, ctx) {
     try {
       const url = new URL(request.url);
       const path = url.pathname;
@@ -669,9 +673,11 @@ export default {
           changed: result.changed,
         });
       }
-      const planning = await planningRoute(request, env, identity, writeUser, json);
+      const planning = await planningRoute(request, env, identity, writeUser, json, () => {
+        ctx?.waitUntil(deliverMail(env));
+      });
       if (planning) return planning;
-      const catalog = await catalogRoute(request, env.DB, identity.email, writeUser, json);
+      const catalog = await catalogRoute(request, env.DB, identity.email, writeUser, json, env);
       if (catalog) return catalog;
       // Serve Vue frontend
       if (path !== "/api" && !path.startsWith("/api/")) {

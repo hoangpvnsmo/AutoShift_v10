@@ -222,7 +222,7 @@ function addChecks(sheet: ExcelJS.Worksheet, view: MonthView, people: MonthView[
         d.staffing.map((q) => q.leaders),
       );
     if (checks?.rules.overlap === "off") sheet.getCell(start + 1, c).value = "Tắt";
-    else status(start + 1, c, current, mask(prior), [partners, partners, partners], !i && missing);
+    else status(start + 1, c, current, mask(prior), d.staffing.map(q=>q.partners??partners), !i && missing);
     d.staffing.forEach((q, j) => {
       const cell = sheet.getCell(start + 2 + j, c);
       cell.value = { formula: `SUMPRODUCT(${mask(current, j + 1)})` };
@@ -235,7 +235,7 @@ function addChecks(sheet: ExcelJS.Worksheet, view: MonthView, people: MonthView[
   const last = days.length + 2;
   if (labels.length > 5) {
     const range = lookup(next, (id) => following![id] ?? "OFF", extra, extra + 1);
-    status(start + 5, last, range, mask(prior), [partners, partners, partners]);
+    status(start + 5, last, range, mask(prior), Array.isArray(checks?.rules.nextPartners) ? checks.rules.nextPartners : [partners, partners, partners]);
   }
   for (let r = start; r < start + labels.length; r++) {
     for (let c = 3; c <= last; c++) {

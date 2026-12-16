@@ -88,8 +88,32 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def access_token(executable, url, previous=None):
+    def run(action):
+        try:
+            return subprocess.run([executable, "access", action, "--app=" + url] if action == "token"
+                                  else [executable, "access", action, url],
+                                  stdout=subprocess.PIPE if action == "token" else subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, timeout=180 if action == "login" else 30)
+        except FileNotFoundError:
+            sys.exit("Khong tim thay cloudflared.exe trong PATH hoac thu muc solver.")
+        except subprocess.TimeoutExpired:
+            sys.exit("Het thoi gian cho Cloudflare Access. Hay chay lai Solver.")
+
+    for attempt in range(2):
+        if attempt:
+            print("Can xac thuc lai. Hay dang nhap Cloudflare Access tren trinh duyet.", flush=True)
+            if run("login").returncode:
+                break
+        result = run("token")
+        token = result.stdout.decode("ascii").strip()
+        if not result.returncode and token.count(".") == 2 and not any(c.isspace() for c in token) and token != previous:
+            return token
+    sys.exit("Khong lay duoc phien Access moi. Kiem tra dang nhap va ket noi.")
+
+
 class Client:
-    def __init__(self, url):
+    def __init__(self, url, cloudflared=None):
         parts = urlsplit(url)
         if parts.scheme != "https" and not (parts.scheme == "http" and parts.hostname in ("127.0.0.1", "localhost", "::1")):
             raise ValueError("HTTPS required outside loopback")
@@ -97,11 +121,29 @@ class Client:
             raise ValueError("Expected site origin")
         self.url = url.rstrip("/")
         self.opener = build_opener(NoRedirect)
-        self.headers = {"Cookie": "CF_Authorization=" + os.environ["AUTOSHIFT_ACCESS_JWT"],
+        self.cloudflared = cloudflared
+        self.token = access_token(cloudflared, self.url) if cloudflared else os.environ["AUTOSHIFT_ACCESS_JWT"]
+        self.headers = {"User-Agent": "AutoShift-Solver/10",
+                        "Cookie": "CF_Authorization=" + self.token,
                         "Origin": self.url, "Content-Type": "application/json"}
         self.headers["X-CSRF-Token"] = self.call("/auth/me")["csrf"]
 
     def call(self, path, body=None):
+        try:
+            return self.request(path, body)
+        except HTTPError as exc:
+            # Only retry explicit authentication failures, never a denied role or uncertain write.
+            if not self.cloudflared or exc.code not in (302, 303, 307, 401):
+                raise
+            exc.close()
+        self.token = access_token(self.cloudflared, self.url, self.token)
+        self.headers["Cookie"] = "CF_Authorization=" + self.token
+        self.headers.pop("X-CSRF-Token", None)
+        session = self.request("/auth/me")
+        self.headers["X-CSRF-Token"] = session["csrf"]
+        return session if path == "/auth/me" else self.request(path, body)
+
+    def request(self, path, body=None):
         data = json.dumps(body, allow_nan=False).encode() if body is not None else None
         request = Request(self.url + "/api" + path, data=data, headers=self.headers)
         with self.opener.open(request, timeout=90) as response:
@@ -138,7 +180,9 @@ class Client:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--url")
+    parser.add_argument("--cloudflared", help="Use cloudflared for interactive Access login and renewal")
     parser.add_argument("--once", action="store_true")
+    parser.add_argument("--check", action="store_true", help="Verify Solver access without claiming work")
     parser.add_argument("--compute", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.compute:
@@ -151,7 +195,16 @@ def main():
         return
     if not args.url:
         parser.error("--url is required")
-    client = Client(args.url)
+    client = Client(args.url, args.cloudflared)
+    if args.check or args.cloudflared:
+        # Heartbeat only reads job status and uses the same auth gates as claim.
+        result = client.call("/solver/1/heartbeat", {})
+        if not isinstance(result.get("running"), bool):
+            sys.exit("Unexpected heartbeat response.")
+        if args.check:
+            print("Solver access OK. No job claimed.")
+            return
+        print("Da ket noi. Dang cho tac vu Solver. Nhan Ctrl+C de dung.", flush=True)
     while True:
         try:
             client.once()
@@ -170,6 +223,19 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         pass
     except HTTPError as exc:
-        sys.exit("Solver API HTTP " + str(exc.code))
+        # Never log Access redirects, cookies or server response bodies.
+        path = urlsplit(exc.geturl()).path
+        hint = ""
+        if exc.code in (301, 302, 303, 307, 308, 401):
+            hint = "Check Access session and app audience."
+        elif exc.code == 403:
+            body = exc.read(4096)
+            if b"error code: 1010" in body:
+                hint = "Cloudflare 1010: request rejected before Worker."
+            elif exc.headers.get_content_type() == "application/json":
+                hint = "Check active D1 account." if path == "/api/auth/me" else "Check admin role, SOLVER_EMAIL, Origin and CSRF."
+            else:
+                hint = "Check Cloudflare Access and edge rules."
+        sys.exit(f"Solver API HTTP {exc.code} {path} {hint}".strip())
     except (KeyError, OSError, ValueError):
         sys.exit("Check solver URL, Access session and connectivity.")

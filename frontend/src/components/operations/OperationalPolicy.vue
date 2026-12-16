@@ -3,6 +3,7 @@ import { ref, onMounted } from "vue";
 import { api } from "../../api";
 import { notify, fail } from "../../state";
 import type { Policy, OpRules } from "../../types";
+defineProps<{managed?: boolean}>();
 const policy = ref<Policy>();
 const channels = { proposed: "Lịch dự kiến", official: "Lịch chính thức" };
 const different = ref(false);
@@ -67,7 +68,8 @@ function reset() {
       ><button class="button primary">Lưu quy tắc vận hành</button>
     </div>
     <div class="op-pad">
-      <p v-if="different" class="inline-note">
+      <p v-if="managed" class="form-hint">Định biên và gối ca lấy theo Cấu hình ca trực từng tháng.</p>
+      <p v-else-if="different" class="inline-note">
         Định biên hai lịch đang khác nhau. Các số bên dưới lấy từ lịch chính thức.
         Khi lưu, các số này sẽ áp dụng cho cả hai lịch.
       </p>
@@ -88,7 +90,7 @@ function reset() {
                 </select>
               </td>
             </tr>
-            <tr v-for="(name, id) in fields" :key="id">
+            <tr v-for="(name, id) in managed ? {} : fields" :key="id">
               <td><label :for="id">{{ name }}</label></td>
               <td colspan="2">
                 <input :id="id" type="number" v-model.number="policy.official[id]"

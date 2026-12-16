@@ -1,3 +1,5 @@
+import { shiftSettings } from "../repositories/shifts.js";
+import { manageMail } from "../services/mail.js";
 import { workEvents } from "../repositories/work-events.js";
 import { findActiveUser } from "../auth/users.js";
 import { isValidYear } from "../services/years.js";
@@ -75,6 +77,7 @@ async function settings(db, user, key, body, editor) {
 
 async function yearRoute(db, user, year, part, body, url) {
   check(isValidYear(year), "Năm không hợp lệ.");
+  if (part === "shifts") return shiftSettings(db,user,year,body);
   if (part === "personnel-order") {
     const { order, expected } = body ?? {};
     check(
@@ -165,11 +168,11 @@ async function yearRoute(db, user, year, part, body, url) {
   }
 }
 
-export async function catalogRoute(request, db, email, writeUser, json) {
+export async function catalogRoute(request, db, email, writeUser, json, env = { DB: db }) {
   const url = new URL(request.url);
   const path = url.pathname;
   const year = path.match(
-    /^\/api\/years\/(\d{4})(?:\/(calendar|personnel-order|tasks|statistics|overtime-statistics|reports))?$/,
+    /^\/api\/years\/(\d{4})(?:\/(calendar|shifts|personnel-order|tasks|statistics|overtime-statistics|reports))?$/,
   );
   const board = path.match(/^\/api\/operations\/(\d{4}-(?:0[1-9]|1[0-2]))\/(official|proposed)$/);
   const index = path === "/api/operations/index";
@@ -181,7 +184,7 @@ export async function catalogRoute(request, db, email, writeUser, json) {
   const policy = path === "/api/operations/policy";
   const tracking = path === "/api/work-events";
   const events = path === "/api/events";
-  const mail = path === "/api/mail" || path === "/api/mail/history";
+  const mail = path.match(/^\/api\/mail(?:\/(history|test)|\/([1-9]\d*)\/retry)?$/);
   if (
     !year &&
     !job &&
@@ -201,8 +204,10 @@ export async function catalogRoute(request, db, email, writeUser, json) {
     const method = request.method;
     const read = method === "GET";
     const part = year?.[2];
-    const editable = policy || part === "calendar" || part === "personnel-order";
-    const allowed = read
+    const editable = policy || part === "shifts" || part === "calendar" || part === "personnel-order";
+    const allowed = mail
+      ? mail[1] === "history" ? read : mail[1] || mail[2] ? method === "POST" : read || method === "PUT"
+      : read
       ? part !== "personnel-order" && !task && !config?.[1] && !windows && !registration
       : method === "PUT"
         ? editable || config?.[1] || windows
@@ -222,14 +227,15 @@ export async function catalogRoute(request, db, email, writeUser, json) {
       403,
     );
     let body;
-    if (!read) {
+    if (!read && !(mail && method === "POST")) {
       try {
         body = await request.json();
       } catch {
         throw new CatalogError("Dữ liệu JSON không hợp lệ.");
       }
     }
-    if (path === "/api/mail") return json({ available: false, enabled: false, configured: false });
+    if (mail && mail[1] !== "history")
+      return json(await manageMail(env, user, mail[1] || mail[2], body, url.origin));
     if (tracking) return json(await workEvents(db, user, read ? undefined : body));
     if (mail) {
       const history = await db

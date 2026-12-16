@@ -12,6 +12,7 @@ export interface Month {
   pending?: { id: number };
   people: Person[];
   days: { date: string; weekday: number }[];
+  quota_override?: number | null;
   defaults: string[];
   stamp: number;
   revision: number;

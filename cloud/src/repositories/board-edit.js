@@ -1,3 +1,4 @@
+import { queueSwap } from "../services/mail.js";
 import { check } from "../services/catalog.js";
 import { boardChecks } from "../services/operations.js";
 import { prepareChanges, reviewChecks, eventData } from "../services/review.js";
@@ -5,7 +6,7 @@ import { readBoard } from "./boards.js";
 import { packChanges } from "./publication.js";
 import { audit, guardedWrite, monthVersion } from "./year-data.js";
 
-export async function editBoard(db, user, month, channel, body, requestId) {
+export async function editBoard(db, user, month, channel, body, requestId, onOfficialSwap) {
   const admin = user.role === "admin";
   const proposed = channel === "proposed";
   const op = await db
@@ -187,6 +188,7 @@ export async function editBoard(db, user, month, channel, body, requestId) {
         .bind(month, channel, op.revision, user.username, stamp, details, JSON.stringify(waiting)),
     );
   }
+  const notify = !waiting.length && !proposed && (requestId || body.pairs);
   if (!waiting.length) {
     if (other.length)
       writes.push(
@@ -221,6 +223,7 @@ export async function editBoard(db, user, month, channel, body, requestId) {
       SELECT month,?,epoch,?,?,?, ?,${proposed ? "proposal" : "current"},?,?,? FROM operation_months WHERE month=?`,
         )
         .bind(channel, action, user.username, stamp, board.version_id, details, filename, bytes, month),
+      ...(notify ? [queueSwap(db, month, changes)] : []),
       db
         .prepare("UPDATE operation_requests SET status='stale' WHERE month=? AND status='pending'")
         .bind(month),
@@ -236,5 +239,6 @@ export async function editBoard(db, user, month, channel, body, requestId) {
     ),
   );
   await commit();
+  if (notify) onOfficialSwap?.();
   return response;
 }

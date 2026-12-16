@@ -463,9 +463,8 @@ async function inspect(month: string) {
           placeholder="Giữ định biên hiện tại"
         />
         <span class="form-hint"
-          >Để trống để giữ nguyên. Khi nhập, cả ba ca mỗi ngày phải đủ đúng số
-          này đến hết năm, kể cả ngày lễ. Khai báo người bổ sung ở tab Điều độ
-          viên trước khi chạy.</span
+          >Để trống khi đã cập nhật Cấu hình ca trực. Nếu nhập, cả ba ca mỗi ngày
+          phải đủ đúng số này đến hết năm, kể cả ngày lễ.</span
         >
       </label>
       <p class="form-hint">
@@ -508,7 +507,7 @@ async function inspect(month: string) {
       ><p>
         Chọn tệp JSON lịch năm AutoShift đã kiểm định. Trên Cloud, để trống tệp
         sẽ tạo năm nháp, kế thừa nhân sự đang hoạt động ngày 31/12 năm trước nếu có.
-        Giờ ca và định biên cần được cấu hình cho năm mới.
+        Mở Cấu hình để kiểm tra giờ ca, định biên, công chuẩn và lịch cuối năm trước khi chạy Annual.
       </p>
       <label
         >Tệp lịch năm (tối đa 32 MB)<input

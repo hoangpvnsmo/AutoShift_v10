@@ -40,8 +40,9 @@ export function dayInputs(day, staff, demands, holidays, rules) {
       .map(Number),
     staffing: [1, 2, 3].map((i) => ({
       minimum: demands[i].min_staff,
-      exact: rules.headcount ?? demands[i].exact_staff,
-      leaders: rules.leaders ?? demands[i].min_leaders,
+      exact: demands[i].partners!=null ? demands[i].exact_staff : rules.headcount ?? demands[i].exact_staff,
+      leaders: demands[i].partners!=null ? demands[i].min_leaders : rules.leaders ?? demands[i].min_leaders,
+      partners: demands[i].partners ?? rules.partners,
     })),
   };
 }
@@ -80,10 +81,10 @@ export function boardChecks(days, schedule, rules, previous, following, names = 
   function assigned(row, shift) {
     return Object.keys(row).filter((id) => duties[row[id]]?.includes(String(shift)));
   }
-  function overlap(day, shift, ids) {
+  function overlap(day, shift, ids, required=rules.partners) {
     if (!prior) return;
     const n = ids.filter((i) => Object.hasOwn(duties, prior[i])).length;
-    if (n < rules.partners) issue(day, shift, "overlap", `Gối ca ${n}/${rules.partners} người.`);
+    if (n < required) issue(day, shift, "overlap", `Gối ca ${n}/${required} người.`);
   }
   function rest31(day, row) {
     if (!prior) return;
@@ -103,7 +104,7 @@ export function boardChecks(days, schedule, rules, previous, following, names = 
       counts[date].push(n);
       const leaders = ids.filter((id) => leader_ids.includes(Number(id))).length;
       if (leaders < q.leaders) issue(date, shift, "leader", `Phụ trách ${leaders}/${q.leaders} người.`);
-      overlap(date, shift, ids);
+      overlap(date, shift, ids, q.partners);
       if (q.exact != null && n !== q.exact)
         issue(date, shift, "staffing", `Có ${n} người, cần đúng ${q.exact}.`);
       if (q.exact == null && n < q.minimum)
@@ -113,7 +114,7 @@ export function boardChecks(days, schedule, rules, previous, following, names = 
   }
   if (next) {
     const day = shiftDay(days.at(-1).date, 1);
-    for (const shift of [1, 2, 3]) overlap(day, shift, assigned(next, shift));
+    for (const shift of [1, 2, 3]) overlap(day, shift, assigned(next, shift),rules.nextPartners?.[shift-1]);
     rest31(day, next);
   }
   return {

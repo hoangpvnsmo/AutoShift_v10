@@ -1,3 +1,4 @@
+import { pendingKey, unlocked } from "./shifts.js";
 import { check } from "../services/catalog.js";
 import { isRepair } from "../services/planning.js";
 import { audit, guardedWrite } from "./year-data.js";
@@ -70,8 +71,16 @@ export async function applyYear(db, user, id) {
       .prepare("UPDATE jobs SET applied=1,result_context_patch='{}' WHERE id=?")
       .bind(id),
   );
+  let scope="[]";
   if (workflow === "replan") {
+    const queued=await db.prepare("SELECT payload_json FROM settings WHERE workflow=?").bind(pendingKey(year)).first();
+    const pending=JSON.parse(queued?.payload_json??"{}");
+    scope=JSON.stringify(Object.keys(pending));
+    for(const m of Object.keys(pending))
+      check(patch.months?.[m]?.profile_revision===(source.context.months[m].profile_revision??0)+1,
+        "Kết quả thiếu cấu hình ca. Cập nhật Solver và chạy lại.",409);
     writes.push(
+      db.prepare("DELETE FROM settings WHERE workflow=?").bind(pendingKey(year)),
       db
         .prepare(
           `INSERT OR IGNORE INTO employee_profiles(year,employee_id,name)
@@ -91,11 +100,11 @@ export async function applyYear(db, user, id) {
   writes.push(audit(db, user, "Áp dụng kế hoạch năm", year + " · #" + rid));
   await guardedWrite(
     db,
-    currentGuard("succeeded") +
+    currentGuard("succeeded") + " AND "+unlocked+
       ` AND (SELECT COUNT(*) FROM revision_months WHERE revision_id=?)=12
     AND NOT EXISTS(SELECT 1 FROM revision_months r JOIN month_states s ON s.month=r.month
       WHERE r.revision_id=? AND s.published_id IS NOT NULL AND s.published_id<>r.version_id)`,
-    [...sourceArgs(job), id, rid, rid],
+    [...sourceArgs(job), id, scope, scope, rid, rid],
     writes,
   );
   return { ok: true };

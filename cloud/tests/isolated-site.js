@@ -147,5 +147,5 @@ export async function isolatedSite(t, assets = null, seed = true, persistDir = n
     headers["X-CSRF-Token"] = (await call("/auth/me")).csrf;
     return call;
   }
-  return { db, client, origin, tokens, fresh };
+  return { db, client, origin, tokens, fresh, env };
 }

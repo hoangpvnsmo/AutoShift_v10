@@ -1,6 +1,8 @@
+import { pendingKey, replanInputs } from "./shifts.js";
+import { checkAnnualInputs } from "../services/shifts.js";
 import { finishAttendance } from "./attendance.js";
 import { check, readConfigs } from "../services/catalog.js";
-import { isValidYear } from "../services/years.js";
+import { isValidYear, standardDays } from "../services/years.js";
 import {
   jobOptions,
   isRepair,
@@ -46,8 +48,8 @@ export async function submit(db, user, body) {
       )
       .bind(year),
     db
-      .prepare("SELECT * FROM settings WHERE workflow IN (?,?)")
-      .bind(workflow, "calendar:" + year),
+      .prepare("SELECT * FROM settings WHERE workflow IN (?,?,?)")
+      .bind(workflow, "calendar:" + year, pendingKey(year)),
     db
       .prepare(
         "SELECT effective_from FROM personnel_changes WHERE year=? AND state='pending'",
@@ -62,11 +64,31 @@ export async function submit(db, user, body) {
       ?.payload_json ?? "[]",
   );
   const options = jobOptions(body, row, core);
-  check(
-    ctx.days.every((d) => ctx.months[d.slice(0, 7)]?.rules?.shift_hours) &&
-      Object.keys(ctx.employees).length > 0,
-    "Chưa đủ cấu hình giờ ca và nhân sự cho năm này.",
-  );
+  if(workflow==="annual"){
+    checkAnnualInputs(ctx);
+    const months=Object.keys(ctx.months).filter(m=>ctx.months[m].quota_override>standardDays(ctx,m) && !ctx.months[m].rules.admin_holiday_work);
+    if(months.length && !ctx.requests.length){
+      const staff=await db.prepare("SELECT day,staff_json FROM year_context_days WHERE year=? AND day LIKE '%-01'").bind(year).all();
+      for(const {day,staff_json} of staff.results){
+        const m=day.slice(0,7);
+        if(!months.includes(m))continue;
+        const capacity=standardDays(ctx,m);
+        check(!Object.entries(JSON.parse(staff_json)).some(([id,p])=>
+          p.role==="ADMIN" && !p.admin_support && !p.admin_holiday_support && ctx.standard_work[m][id]>capacity),
+          m+" chỉ có "+capacity+" ngày làm việc cho người bán phần không hỗ trợ trực. Kiểm tra công chuẩn.");
+      }
+    }
+  }
+  if(workflow!=="annual")
+    check(Object.keys(ctx.employees).length && ctx.days.every(d=>ctx.months[d.slice(0,7)]?.rules?.shift_hours),
+      "Kiểm tra nhân sự và giờ ca trong Cấu hình ca trực.");
+  const updates=JSON.parse(settings.results.find(r=>r.workflow===pendingKey(year))?.payload_json??"{}");
+  const staged=Object.keys(updates);
+  if(staged.length) {
+    check(workflow==="replan","Có cấu hình ca chờ Replan. Hãy áp dụng hoặc hủy trước.",409);
+    check(!options.staff_per_shift,"Để trống số người mỗi ca khi đã cấu hình theo tháng.");
+    check(staged.every(m=>m+"-01">=options.effective_from),"Chọn ngày Replan không muộn hơn tháng cấu hình đầu tiên.");
+  }
   if (workflow === "year_balance")
     check(
       !pending.results.length,
@@ -75,7 +97,7 @@ export async function submit(db, user, body) {
     );
   if (workflow === "replan") {
     check(
-      options.staff_per_shift || pending.results.length,
+      staged.length || options.staff_per_shift || pending.results.length,
       "Replan cần thay đổi nhân sự hoặc định biên.",
     );
     check(
@@ -219,6 +241,12 @@ export async function claim(db) {
       ...versions.results.map((r) => JSON.parse(r.schedule_json)),
     );
     const changes = registrations.results;
+    if(workflow==="replan"){
+      const queued=await db.prepare("SELECT payload_json FROM settings WHERE workflow=?").bind(pendingKey(year)).first();
+      const updates=JSON.parse(queued?.payload_json??"{}");
+      if(Object.keys(updates).length)
+        changes.push({shift_config:replanInputs(structuredClone(context),updates)});
+    }
     const rollback = JSON.parse(operation.results[0]?.rollback_json ?? "{}");
     for (const r of rollback.applied_requests ?? []) {
       if (

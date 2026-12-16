@@ -211,7 +211,7 @@ def run_workflow(
             reference,
             effective_from=options["effective_from"],
             staff_per_shift=options.get("staff_per_shift"),
-            changes=[decode(p["payload_json"]) for p in selected],
+            changes=[*changes, *(decode(p["payload_json"]) for p in selected)],
             log=log.append,
             **params,
         )
