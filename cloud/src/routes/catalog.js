@@ -1,3 +1,4 @@
+import { workEvents } from "../repositories/work-events.js";
 import { findActiveUser } from "../auth/users.js";
 import { isValidYear } from "../services/years.js";
 import {
@@ -181,6 +182,7 @@ export async function catalogRoute(request, db, email, writeUser, json) {
   const task = path.match(/^\/api\/tasks\/(\d+)\/status$/);
   const config = path.match(/^\/api\/config(?:\/([a-z_]+))?$/);
   const policy = path === "/api/operations/policy";
+  const tracking = path === "/api/work-events";
   const events = path === "/api/events";
   const mail = path === "/api/mail" || path === "/api/mail/history";
   if (
@@ -189,6 +191,7 @@ export async function catalogRoute(request, db, email, writeUser, json) {
     !task &&
     !config &&
     !policy &&
+    !tracking &&
     !events &&
     !board &&
     !index &&
@@ -206,7 +209,7 @@ export async function catalogRoute(request, db, email, writeUser, json) {
       ? !task && !config?.[1] && !windows && !registration
       : method === "PUT"
         ? editable || config?.[1] || windows
-        : method === "POST" && (task || part === "tasks" || registration);
+        : method === "POST" && (tracking || task || part === "tasks" || registration);
     check(allowed, "Phương thức không được hỗ trợ.", 405);
     const user = read ? await findActiveUser(db, email) : writeUser;
     check(
@@ -215,7 +218,7 @@ export async function catalogRoute(request, db, email, writeUser, json) {
           board ||
           index ||
           (user.role === "employee" &&
-            (registration ||
+            ((tracking && read) || registration ||
               ["tasks", "overtime-statistics", "reports"].includes(part)))),
       "Bạn không có quyền thực hiện thao tác này.",
       403,
@@ -230,6 +233,7 @@ export async function catalogRoute(request, db, email, writeUser, json) {
     }
     if (path === "/api/mail")
       return json({ available: false, enabled: false, configured: false });
+    if (tracking) return json(await workEvents(db, user, read ? undefined : body));
     if (mail) {
       const history = await db
         .prepare(

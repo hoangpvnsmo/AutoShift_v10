@@ -75,7 +75,7 @@ export function prepareChanges(board, body, notes, admin) {
     used.add(key);
     return key;
   }
-  const edits = new Map();
+  const edits = new Map(), scopes = new Map();
   let action;
   check(["schedule", "cells", "pairs", "undo"].filter((k) => Object.hasOwn(body, k)).length === 1);
   if (body.schedule) {
@@ -119,6 +119,7 @@ export function prepareChanges(board, body, notes, admin) {
       check(before[c.day][c.employee_id] === c.code && validCode(c.old), "Ô đã đổi.", 409);
       schedule[c.day][c.employee_id] = c.old;
       edits.set(key, c.old_manual ? c.old_note : "");
+      scopes.set(key, c.old_abroad ?? null);
     }
   } else if (body.cells) {
     check(admin && Array.isArray(body.cells), "Chỉ quản lý được sửa ô.", 403);
@@ -132,6 +133,8 @@ export function prepareChanges(board, body, notes, admin) {
         "Cần nội dung công tác hoặc đào tạo.",
       );
       schedule[c.day][c.employee_id] = c.code;
+      check(c.abroad == null || (note && typeof c.abroad === "boolean"), "Phạm vi không hợp lệ.");
+      if (note && c.abroad != null) scopes.set(key, c.abroad);
       edits.set(key, note);
     }
   } else {
@@ -167,8 +170,12 @@ export function prepareChanges(board, body, notes, admin) {
     for (const [id, code] of Object.entries(row)) {
       const old = before[day][id],
         key = day + ":" + id;
-      if (old === code && (!edits.has(key) || edits.get(key) === (board.notes[key] ?? ""))) continue;
+      const oldScope = board.abroad?.[key] ?? null;
+      const scope = scopes.has(key) ? scopes.get(key) : old === code ? oldScope : null;
+      if (old === code && oldScope === scope && (!edits.has(key) || edits.get(key) === (board.notes[key] ?? ""))) continue;
       const c = { day, employee_id: Number(id), old, code };
+      if (oldScope !== null || scope !== null)
+        Object.assign(c, { old_abroad: oldScope, abroad: scope });
       if (board.notes[key] || edits.get(key))
         Object.assign(c, {
           old_note: board.notes[key] ?? "",

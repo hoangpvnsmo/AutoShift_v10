@@ -32,7 +32,7 @@ export async function editBoard(db, user, month, channel, body, requestId) {
       writes,
     );
   const field = proposed ? "proposal_changes_json" : "official_changes_json";
-  const notes = JSON.parse(op[field])._notes ?? {};
+  const { _notes: notes = {}, _abroad: abroad = {} } = JSON.parse(op[field]);
   const otherField = proposed ? "other_proposed" : "other_official";
   const calendar = JSON.parse(op[otherField]);
   const other = board.employees.filter(p => p.role === "OTHER").map(p => p.id);
@@ -113,11 +113,16 @@ export async function editBoard(db, user, month, channel, body, requestId) {
   const { schedule, changes, action } = result;
   // Keep informational rows out of version hashes, operating checks and solver inputs.
   for (const c of changes) {
-    if (!other.includes(c.employee_id)) continue;
-    check(admin && !body.pairs && !requestId, "Nhóm Khác không đổi ca.", 403);
-    check(["OFF", "T", "CT", "DT", "P", "BKD"].includes(c.code), "Nhóm Khác không nhận ca trực.");
     const key = c.day + ":" + c.employee_id;
-    calendar[key] = { code: c.code, note: notes[key] };
+    if (!other.includes(c.employee_id)) {
+      if (["CT","DT"].includes(c.code)) {
+        const reg = board.registrations.find(r => r.day === c.day && r.employee_id === c.employee_id && r.code === c.code);
+        abroad[key] = body.schedule && reg?.abroad != null ? Boolean(reg.abroad) : c.abroad ?? null;
+      } else delete abroad[key];
+      continue;
+    }
+    check(admin && !body.pairs && !requestId, "Nhóm Khác không đổi ca.", 403);
+    calendar[key] = { code: c.code, note: notes[key], abroad: c.abroad };
   }
   for (const day of Object.keys(schedule)) {
     for (const id of other) {
@@ -186,13 +191,13 @@ export async function editBoard(db, user, month, channel, body, requestId) {
         proposal_baseline=(SELECT id FROM month_versions WHERE month=?1 AND digest=?2),
         proposal_changes_json=?3 WHERE month=?1`,
           )
-          .bind(month, digest, packChanges(schedule, schedule, notes)),
+          .bind(month, digest, packChanges(schedule, schedule, notes, abroad)),
       );
     } else {
       writes.push(
         db
           .prepare(`UPDATE operation_months SET ${field}=?,revision=revision+1 WHERE month=?`)
-          .bind(packChanges(board.before, schedule, notes), month),
+          .bind(packChanges(board.before, schedule, notes, abroad), month),
       );
     }
     writes.push(

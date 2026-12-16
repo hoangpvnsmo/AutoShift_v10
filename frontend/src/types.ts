@@ -15,7 +15,7 @@ export type Workflow =
   | "replan"
   | "repair"
   | "tet_repair";
-export type Code = "1" | "2" | "3" | "T" | "CT" | "DT" | "P" | "BKD" | "OFF";
+export type Code = "1" | "2" | "3" | "1,3" | "T" | "CT" | "DT" | "P" | "BKD" | "OFF";
 export type Roster = Record<string, Record<string, Code>>;
 export interface User {
   access_email?: string;
@@ -45,6 +45,7 @@ export interface Person {
   ends_before?: string | null;
 }
 export interface Registration {
+  abroad?: number | null;
   note: string;
   updated_by: string;
   updated_at: string;
@@ -248,6 +249,8 @@ export interface PickedCell {
   employee_id: number;
 }
 export interface Change extends PickedCell {
+  old_abroad?: boolean | null;
+  abroad?: boolean | null;
   old_note?: string;
   note?: string;
   old: string;
@@ -272,6 +275,7 @@ export interface Board extends MonthView {
   swappable: string[];
   alternatives: Record<string, Record<string, string>>;
   notes?: Record<string, string>;
+  abroad?: Record<string, boolean | null>;
   revision: number;
   epoch: number;
   temporary: boolean;

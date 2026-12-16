@@ -200,9 +200,9 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
     (proposed ? info.proposal_changes_json : info.official_changes_json) ??
       "{}",
   );
-  const { live, notes } = liveRoster(
+  const { live, notes, abroad = {} } = liveRoster(
     base,
-    fallback ? { _notes: delta._notes } : delta,
+    fallback ? { _notes: delta._notes, _abroad: delta._abroad } : delta,
     registration.results,
   );
   const rules = { ...defaults, ...policy[checkChannel] };
@@ -247,6 +247,7 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
     status: info.current ? "published" : "draft",
     changed: changedCells(base, live, history),
     notes,
+    abroad,
     registrations: proposed ? registration.results : [],
     days,
     employees,

@@ -3,7 +3,7 @@ import { check } from "../services/catalog.js";
 import { readBoard } from "./boards.js";
 import { guardedWrite, audit, monthVersion } from "./year-data.js";
 
-export function packChanges(base, selected, notes = {}) {
+export function packChanges(base, selected, notes = {}, abroad = {}) {
   check(Object.keys(base).length === Object.keys(selected).length, "Khác phạm vi ngày.");
   const patch = {};
   for (const [day, cells] of Object.entries(selected)) {
@@ -15,6 +15,7 @@ export function packChanges(base, selected, notes = {}) {
     }
   }
   if (Object.keys(notes).length) patch._notes = notes;
+  if (Object.keys(abroad).length) patch._abroad = abroad;
   return JSON.stringify(patch);
 }
 
@@ -83,7 +84,7 @@ export async function publication(db, user, month, action, body) {
     if (body.preview) return proposal.checks;
     const { digest, insert } = await monthVersion(db, month, proposal.schedule, user.username);
     const notes = JSON.parse(op.proposal_changes_json)._notes;
-    const delta = packChanges(proposal.schedule, proposal.schedule, notes);
+    const delta = packChanges(proposal.schedule, proposal.schedule, notes, proposal.abroad);
     writes.push(
       insert,
       db
@@ -133,7 +134,7 @@ export async function publication(db, user, month, action, body) {
           `UPDATE operation_months SET revision=revision+1,current=NULL,baseline=NULL,
       other_proposed=?,other_official='{}',proposal_changes_json=?,official_changes_json='{}',is_open=0 WHERE month=?`,
         )
-        .bind(keep ? op.other_official : op.other_proposed, packChanges(proposal.before, selected, notes), month),
+        .bind(keep ? op.other_official : op.other_proposed, packChanges(proposal.before, selected, notes, keep ? official.abroad : proposal.abroad), month),
     );
   }
   writes.push(

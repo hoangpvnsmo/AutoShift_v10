@@ -6,7 +6,7 @@ export const opened = (row, today) =>
   Boolean(row.is_open && !row.current && (!row.deadline || row.deadline >= today));
 
 export function liveRoster(base, delta, registrations) {
-  const { _notes, ...patch } = delta;
+  const { _notes, _abroad, ...patch } = delta;
   const live = { ...base };
   for (const [day, changes] of Object.entries(patch)) {
     check(
@@ -16,12 +16,15 @@ export function liveRoster(base, delta, registrations) {
     );
     live[day] = { ...base[day], ...changes };
   }
-  const notes = {};
+  const notes = {}, abroad = {};
   for (const r of registrations) {
+    if (r.abroad != null && live[r.day]?.[r.employee_id] === r.code)
+      abroad[r.day + ":" + r.employee_id] = Boolean(r.abroad);
     if (r.note && ["CT", "DT"].includes(r.code) && live[r.day]?.[r.employee_id] === r.code)
       notes[r.day + ":" + r.employee_id] = r.note.trim();
   }
-  return { live, notes: { ...notes, ..._notes } };
+  Object.assign(abroad, _abroad);
+  return { live, ...(Object.keys(abroad).length ? { abroad } : {}), notes: { ...notes, ..._notes } };
 }
 
 export function dayInputs(day, staff, demands, holidays, rules) {

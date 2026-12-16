@@ -16,6 +16,7 @@ export function registrationCells(rows: Registration[]) {
     hints[id] = [
       codeText(row.code),
       row.note,
+      row.note && (row.abroad == null ? "Chưa phân loại" : row.abroad ? "Nước ngoài" : "Trong nước"),
       row.updated_by,
       dateText(row.updated_at),
     ]

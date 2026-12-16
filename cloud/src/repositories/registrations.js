@@ -105,8 +105,8 @@ export function validateCell(day, original, code, rules, lock, now) {
 
 export async function registerDays(db, user, month, body) {
   check(body && typeof body === "object");
-  const item = { until: null, note: "", revision: null, ...body };
-  fields(item, ["day", "until", "note", "employee_id", "revision", "code"]);
+  const item = { abroad: null, until: null, note: "", revision: null, ...body };
+  fields(item, ["abroad", "day", "until", "note", "employee_id", "revision", "code"]);
   const { day, employee_id: id, code, revision } = item;
   check(
     user.role === "admin" ||
@@ -133,6 +133,8 @@ export async function registerDays(db, user, month, body) {
   );
   check(typeof item.note === "string" && item.note.length <= 300);
   const special = ["CT", "DT"].includes(code);
+  check(item.abroad === null || (special && typeof item.abroad === "boolean"));
+  const abroad = item.abroad === null ? null : Number(item.abroad);
   const note = special ? item.note.trim() : "";
   check(
     !special || (note && !/[\r\n\u2028\u2029]/.test(note)),
@@ -152,7 +154,7 @@ export async function registerDays(db, user, month, body) {
       .bind(month, year),
     db
       .prepare(
-        "SELECT day,code,note FROM registrations WHERE month=? AND employee_id=?",
+        "SELECT day,code,note,abroad FROM registrations WHERE month=? AND employee_id=?",
       )
       .bind(month, id),
     db
@@ -209,7 +211,7 @@ export async function registerDays(db, user, month, body) {
       validateCell(d, roster[d][id], code, ctx.months[month].rules, lock, now);
     }
     const prev = existing.results.find((r) => r.day === d);
-    if (code === "DELETE" ? !prev : prev?.code === code && prev.note === note)
+    if (code === "DELETE" ? !prev : prev?.code === code && prev.note === note && prev.abroad === abroad)
       continue;
     if (code === "DELETE")
       writes.push(
@@ -221,9 +223,9 @@ export async function registerDays(db, user, month, body) {
       writes.push(
         db
           .prepare(
-            `INSERT INTO registrations(month,day,employee_id,code,updated_by,note,updated_at)
-      VALUES(?,?,?,?,?,?,?) ON CONFLICT(day,employee_id) DO UPDATE SET code=excluded.code,
-      updated_by=excluded.updated_by,note=excluded.note,updated_at=excluded.updated_at`,
+            `INSERT INTO registrations(month,day,employee_id,code,updated_by,note,abroad,updated_at)
+      VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(day,employee_id) DO UPDATE SET code=excluded.code,
+      updated_by=excluded.updated_by,note=excluded.note,abroad=excluded.abroad,updated_at=excluded.updated_at`,
           )
           .bind(
             month,
@@ -232,15 +234,17 @@ export async function registerDays(db, user, month, body) {
             code,
             user.username,
             note,
+            abroad,
             new Date(now).toISOString(),
           ),
       );
     history.push({
       day: d,
-      old: prev ? { code: prev.code, note: prev.note } : null,
+      old: prev ? { code: prev.code, note: prev.note, abroad: prev.abroad } : null,
       employee_id: id,
       code,
       note,
+      abroad,
     });
   }
   if (!writes.length) return { ok: true };

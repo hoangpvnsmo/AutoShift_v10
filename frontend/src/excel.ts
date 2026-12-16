@@ -350,7 +350,7 @@ export async function writeSchedule(view: MonthView) {
       } else if (d) {
         cell.fill = fill(person.role === "OTHER" ? color : view.changed?.[d.date + ":" + person.id] ? "FFF2CC" : rest ? weekend : color);
         cell.font = { size: 12, color: { argb: "FF" + ink } };
-        if (["official", "proposed"].includes(view.kind)) cell.numFmt = "@";
+        if (person.role === "OTHER" || ["official", "proposed"].includes(view.kind)) cell.numFmt = "@";
       } else if (c === 2) cell.fill = fill(color);
     }
   }

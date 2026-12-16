@@ -186,6 +186,12 @@ test(
       code: "BKD",
       revision: before.state.operation_revision,
     });
+    const abroadId=before.employees.find(p=>p.role==="ADMIN" && before.schedule[day][p.id]==="T")?.id;
+    assert.ok(abroadId);
+    await api(path + "/registrations", {
+      day, employee_id:abroadId, code:"CT", abroad:true, note:"Training",
+      revision:(await api(path)).state.operation_revision,
+    });
     const repair = await run("repair", { month });
     assert.equal(repair.preview.schedule[day][88], "T");
     assert.equal(repair.preview.schedule[day][id], "BKD");
@@ -214,8 +220,25 @@ test(
     await api(ops + "/publish", { ...publish, preview: false, accept: true });
     const official = await api(ops + "/official");
     assert.equal(official.schedule[day][id], "BKD");
+    assert.equal(official.schedule[day][abroadId],"CT");
+    assert.equal(official.abroad[day+":"+abroadId],true);
+    assert.ok((await api("/work-events")).events.some(e=>e.name==="Training" && e.abroad));
     await api("/jobs", { workflow: "repair", month, year }, 409);
-    await api(ops + "/recall", { revision: official.revision, keep: true });
+    await api(ops + "/official/edit", {
+      revision: official.revision, accept: true, cells: [{day,employee_id:88,code:"1,3"}],
+    });
+    const training = await api(ops + "/official");
+    assert.deepEqual(training.checks, official.checks);
+    const trainingMonth = await api(path);
+    assert.equal(trainingMonth.schedule[day][88],"1,3");
+    const credit = trainingMonth.statistics.find(p=>p.employee_id===88);
+    assert.equal(credit.basic_work,24);
+    assert.equal(credit.counts[1],1);
+    assert.equal(credit.counts[3],1);
+    assert.equal(credit.shift_ot_minutes,0);
+    const annual = (await api("/years/2027/reports")).annual.find(p=>p.employee_id===88);
+    assert.equal(annual.basic_work,report.annual.find(p=>p.employee_id===88).basic_work+1);
+    await api(ops + "/recall", { revision: training.revision, keep: true });
     await api(path + "/action", {
       action: "withdraw",
       revision: (await api(path)).state.operation_revision,

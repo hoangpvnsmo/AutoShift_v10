@@ -20,6 +20,7 @@ export function showOther(view, profiles, raw, holidays = {}, staff) {
       cells[id] = entry?.code ?? (working ? "T" : "OFF");
       if (staff?.[day]) staff[day][id] = { role: "OTHER" };
       if (view.before?.[day]) view.before[day][id] = cells[id];
+      if (entry?.abroad != null && view.abroad) view.abroad[day + ":" + id] = entry.abroad;
       if (entry?.note && view.notes) view.notes[day + ":" + id] = entry.note;
     }
   }

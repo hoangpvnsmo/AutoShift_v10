@@ -174,3 +174,78 @@ Mở C:\AutoShift_v10 làm thư mục làm việc chính. Sau nghiệm thu local
 7. P dùng tại Sửa ô và Excel, không đưa vào đăng ký Repair. Công năm của hai nhóm đi ca vẫn theo lịch năm và Repair đã chốt. Nhóm Khác lấy lịch chính thức nếu có, nếu chưa thì lấy dự kiến. Dữ liệu cũ không lưu phân biệt OFF với ô chưa nhập của nhóm Khác, cần đối chiếu các ngày nghỉ trước nâng cấp.
 8. Nghiệm thu bằng cách đổi T sang P, tổng công giữ nguyên. Đổi P sang OFF, tổng công giảm một. Tải lại, xuất nhập Excel và đối chiếu lịch chính thức.
 9. Kiểm tra thực tế trên trình duyệt và Excel desktop trước khi triển khai Cloudflare.
+
+
+### Ca phụ cho nhóm KHÁC
+
+1. V8 dùng DUTIES trong autoshift_web/operations/codes.py và monthly_totals trong schedules.py để tách 1,3 thành hai công.
+2. Quản lý có thể nhập 1, 2, 3 và 1,3 cho KHÁC. Ca phụ chỉ tính công cá nhân, không tính OT ca, định biên, gối ca hoặc ĐĐVPT. Vẫn chặn đổi ca và đăng ký ca.
+3. frontend/src/components/operations/CalendarBoard.vue dùng chung danh sách mã. frontend/src/types.ts nhận ca kép. frontend/src/excel.ts giữ ô KHÁC dạng văn bản. cloud/src/repositories/board-edit.js bỏ giới hạn riêng, giữ kiểm tra mã chung. cloud/src/services/statistics.js cộng từng ca vào công tháng và năm. cloud/tests/excel.test.js và cloud/tests/solver-pipeline.js kiểm tra nhập xuất, công bố và thống kê.
+4. D1 local và ứng dụng đạt 64/64. Tích hợp Annual, Year Balance, Replan, Repair và Tết Repair đạt 1/1. Tổng 65 PASS, 0 FAIL. Tết Repair vẫn có chênh lệch còn lại.
+5. Build đạt, Vite cảnh báo gói Excel khoảng 964 kB. Git diff --check đạt.
+6. Không cần migration mới. Không sửa Solver.
+7. Kiểm tra XLSX tự động bằng ExcelJS, chưa nghiệm thu trên Excel desktop hoặc trình duyệt. Chưa push hay deploy bản ca phụ.
+8. Xuất lịch dự kiến, sửa một dòng KHÁC thành 1, 2, 3 và 1,3 trên bốn ngày, giữ nguyên thứ tự dòng. Nhập lại và công bố. Bốn ô cho 5 công, gồm 2 đêm, 1 ngày, 2 chiều. Các dòng kiểm tra ca phải giữ nguyên.
+9. Nghiệm thu bằng mẫu lịch thực tế trước khi triển khai.
+
+
+## Theo dõi CT – ĐT trên V10
+
+### 1. Nghiệp vụ đối chiếu
+
+Giữ mã CT, DT, BKD, quy trình đăng ký theo khoảng ngày, Repair, sửa ô, công bố, thu hồi và ba trang tính Excel hiện tại. Không thêm mã ca NN. Thông tin nước ngoài đi kèm ô lịch. Không đổi mã nguồn Python, quy tắc tính công, OT hoặc đổi ca trong phần nâng cấp này.
+
+### 2. Cách theo dõi
+
+- Trong đăng ký hoặc Sửa ô, chỉ CT và ĐT có ô Nước ngoài. Dữ liệu mới từ giao diện mặc định trong nước. Dữ liệu cũ thiếu thông tin là Chưa phân loại. Khi nhập lịch Excel, ô giữ nguyên người, ngày và mã giữ phân loại hiện có. Ô CT/ĐT mới khớp đăng ký dùng phân loại đăng ký. Không suy đoán quốc gia từ nội dung Excel.
+- API GET /api/work-events dùng quyền xem báo cáo của admin và employee. POST chỉ dành cho admin, dùng CSRF, kiểm tra phiên bản, ghi theo batch và lưu nhật ký. Các thao tác add, edit, merge, split, delete và undo chỉ tác động dữ liệu thống kê.
+- Mỗi lần tải, backend ghép lịch đã công bố với chỉnh sửa hiện hành và ô KHÁC. Đợt của một người gồm các ngày liên tiếp cùng mã, phạm vi và nội dung chuẩn hóa. Chỉ tự ghép nhiều người khi nội dung không rỗng và mọi tiêu chí kể cả khoảng ngày khớp. Trường hợp gần nhau về thời gian và nội dung được gợi ý để quản lý quyết định.
+- Khi công bố lại, liên kết đã xác nhận được đối chiếu theo người, ngày, loại, phạm vi và nội dung nguồn. Ô không còn khớp được tính lại theo lịch mới. Khi thu hồi, dữ liệu chính thức của tháng rời báo cáo. Khai báo thủ công trùng ngày cùng người nhường ưu tiên cho lịch chính thức và có cảnh báo.
+- Đếm ngày theo khoảng lọc, mỗi người một lượt mỗi sự kiện theo năm bắt đầu tham gia, kể cả sự kiện qua giao thừa. Thẻ đầu bảng đếm sự kiện, dòng cá nhân đếm số lần người đó tham dự. NN là nước ngoài, TN là trong nước, dấu hỏi là chưa phân loại.
+
+### 3. File cần biết
+
+- cloud/migrations/0011_work_events.sql và cloud/tools/import-v8.js thêm dữ liệu phân loại và giữ khả năng nhập SQLite V8 cũ.
+- cloud/src/repositories/{registrations,boards,board-edit,publication,other}.js và cloud/src/services/{operations,review}.js đọc, lưu và hoàn tác phân loại trong đường xử lý lịch sẵn có.
+- cloud/src/routes/catalog.js phân quyền API. cloud/src/repositories/work-events.js đối chiếu hồ sơ, tạo sự kiện từ lịch và lưu quyết định quản lý.
+- frontend/src/types.ts và frontend/src/components/operations/{CalendarBoard.vue,ChangeList.vue,RegistrationDialog.vue,registrations.ts} hiển thị checkbox, ghi chú và thay đổi.
+- frontend/src/views/ReportsView.vue gắn mục Theo dõi CT – ĐT cạnh Tổng hợp công và Chi tiết. frontend/src/work-events.ts tính ma trận và gợi ý. frontend/src/components/{WorkTracking,EventManager}.vue hiển thị bộ lọc, cột cố định và quản lý.
+- cloud/tests/{work-events.test.js,v8-db.test.js,excel.test.js,solver-pipeline.js} kiểm tra phân quyền, lịch sử, gộp, tách, khoảng ngày, nhập lịch, nhóm Khác, danh tính và Solver.
+- README.md ghi hướng dẫn. Thư mục làm việc còn có thay đổi ca phụ của đợt trước, gồm cloud/src/services/statistics.js và frontend/src/excel.ts.
+
+### 4. Kết quả test local
+
+Trong cloud chạy npm.cmd test đạt 67/67. npm.cmd run test:solver đạt 1/1 với Annual, Year Balance, Replan, Repair, Tết Repair và kiểm định JSON. Tổng 68 PASS, 0 FAIL. Tết Repair hợp lệ nhưng còn chênh lệch RESIDUAL_REMAINS.
+
+### 5. Build và giao diện
+
+Trong frontend chạy npm.cmd run build thành công. Vite cảnh báo gói Excel tải riêng khoảng 964 kB trước gzip. Trên Chrome headless với D1 giả lập, đã kiểm tra thêm sự kiện 2024 khi chỉ có lịch 2027, bảng 4 sự kiện, gộp còn 3, tách thành 4 và hoàn tác về 3. Kiểm tra cuộn ngang 5 cột cố định trên desktop, giữ tên trên màn hình 390 px. Đăng ký ĐT nước ngoài, Repair, công bố, kiểm tra Sửa ô ở cả hai lịch và ma trận cho kết quả 1 ngày, 1 đợt, 1 lượt NN. BKĐ không hiện checkbox.
+
+### 6. D1
+
+Migration 0011 chạy sau 0010, thêm registrations.abroad (NULL, 0, 1). Phần sửa tay dùng _abroad trong JSON của lịch và abroad trong ô KHÁC. work_events lưu khai báo và các phiên bản quyết định quản lý. work_event_members lưu khóa người, khoảng tham gia, nguồn và thông tin đối chiếu. Sự kiện tự nhận diện chưa xác nhận được tính khi đọc, không sao chép lịch sang bảng mới. Hoàn tác đánh dấu thao tác gần nhất của toàn hệ thống. Chỉ thử trên D1 local mới, chưa triển khai remote.
+
+### 7. Giới hạn
+
+- Chỉ ghép qua năm khi ID và họ tên chuẩn hóa cùng khớp. Trùng tên khác ID hoặc trùng ID khác tên sẽ tách riêng và cảnh báo. Chức danh lấy từ hồ sơ gần nhất. Đã thử dữ liệu tổng hợp, chưa xác minh nhân sự thật. Trùng cả tên lẫn ID vẫn cần kiểm tra thực tế.
+- Sự kiện thủ công sử dụng nhân sự đã có trong danh mục. Khoảng khai báo tối đa 366 ngày. Mỗi người chỉ được tính một hoạt động trong một ngày. Gộp yêu cầu cùng loại và phạm vi. Muốn sửa riêng một phần của sự kiện hỗn hợp thì tách trước.
+- Lịch chính thức là nguồn ngày và thành viên. Chỉnh tên, loại, phạm vi trong quản lý chỉ thay đổi báo cáo mới. Không nhập/xuất Excel riêng. Tải lại mục theo dõi để xem thay đổi từ phiên khác.
+
+### 8. Nghiệm thu
+
+1. Chạy npm.cmd run demo:solver trong cloud, dùng địa chỉ loopback được in ra. Dữ liệu demo tạm thời. Chạy và áp dụng Annual để có lịch nền.
+2. Thử BKĐ, CT, ĐT. Đăng ký nhiều ngày, tích Nước ngoài, chạy Repair và công bố tạm. Kiểm tra Sửa ô, nhập lại lịch và công bố chính thức.
+3. Mở Thống kê → Theo dõi CT – ĐT. Kiểm tra lọc năm, người, chức danh, loại và phạm vi. Đối chiếu ô NN, TN, dấu hỏi và số đợt. Xem số ngày ở Chi tiết.
+4. Với admin, thêm sự kiện năm cũ, chọn hai người có ngày tham gia khác nhau. Gộp hai sự kiện cùng loại và phạm vi, tách theo ngày hoặc thành viên, thử sửa, xóa thủ công, hoàn tác. Kiểm tra mã ca không thay đổi.
+5. Thu hồi và công bố lại. Kiểm tra chỉ những ngày phù hợp trở về nhóm đã xác nhận. Tài khoản nhân viên xem được báo cáo nhưng không có nút quản lý.
+
+### 9. Bước tiếp theo
+
+Nghiệm thu bằng tình huống nghiệp vụ đại diện và xác nhận quy tắc nhận diện xuyên năm trước khi cân nhắc triển khai Cloudflare.
+
+
+### Thu gọn bảng Theo dõi CT – ĐT
+
+Đã bỏ tab Tổng hợp CT và ĐT cùng mã sắp xếp riêng trong ReportsView.vue. Giữ số ngày ở Chi tiết, file Excel V9 vẫn có ba trang tính. WorkTracking.vue chỉ hiển thị số đợt CT và ĐT. Cột họ tên và chức danh có chiều rộng tối thiểu tương ứng 170 px và 114 px, tự mở rộng theo nội dung và luôn giữ một dòng. Hai cột Công tác và Đào tạo chỉ ghi số lần tham gia. Không sửa API hay D1 trong lần tinh chỉnh này.
+
+Build đạt. Chạy work-events.test.js và excel.test.js đạt 10/10, không có lỗi. Đã bổ sung kiểm tra đếm một đợt nhiều ngày. Sau khi khôi phục chiều rộng, build đạt. Đã kiểm tra trên Chrome demo với một và năm sự kiện, tên và chức danh dài cùng thao tác cuộn ngang 400 px. Các cột cố định không chồng lên nhau.

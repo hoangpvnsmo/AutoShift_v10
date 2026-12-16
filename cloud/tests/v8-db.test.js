@@ -193,6 +193,7 @@ async function exerciseRoutes(db) {
     employee_id: 1,
     code: "DT",
     note: "Test",
+    abroad: false,
     revision: 1,
   };
   await route(windows, "PUT", selection, employee, 403);
@@ -214,10 +215,12 @@ async function exerciseRoutes(db) {
     403,
   );
   await route(registration, "POST", { ...request, note: " " }, employee, 400);
+  await route(registration, "POST", { ...request, code:"BKD", abroad:true }, employee, 400);
   await route(registration, "POST", request, employee);
   await route(registration, "POST", request, employee, 409);
   const march = await route("/operations/2096-03/proposed");
   assert.equal(march.registrations.length, 2);
+  assert.ok(march.registrations.every(r=>r.abroad===0));
   assert.equal(march.revision, 2);
   assert.equal(march.schedule[request.day][1], "OFF");
   assert.equal((await route(base)).months[2].request_generation, 1);

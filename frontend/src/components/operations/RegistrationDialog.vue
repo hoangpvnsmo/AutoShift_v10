@@ -10,6 +10,7 @@ const existing = props.board.registrations.find(
   (r) => r.day === props.cell.day && r.employee_id === props.cell.employee_id,
 );
 const code = ref(existing?.code || "BKD");
+const abroad = ref(Boolean(existing?.abroad));
 const note = ref(existing?.note || "");
 const from = ref(props.cell.day),
   until = ref(props.cell.day);
@@ -31,6 +32,7 @@ async function save(remove = false) {
       day: from.value,
       until: until.value,
       code: remove ? "DELETE" : code.value,
+      abroad: needNote.value && !remove ? abroad.value : null,
       note: needNote.value ? note.value.trim() : "",
       revision: props.board.revision,
     });
@@ -73,7 +75,7 @@ async function save(remove = false) {
           v-for="k in ['BKD', 'CT', 'DT']"
           type="button"
           :class="['button', code === k ? 'primary' : '']"
-          @click="code = k as typeof code"
+          @click="code = k as typeof code; abroad = k === existing?.code && !!existing?.abroad"
         >
           {{ codeText(k) }} · {{ codeLabels[k] }}
         </button>
@@ -85,6 +87,9 @@ async function save(remove = false) {
           v-model="note"
           placeholder="Nhập nội dung đăng ký"
       /></label>
+      <label v-if="needNote" class="checkbox-line">
+        <input type="checkbox" v-model="abroad" /> Nước ngoài
+      </label>
       <p v-if="count > 1" class="form-hint">
         Áp dụng cho toàn bộ khoảng ngày, thay thế đăng ký đã có.
       </p>

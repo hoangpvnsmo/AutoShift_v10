@@ -1,3 +1,4 @@
+import { duties } from "./operations.js";
 import { check } from "./catalog.js";
 
 const shiftMinutes = { 1: 45, 2: 30, 3: 30 };
@@ -29,7 +30,7 @@ export function annualTotals({ ctx, names, staff, schedule, row }, today) {
       const role = staff[day][id]?.role;
       check(
         ["SHIFT", "ADMIN", "OTHER"].includes(role) &&
-          codes.includes(code) &&
+          (codes.includes(code) || (role === "OTHER" && code === "1,3")) &&
           !(role === "SHIFT" && code === "T"),
         invalid,
         409,
@@ -59,15 +60,18 @@ export function annualTotals({ ctx, names, staff, schedule, row }, today) {
         if (role !== "OTHER") item.task_ot_minutes += extra.get(month + "/" + id) ?? 0;
         item.lastMonth = month;
       }
-      item.counts[code]++;
-      if (Object.hasOwn(shiftMinutes, code)) {
-        if (role === "SHIFT") item.shift_ot_minutes += shiftMinutes[code];
-        if (Object.hasOwn(ctx.holidays, day)) item.holiday_work++;
-      }
-      if (code !== "OFF" && code !== "BKD") {
-        item.basic_work++;
-        if (day < today) item.past_work++;
-        else item.future_work++;
+      // Operational doubles count both duties without extending the solver domain.
+      for (const part of duties[code] ?? [code]) {
+        item.counts[part]++;
+        if (Object.hasOwn(shiftMinutes, part)) {
+          if (role === "SHIFT") item.shift_ot_minutes += shiftMinutes[part];
+          if (Object.hasOwn(ctx.holidays, day)) item.holiday_work++;
+        }
+        if (part !== "OFF" && part !== "BKD") {
+          item.basic_work++;
+          if (day < today) item.past_work++;
+          else item.future_work++;
+        }
       }
     }
   }

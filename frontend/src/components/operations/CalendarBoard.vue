@@ -64,6 +64,7 @@ const selected = ref<PickedCell[]>([]),
   assignment = ref("OFF");
 const focus = ref<PickedCell>(),
   file = ref<HTMLInputElement>();
+const assignmentAbroad = ref(false);
 const assignmentNote = ref("");
 const needsNote = computed(() => ["CT", "DT"].includes(assignment.value));
 const active = computed(() => !!board.value?.version_id);
@@ -138,7 +139,9 @@ const hints = computed(() => {
   const out = { ...registrations.value.hints };
   for (const [k, note] of Object.entries(board.value?.notes || {})) {
     const [day, id] = k.split(":");
-    out[k] = codeText(board.value?.schedule[day]?.[Number(id)]) + " · " + note;
+    const value = board.value?.abroad?.[k];
+    out[k] = [codeText(board.value?.schedule[day]?.[Number(id)]), note,
+      value == null ? "Chưa phân loại" : value ? "Nước ngoài" : "Trong nước"].join(" · ");
   }
   for (const [k, x] of Object.entries(board.value?.changed || {})) {
     const [d, id] = k.split(":");
@@ -251,9 +254,6 @@ watch(
 const otherFocus = computed(() => board.value?.employees.some(
   p => p.id === focus.value?.employee_id && p.role === "OTHER",
 ));
-const assignmentChoices = computed(() => otherFocus.value
-  ? Object.fromEntries(Object.entries(codeLabels).filter(([code]) => ["OFF", "CT", "DT", "T", "P", "BKD"].includes(code)))
-  : codeLabels);
 function choose(person: Person, day: string, code?: string) {
   if (person.role === "OTHER" && (mode.value === "swap" || mode.value === "register"))
     return notify("Nhóm Khác không đổi hoặc đăng ký ca.", true);
@@ -282,6 +282,7 @@ function choose(person: Person, day: string, code?: string) {
   focus.value = cell;
   if (mode.value === "edit") {
     assignment.value = code || "OFF";
+    assignmentAbroad.value = !!board.value?.abroad?.[key(cell)];
     assignmentNote.value = board.value?.notes?.[key(cell)] || "";
     dialog.value = "assignment";
     return;
@@ -683,13 +684,14 @@ function confirmReview(accept: boolean, approval: Approval) {
           >Mã ca<select
             v-model="assignment"
             @change="
+              assignmentAbroad = assignment === board.schedule[focus.day][focus.employee_id] && !!board.abroad?.[key(focus)];
               assignmentNote =
                 assignment === board.schedule[focus.day][focus.employee_id]
                   ? board.notes?.[key(focus)] || ''
                   : ''
             "
           >
-            <option v-for="(label, c) in assignmentChoices" :value="c">
+            <option v-for="(label, c) in codeLabels" :value="c">
               {{ codeText(c) || "OFF" }} · {{ label }}
             </option>
           </select></label
@@ -703,6 +705,9 @@ function confirmReview(accept: boolean, approval: Approval) {
             placeholder="Nhập nội dung"
           />
         </label>
+        <label v-if="needsNote" class="checkbox-line">
+          <input type="checkbox" v-model="assignmentAbroad" /> Nước ngoài
+        </label>
         <div class="dialog-footer">
           <button
             class="button primary"
@@ -714,6 +719,7 @@ function confirmReview(accept: boolean, approval: Approval) {
                     {
                       ...focus,
                       code: assignment,
+                      abroad: needsNote ? assignmentAbroad : null,
                       note: needsNote ? assignmentNote.trim() : '',
                     },
                   ],
