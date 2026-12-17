@@ -53,9 +53,9 @@ export async function reviewChecks(board, schedule, checks, body, user, prior = 
     "Cần duyệt đúng từng lỗi bắt buộc. Hãy kiểm tra lại lịch.",
   );
   if (needed.length) {
-    check(user.role === "admin", "Chỉ quản lý được duyệt ngoại lệ.", 403);
+    check(user.role === "admin", "Chỉ quản lý được duyệt vi phạm.", 403);
     const reason = typeof body.reason === "string" ? body.reason.trim() : "";
-    check(reason && reason.length <= 500, "Cần lý do duyệt ngoại lệ (tối đa 500 ký tự).");
+    check(reason && reason.length <= 500, "Cần lý do duyệt vi phạm (tối đa 500 ký tự).");
     const stamp = new Date().toISOString();
     for (const issue of needed) approved.push({ ...issue, reason, actor: user.username, stamp });
   }

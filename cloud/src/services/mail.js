@@ -40,13 +40,21 @@ export function queueSwap(db, month, changes) {
       SELECT employee_id,name,lower(trim(email)) AS email,notify_all_swaps,
         employee_id IN (SELECT value FROM json_each(?)) AS affected
       FROM employee_profiles WHERE year=?
+    ), addresses AS (
+      SELECT email, max(affected) AS direct FROM people
+      WHERE email<>'' AND (affected OR notify_all_swaps) GROUP BY email
     ), snapshot AS (
-      SELECT (SELECT json_group_array(DISTINCT email) FROM people
-                WHERE email<>'' AND (affected OR notify_all_swaps)) AS recipients,
+      SELECT json_group_array(email) AS recipients,
+             json_group_array(email) FILTER (WHERE direct) AS affected_emails,
+             json_group_array(email) FILTER (WHERE NOT direct) AS copies,
              (SELECT json_group_object(employee_id,name) FROM people WHERE affected) AS names
+      FROM addresses
     )
     INSERT INTO mail_outbox(event_id,recipients,remaining,names,status)
-    SELECT (SELECT max(id) FROM operation_events),recipients,recipients,names,
+    SELECT (SELECT max(id) FROM operation_events),recipients,
+           CASE WHEN recipients='[]' THEN '[]'
+                ELSE json_array(json_object('to',json(affected_emails),'cc',json(copies))) END,
+           names,
            CASE WHEN recipients='[]' THEN 'skipped' ELSE 'pending' END
     FROM snapshot WHERE EXISTS(SELECT 1 FROM settings WHERE workflow=? AND json_extract(payload_json,'$.enabled')=1)
   `,
@@ -80,7 +88,7 @@ function header(value) {
     .join("\r\n ");
 }
 
-function encodeMail(config, recipient, message) {
+function encodeMail(config, to, cc, message) {
   const boundary = "autoshift-" + crypto.randomUUID();
   const part = (type, text) => [
     "Content-Type: text/" + type + "; charset=UTF-8",
@@ -92,7 +100,8 @@ function encodeMail(config, recipient, message) {
   ];
   const mime = [
     "From: " + header(config.name) + " <" + config.sender + ">",
-    "To: " + recipient,
+    "To: " + to.join(",\r\n "),
+    ...(cc.length ? ["Cc: " + cc.join(",\r\n ")] : []),
     "Subject: " + header(message.subject),
     "MIME-Version: 1.0",
     ...(message.html
@@ -137,7 +146,19 @@ async function send(env, config, recipients, message) {
       return { error: "Thiếu quyền Gmail.", failed: recipients };
     const results = await Promise.all(
       recipients.map(async (recipient) => {
-        if (!address.test(recipient)) return "Địa chỉ nhận không hợp lệ.";
+        // Old queued messages and connectivity tests have a single private recipient.
+        const group =
+          typeof recipient === "string"
+            ? { to: [recipient], cc: [] }
+            : recipient;
+        const { to, cc } = group.to.length ? group : { to: group.cc, cc: [] };
+        if (
+          !to.length ||
+          ![...to, ...cc].every(
+            (email) => typeof email === "string" && address.test(email),
+          )
+        )
+          return "Địa chỉ nhận không hợp lệ.";
         try {
           const response = await fetch(
             "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
@@ -150,7 +171,7 @@ async function send(env, config, recipients, message) {
                 "Content-Type": "application/json",
               },
               body: JSON.stringify({
-                raw: encodeMail(config, recipient, message),
+                raw: encodeMail(config, to, cc, message),
               }),
             },
           );
@@ -198,7 +219,10 @@ export async function deliverMail(env, limit = 1) {
     if (!row) return;
     const event = await db
       .prepare(
-        "SELECT changes,action,actor,stamp,month FROM operation_events WHERE id=?",
+        `SELECT e.changes,e.action,e.stamp,e.month,
+          COALESCE(NULLIF(trim(u.name),''),'Chưa xác định') AS actor
+         FROM operation_events e LEFT JOIN users u ON u.username=e.actor
+         WHERE e.id=?`,
       )
       .bind(row.event_id)
       .first();

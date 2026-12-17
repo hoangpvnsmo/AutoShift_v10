@@ -438,10 +438,10 @@ export async function reviewUi() {
   });
   app.mount(root);
   await wait(0);
-  assert.match(text(root), /Cần quản lý duyệt ngoại lệ/);
+  assert.match(text(root), /Cần quản lý duyệt vi phạm/);
   assert.doesNotMatch(text(root), /Lich-Tet\.xlsx/);
   assert.doesNotMatch(text(root), /06\/02/);
-  assert.match(text(root), /Giữ nguyên 1 ngoại lệ đã duyệt/);
+  assert.match(text(root), /Giữ nguyên 1 vi phạm đã duyệt/);
   const confirmBtn = () => flatten(root).find((n) => n.type === "button" && text(n) === "Xác nhận");
   assert.equal(confirmBtn().props.disabled, true);
   admin.value = true;

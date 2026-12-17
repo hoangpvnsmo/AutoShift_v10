@@ -575,7 +575,7 @@ function confirmReview(accept: boolean, approval: Approval) {
             {{ board.checks.issues.length }} lưu ý kiểm tra lịch
           </summary>
           <p v-for="x in board.checks.issues">
-            <strong v-if="x.approved">Ngoại lệ đã duyệt · </strong>
+            <strong v-if="x.approved">Vi phạm đã duyệt · </strong>
             {{ x.day }} {{ x.shift ? "· Ca " + x.shift : "" }} · {{ x.message }}
           </p>
         </details>

@@ -167,7 +167,7 @@ export async function editBoard(db, user, month, channel, body, onOfficialSwap) 
       db,
       user,
       action,
-      channel + " · " + changes.length + " ô · " + exceptions.length + " ngoại lệ",
+      channel + " · " + changes.length + " ô · " + exceptions.length + " vi phạm đã duyệt",
       month,
     ),
   );

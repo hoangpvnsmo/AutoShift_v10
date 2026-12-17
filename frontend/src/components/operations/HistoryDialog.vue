@@ -32,7 +32,7 @@ const emit = defineEmits<{ close: []; undo: [id: number] }>();
       </button>
       <p v-for="grant in event.exceptions" class="form-hint">
         {{ grant.day }} · Ca {{ grant.shift }} · {{ grant.message }}
-        Ngoại lệ do {{ grant.actor }} duyệt lúc {{ dateText(grant.stamp) }} · {{ grant.reason }}
+        Vi phạm do {{ grant.actor }} duyệt lúc {{ dateText(grant.stamp) }} · {{ grant.reason }}
       </p>
       <ChangeList
         v-if="event.changes.length"

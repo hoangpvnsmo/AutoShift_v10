@@ -55,14 +55,14 @@ const shortDay = (day: string) => day.slice(8, 10) + "/" + day.slice(5, 7);
       <p v-if="!visibleIssues.length" class="inline-note">
         {{
           approvedCount
-            ? `Không có vi phạm mới (giữ nguyên ${approvedCount} ngoại lệ đã duyệt).`
+            ? `Không có vi phạm mới (giữ nguyên ${approvedCount} vi phạm đã duyệt).`
             : "Không có lỗi theo quy tắc vận hành hiện tại."
         }}
       </p>
       <div v-else class="review-section">
         <div class="review-section-title">
           <AlertTriangle :size="15" />
-          <span>Danh sách ngoại lệ ({{ visibleIssues.length }})</span>
+          <span>Danh sách vi phạm ({{ visibleIssues.length }})</span>
         </div>
         <div class="review-table-wrap">
           <table class="review-table">
@@ -71,7 +71,7 @@ const shortDay = (day: string) => day.slice(8, 10) + "/" + day.slice(5, 7);
                 <th v-if="admin && blockers.length" class="review-col-check"></th>
                 <th>Ngày</th>
                 <th>Ca</th>
-                <th>Nội dung ngoại lệ</th>
+                <th>Nội dung vi phạm</th>
               </tr>
             </thead>
             <tbody>
@@ -82,7 +82,7 @@ const shortDay = (day: string) => day.slice(8, 10) + "/" + day.slice(5, 7);
                     type="checkbox"
                     v-model="exceptions"
                     :value="x.key"
-                    :aria-label="'Duyệt ngoại lệ ' + shortDay(x.day)"
+                    :aria-label="'Duyệt vi phạm ' + shortDay(x.day)"
                   />
                 </td>
                 <td class="review-col-day">{{ shortDay(x.day) }}</td>
@@ -95,11 +95,11 @@ const shortDay = (day: string) => day.slice(8, 10) + "/" + day.slice(5, 7);
           </table>
         </div>
         <p v-if="approvedCount" class="review-meta">
-          Giữ nguyên {{ approvedCount }} ngoại lệ đã duyệt trước đó.
+          Giữ nguyên {{ approvedCount }} vi phạm đã duyệt trước đó.
         </p>
         <label v-if="admin && blockers.length > 1" class="checkbox-line review-select-all">
           <input type="checkbox" :checked="allSelected" @change="toggleAll" />
-          <span>Phê duyệt toàn bộ {{ blockers.length }} ngoại lệ</span>
+          <span>Phê duyệt toàn bộ {{ blockers.length }} vi phạm</span>
         </label>
       </div>
       <label v-if="admin && blockers.length" class="review-reason">
@@ -112,7 +112,7 @@ const shortDay = (day: string) => day.slice(8, 10) + "/" + day.slice(5, 7);
           required
         />
       </label>
-      <p v-else-if="blockers.length" class="error-message">Cần quản lý duyệt ngoại lệ.</p>
+      <p v-else-if="blockers.length" class="error-message">Cần quản lý duyệt vi phạm.</p>
       <label v-if="warnings" class="checkbox-line review-warn-check">
         <input type="checkbox" v-model="accepted" />Đã xem và chấp nhận cảnh báo
       </label>
@@ -121,8 +121,8 @@ const shortDay = (day: string) => day.slice(8, 10) + "/" + day.slice(5, 7);
         <span v-if="admin && blockers.length" class="review-status">
           {{
             allSelected
-              ? `Đã chọn toàn bộ ${blockers.length} ngoại lệ`
-              : `Đã chọn ${exceptions.length}/${blockers.length} ngoại lệ`
+              ? `Đã chọn toàn bộ ${blockers.length} vi phạm`
+              : `Đã chọn ${exceptions.length}/${blockers.length} vi phạm`
           }}
         </span>
         <div class="review-actions">

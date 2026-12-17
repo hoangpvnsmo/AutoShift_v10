@@ -75,7 +75,7 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
     assert.equal(init.headers.Authorization, "Bearer " + bearer);
     sent.push(Buffer.from(JSON.parse(init.body).raw, "base64url").toString());
     return new Response("private error", {
-      status: sent.at(-1).includes("To: b@example.invalid") ? status : 200,
+      status: sent.at(-1).includes("b@example.invalid") ? status : 200,
     });
   };
   Object.assign(env, {
@@ -150,13 +150,17 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
     .prepare("UPDATE employee_profiles SET name='Changed' WHERE employee_id=2")
     .run();
   await Promise.all([deliverMail(env), deliverMail(env)]);
-  assert.equal(sent.length, 3);
+  assert.equal(sent.length, 1);
   const to = (mail) => mail.match(/^To: (.+)$/m)[1];
-  assert.deepEqual(sent.map(to).sort(), row.recipients);
-  for (const mail of sent) {
-    assert.doesNotMatch(mail, /^Bcc:|^Cc:/im);
-    assert.equal(mail.match(/@example.invalid/g).length, 1);
-  }
+  const envelope = (mail) => mail.split("\r\n\r\n")[0].replaceAll("\r\n ", " ");
+  const first = envelope(sent[0]);
+  assert.deepEqual(to(first).split(", ").sort(), [
+    "a@example.invalid",
+    "b@example.invalid",
+  ]);
+  assert.equal(first.match(/^Cc: (.+)$/m)[1], "all@example.invalid");
+  assert.doesNotMatch(first, /^Bcc:/im);
+  assert.equal(first.match(/@example.invalid/g).length, 3);
   const [headers, plain, rich] = sent[0].split(/\r\n--autoshift-[\da-f-]+\r\n/);
   assert.match(headers, /multipart\/alternative/);
   assert.match(plain, /text\/plain/);
@@ -168,6 +172,9 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
     ).toString();
   const body = decode(plain);
   const html = decode(rich);
+  assert.match(html, /Người thực hiện &nbsp; Test<br>/);
+  assert.match(body, /Người thực hiện: Test/);
+  assert.doesNotMatch(html + body, /admin/);
   assert.match(html, /TH\u00d4NG TIN \u0110\u1ed4I L\u1ecaCH CA/);
   assert.match(html, /Ca 3 \(Chi\u1ec1u\)<\/s>/);
   assert.match(html, /Ca 2 \(Ng\u00e0y\)<\/strong>/);
@@ -185,7 +192,7 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
   await save({ ...config, enabled: false });
   await swap("official");
   await deliverMail(env);
-  assert.equal(sent.length, 3);
+  assert.equal(sent.length, 1);
   assert.equal((await history()).length, 2);
   await save(config);
   status = 503;
@@ -206,13 +213,12 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
   await admin("/mail/" + (await history())[0].event_id + "/retry", {});
   await deliverMail(env);
   assert.equal((await history())[0].status, "sent");
-  assert.equal(sent.length, 10);
-  assert.deepEqual(sent.slice(3).map(to).sort(), [
-    "a@example.invalid",
-    "all@example.invalid",
-    ...Array(5).fill("b@example.invalid"),
-  ]);
-  // A large notification continues on the next invocation without replaying successes.
+  assert.equal(sent.length, 6);
+  for (const retry of sent.slice(1)) {
+    assert.equal(to(envelope(retry)), to(first));
+    assert.match(envelope(retry), /^Cc: all@example.invalid$/m);
+  }
+  // Legacy rows continue as separate private messages.
   await swap("official");
   const group = Array.from(
     { length: 14 },
@@ -226,13 +232,31 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
     .run();
   await deliverMail(env);
   assert.equal((await history())[0].status, "pending");
-  assert.deepEqual(sent.slice(10).map(to), group.slice(0, 12));
+  assert.deepEqual(sent.slice(6).map(to), group.slice(0, 12));
   await deliverMail(env);
   assert.equal((await history())[0].status, "sent");
-  assert.deepEqual(sent.slice(10).map(to), group);
+  assert.deepEqual(sent.slice(6).map(to), group);
+  for (const mail of sent.slice(6)) {
+    assert.doesNotMatch(mail, /^Bcc:|^Cc:/im);
+    assert.equal(mail.match(/@example.invalid/g).length, 1);
+  }
+  // Supervisors become direct recipients when neither participant has an address.
+  await db
+    .prepare("UPDATE employee_profiles SET email='' WHERE employee_id IN (2,3)")
+    .run();
+  await swap("official");
   await db.prepare("UPDATE employee_profiles SET email=''").run();
+  await deliverMail(env);
+  assert.equal(sent.length, 21);
+  assert.deepEqual(
+    to(envelope(sent.at(-1)))
+      .split(", ")
+      .sort(),
+    ["a@example.invalid", "all@example.invalid"],
+  );
+  assert.doesNotMatch(sent.at(-1), /^Cc:/im);
   await swap("official");
   assert.equal((await history())[0].status, "skipped");
   await deliverMail(env);
-  assert.equal(sent.length, 24);
+  assert.equal(sent.length, 21);
 });

@@ -77,17 +77,8 @@ onMounted(() => update());
           />Kèm đường dẫn lịch chính thức</label
         >
       </div>
-      <p class="form-hint">
-        {{
-          saved.configured
-            ? "Đã có cấu hình Gmail trên Worker. Dùng Gửi thử để kiểm tra."
-            : "Chưa cấu hình Gmail OAuth trên Worker."
-        }}
-      </p>
-      <p class="form-hint">
-        Người có ca thay đổi và người được chọn trong Nhân sự sẽ nhận thư. Khi
-        tắt, thư đang chờ sẽ tạm dừng. Các thay đổi mới trong thời gian tắt sẽ
-        không được gửi.
+      <p v-if="!saved.configured" class="form-hint">
+        Chưa cấu hình Gmail OAuth trên Worker.
       </p>
       <div class="actions">
         <button
