@@ -106,7 +106,7 @@ test("scope survives import, publish, recall, undo; confirmed links follow live 
   const rules = { ...defaults, leaders: 0, headcount: 1, overlap: "warn" };
   await api(
     "/operations/policy",
-    { revision: 0, proposed: rules, official: rules, confirm_swaps: false },
+    { revision: 0, proposed: rules, official: rules },
     200,
     "PUT",
   );

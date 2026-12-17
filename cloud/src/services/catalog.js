@@ -122,8 +122,8 @@ export const defaults = {
   headcount: null,
 };
 export function policyData(item) {
-  fields(item, ["revision", "confirm_swaps", "official", "proposed"]);
-  check(typeof item.confirm_swaps === "boolean" && Number.isSafeInteger(item.revision));
+  fields(item, ["revision", "official", "proposed"]);
+  check(Number.isSafeInteger(item.revision));
   for (const r of [item.official, item.proposed]) {
     fields(r, Object.keys(defaults));
     check(

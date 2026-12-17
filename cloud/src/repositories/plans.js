@@ -259,11 +259,6 @@ export async function monthAction(db, user, month, body) {
       ),
     db
       .prepare(
-        "UPDATE operation_requests SET status='stale' WHERE month=? AND status='pending'",
-      )
-      .bind(month),
-    db
-      .prepare(
         `INSERT INTO operation_events(month,channel,epoch,action,actor,stamp,before_id,after_id,changes)
       VALUES(?,'proposed',?,?,?,?,?,?,'[]')`,
       )

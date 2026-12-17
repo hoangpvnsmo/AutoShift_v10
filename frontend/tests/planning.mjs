@@ -316,7 +316,6 @@ export async function policyUi() {
   };
   const policy = {
     revision: 4,
-    confirm_swaps: true,
     proposed: { ...defaults, staffing: "warn", headcount: 3 },
     official: { ...defaults, headcount: 4, leaders: 0 },
   };
@@ -337,18 +336,18 @@ export async function policyUi() {
   const all = (type) => flatten(root).filter((n) => n.type === type);
   assert.equal(all("table").length, 1);
   assert.equal(all("select").length, 6);
-  assert.equal(all("input").length, 4);
+  assert.equal(all("input").length, 3);
   assert.match(text(root), /đang khác nhau/);
   assert.equal(saved, undefined);
   const save = () => all("form")[0].props.onSubmit({ preventDefault() {} });
   await save();
   assert.deepEqual(saved.proposed, { ...policy.official, staffing: "warn" });
   assert.deepEqual(saved.official, policy.official);
-  assert.equal(saved.confirm_swaps, true);
+  assert.ok(!Object.hasOwn(saved, "confirm_swaps"));
   all("button")[0].props.onClick();
   await vue.nextTick();
   await save();
-  assert.deepEqual(saved, { proposed: defaults, official: defaults, revision: 4, confirm_swaps: false });
+  assert.deepEqual(saved, { proposed: defaults, official: defaults, revision: 4 });
   app.unmount();
 }
 

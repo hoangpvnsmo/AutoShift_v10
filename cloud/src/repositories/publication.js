@@ -64,14 +64,6 @@ export async function publication(db, user, month, action, body) {
   if (publish) {
     check(op.proposal && !op.current, "Cần có bản tạm và chưa công bố chính thức.", 409);
     check(!proposal.stale, "Có đăng ký mới chưa qua Repair.", 409);
-    check(
-      !(await db
-        .prepare("SELECT 1 FROM operation_requests WHERE month=? AND status='pending'")
-        .bind(month)
-        .first()),
-      "Còn yêu cầu đổi ca chờ xác nhận.",
-      409,
-    );
     const last = proposal.history[0];
     const exceptions = await reviewChecks(
       proposal,
@@ -137,11 +129,6 @@ export async function publication(db, user, month, action, body) {
         .bind(keep ? op.other_official : op.other_proposed, packChanges(proposal.before, selected, notes, keep ? official.abroad : proposal.abroad), month),
     );
   }
-  writes.push(
-    db
-      .prepare("UPDATE operation_requests SET status='stale' WHERE month=? AND status='pending'")
-      .bind(month),
-  );
   // Include edits to bordering months and changes to operating rules during validation.
   await guardedWrite(
     db,

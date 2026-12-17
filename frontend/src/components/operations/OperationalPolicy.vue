@@ -56,7 +56,6 @@ function reset() {
   policy.value.proposed = { ...defaults };
   policy.value.official = { ...defaults };
   different.value = false;
-  policy.value.confirm_swaps = false;
 }
 </script>
 <template>
@@ -101,10 +100,6 @@ function reset() {
           </tbody>
         </table>
       </div>
-      <label class="checkbox-line"
-        ><input type="checkbox" v-model="policy.confirm_swaps" />Yêu cầu xác
-        nhận từ những người liên quan khi đổi ca</label
-      >
       <p class="error-message" v-if="error">{{ error }}</p>
     </div>
   </form>

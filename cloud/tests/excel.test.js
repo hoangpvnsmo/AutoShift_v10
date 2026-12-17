@@ -49,7 +49,7 @@ test("XLSX → preview → scoped exception → publication and recheck after ed
   const rules = { ...defaults, leaders: 0, headcount: 1, overlap: "warn" };
   await api(
     "/operations/policy",
-    { revision: 0, proposed: rules, official: rules, confirm_swaps: false },
+    { revision: 0, proposed: rules, official: rules },
     200,
     "PUT",
   );
@@ -352,7 +352,7 @@ test("OTHER calendar survives Excel, publication and edits outside shift version
   const rules = { ...defaults, leaders: 0, headcount: 1, overlap: "warn" };
   await api(
     "/operations/policy",
-    { revision: 0, proposed: rules, official: rules, confirm_swaps: false },
+    { revision: 0, proposed: rules, official: rules },
     200,
     "PUT",
   );

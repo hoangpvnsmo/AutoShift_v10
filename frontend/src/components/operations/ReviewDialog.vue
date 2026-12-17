@@ -41,7 +41,6 @@ const incomplete = computed(
       !reason.value.trim() ||
       blockers.value.some((x) => !x.key || !exceptions.value.includes(x.key))),
 );
-const name = (id: number) => props.board.employees.find((p) => p.id === id)?.name || String(id);
 const shortDay = (day: string) => day.slice(8, 10) + "/" + day.slice(5, 7);
 </script>
 <template>
@@ -53,9 +52,6 @@ const shortDay = (day: string) => day.slice(8, 10) + "/" + day.slice(5, 7);
         đổi
       </p>
       <ChangeList v-if="preview.changes.length" :board="board" :items="preview.changes" />
-      <p v-if="preview.waiting?.length" class="review-meta">
-        Cần xác nhận từ {{ preview.waiting.map(name).join(", ") }}.
-      </p>
       <p v-if="!visibleIssues.length" class="inline-note">
         {{
           approvedCount

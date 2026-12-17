@@ -108,7 +108,7 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
   const rules = { ...defaults, leaders: 0, headcount: 1, overlap: "warn" };
   await admin(
     "/operations/policy",
-    { revision: 0, proposed: rules, official: rules, confirm_swaps: false },
+    { revision: 0, proposed: rules, official: rules },
     200,
     "PUT",
   );

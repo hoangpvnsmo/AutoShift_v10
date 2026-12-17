@@ -29,7 +29,6 @@ async function settings(db, user, key, body, editor) {
     const saved = row ? JSON.parse(row.value) : null;
     const policy = {
       revision: saved?.revision ?? 0,
-      confirm_swaps: saved?.confirm_swaps ?? false,
       official: { ...defaults, ...saved?.official },
       proposed: { ...defaults, ...saved?.proposed },
     };

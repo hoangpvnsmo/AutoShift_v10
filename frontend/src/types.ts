@@ -225,7 +225,6 @@ export interface Policy {
   revision: number;
   official: OpRules;
   proposed: OpRules;
-  confirm_swaps: boolean;
 }
 export interface Approval {
   exceptions: string[];
@@ -263,7 +262,6 @@ export interface Change extends PickedCell {
 export interface Preview {
   changes: Change[];
   checks: Checks;
-  waiting?: number[];
 }
 export interface OpEvent {
   id: number;
@@ -289,14 +287,6 @@ export interface Board extends MonthView {
   stale: boolean;
   deadline?: string;
   history: OpEvent[];
-  pending: {
-    id: number;
-    actor: string;
-    stamp: string;
-    changes: Change[];
-    waiting: number[];
-  }[];
-  confirm: boolean;
   today: string;
 }
 export interface Index {

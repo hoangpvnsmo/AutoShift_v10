@@ -11,14 +11,6 @@ function validDate(day) {
     shiftDay(day, 0) === day
   );
 }
-function invalidate(db, month) {
-  return db
-    .prepare(
-      "UPDATE operation_requests SET status='stale' WHERE month=? AND status='pending'",
-    )
-    .bind(month);
-}
-
 export async function saveWindows(db, user, body) {
   check(user.role === "admin", "Chỉ quản trị viên được mở đăng ký.", 403);
   fields(body, ["months", "opened", "deadline"]);
@@ -53,7 +45,6 @@ export async function saveWindows(db, user, body) {
       ON CONFLICT(month) DO UPDATE SET revision=revision+1,is_open=excluded.is_open,deadline=excluded.deadline`,
         )
         .bind(month, Number(enable), enable ? deadline : null),
-      invalidate(db, month),
       audit(
         db,
         user,
@@ -261,7 +252,6 @@ export async function registerDays(db, user, month, body) {
     ON CONFLICT(month) DO UPDATE SET revision=revision+1`,
       )
       .bind(month),
-    invalidate(db, month),
     audit(db, user, "Đăng ký", JSON.stringify(history), month),
   );
   await guardedWrite(

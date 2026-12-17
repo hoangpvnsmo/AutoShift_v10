@@ -98,7 +98,6 @@ test("Operating rules reject invalid numbers and preserve warnings at month boun
     official: defaults,
     proposed: defaults,
     revision: 1,
-    confirm_swaps: false,
   };
   assert.throws(() => policyData({ ...p, official: { ...defaults, partners: 0 } }));
   const date = "2096-03-01";

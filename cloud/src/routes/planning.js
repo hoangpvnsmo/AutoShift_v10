@@ -19,7 +19,7 @@ export async function planningRoute(request, env, identity, writeUser, json, onO
   const solver = path.match(/^\/api\/solver\/(\d+)\/(heartbeat|finish)$/);
   const file = path.match(/^\/api\/operations\/(\d{4}-(?:0[1-9]|1[0-2]))\/files\/(-?[1-9]\d*)$/);
   const edit = path.match(
-    /^\/api\/operations\/(\d{4}-(?:0[1-9]|1[0-2]))\/(import|(?:official|proposed)\/(?:edit|requests\/[1-9]\d*))$/,
+    /^\/api\/operations\/(\d{4}-(?:0[1-9]|1[0-2]))\/(import|(?:official|proposed)\/edit)$/,
   );
   const publish = path.match(/^\/api\/operations\/(\d{4}-(?:0[1-9]|1[0-2]))\/(publish|recall)$/);
   const snapshot = path.match(/^\/api\/years\/(\d{4})\/snapshot(\/verify)?$/);
@@ -30,7 +30,7 @@ export async function planningRoute(request, env, identity, writeUser, json, onO
     check(request.method === (read ? "GET" : "POST"), "Phương thức không được hỗ trợ.", 405);
     const user = read ? await findActiveUser(db, identity.email) : writeUser;
     if (edit) {
-      const [channel, action, id] = edit[2].split("/");
+      const [channel] = edit[2].split("/");
       const upload = channel === "import";
       check(
         user && (user.role === "admin" || (!upload && user.role === "employee")),
@@ -53,7 +53,6 @@ export async function planningRoute(request, env, identity, writeUser, json, onO
           edit[1],
           upload ? "proposed" : channel,
           body,
-          action === "requests" ? Number(id) : null,
           onOfficialSwap,
         ),
       );

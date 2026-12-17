@@ -452,3 +452,12 @@ Trong **Cấu hình → Cấu hình ca trực → Lịch cuối năm trước**,
 ### Sửa tên trong lịch cuối năm
 
 Theo cách V8 áp dụng hồ sơ trong autoshift_web/profiles.py, cloud/src/repositories/shifts.js ưu tiên tên trong employee_profiles theo năm và ID. Tên trong bản lưu Solver chỉ dùng khi thiếu hồ sơ. Giữ nguyên ID, thứ tự và mã ca. Không cần migration hay sửa dữ liệu. cloud/tests/shifts.test.js kiểm tra sửa tên trùng trước khi dán và đổi tên sau khi lưu lịch. D1 local đạt 3/3, không lỗi. Để nghiệm thu, tải lại Cấu hình và đối chiếu với Nhân sự trước khi dán. Nếu hai hồ sơ hiện tại thực sự trùng tên thì nhập theo từng dòng, tránh ghép theo tên.
+
+### Quyền nhân viên trên Lịch chính thức
+
+- Đã đối chiếu V8 `operations/swaps.py`. V10 mở quyền cho tài khoản employee đang hoạt động, liên kết ID có trong danh sách tháng. Migration 0013 hiện có cố định ID xuyên năm. Không đổi CSDL.
+- `cloud/src/repositories/board-edit.js` kiểm tra quyền và ngày, `cloud/src/services/review.js` kiểm tra mã và ràng buộc, `frontend/src/components/operations/CalendarBoard.vue` hiển thị thao tác theo quyền. Giữ nguyên lịch dự kiến, nhóm OTHER, quyền duyệt ngoại lệ, hoàn tác và nhập Excel.
+- Nghiệm thu trên dữ liệu thử bằng tài khoản nhân viên A. Từ hôm nay, chọn B đổi ca với C. Kiểm tra lịch cập nhật ngay khi người thao tác lưu thay đổi hợp lệ. Thử sửa từng ô của người khác, ví dụ OFF thành BKĐ. Kiểm tra lịch sử ghi đúng A. Sửa ô không gửi thư đổi ca.
+- V10 bỏ xác nhận từ người liên quan cho cả hai lịch. Vẫn kiểm tra ràng buộc trước khi ghi, chỉ Admin được duyệt ngoại lệ. Cấu hình cũ và đề nghị đang chờ trong D1 không còn được sử dụng, không tự áp dụng và không chặn công bố. Nếu còn cần đổi, kiểm tra lịch hiện tại rồi thực hiện lại.
+- Đã gỡ API xác nhận trong routes/planning, truy vấn chờ trong boards, publication, registrations, plans và tùy chọn trong catalog, OperationalPolicy, ReviewDialog, CalendarBoard, types. Giữ bảng cũ và lịch sử. Không migration.
+- D1 local dùng dữ liệu giả lập với demo=0. Các bộ board-access, catalog, employee-migration, excel, mail, work-events đạt 23/23, 0 lỗi. Kiểm thử giao diện policyUi và build frontend đạt. Chưa nghiệm thu tài khoản thật. Trước khi vận hành cần kiểm tra liên kết tài khoản với đúng nhân sự.

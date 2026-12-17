@@ -137,7 +137,7 @@ export function prepareChanges(board, body, notes, admin) {
       scopes.set(key, c.old_abroad ?? null);
     }
   } else if (body.cells) {
-    check(admin && Array.isArray(body.cells), "Chỉ quản lý được sửa ô.", 403);
+    check(Array.isArray(body.cells), "Danh sách ô không hợp lệ.");
     action = "Sửa lịch";
     for (const c of body.cells) {
       const key = cell(c);

@@ -59,7 +59,7 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
   const before = shiftDay(start, -1);
   const after = new Date(Date.UTC(year, Number(month.slice(5)), 1)).toISOString().slice(0, 10);
   const sql = (text, ...args) => db.prepare(text).bind(...args);
-  const [years, periods, events, requests, profiles, daily, registration, archived, policies, priorYears] =
+  const [years, periods, events, profiles, daily, registration, archived, policies, priorYears] =
     await db.batch([
       sql(
         `SELECT y.demo,y.context_json,r.version_id,v.schedule_json,s.request_generation
@@ -80,11 +80,6 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
       ),
       sql(
         "SELECT id,epoch,action,actor,stamp,changes,filename FROM operation_events WHERE month=? AND channel=? ORDER BY id DESC",
-        month,
-        channel,
-      ),
-      sql(
-        "SELECT id,actor,stamp,changes,waiting,status FROM operation_requests WHERE month=? AND channel=? AND status='pending' ORDER BY id DESC",
         month,
         channel,
       ),
@@ -123,11 +118,6 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
         action: "Lịch lãnh đạo trước nâng cấp",
       })),
     );
-  const pending = requests.results.map((r) => ({
-    ...r,
-    changes: eventData(r.changes).changes,
-    waiting: JSON.parse(r.waiting),
-  }));
   const date = today();
   const version_id = proposed ? (info.proposal ?? yearRow.version_id) : (info.current ?? null);
   const meta = {
@@ -140,8 +130,6 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
     imported: Boolean(info.imported),
     stale: Boolean(info.proposal && info.applied_generation !== (yearRow.request_generation ?? 0)),
     history,
-    pending,
-    confirm: policy.confirm_swaps ?? false,
     policyRevision: policy.revision ?? 0,
     today: date,
     month,

@@ -73,7 +73,8 @@ const active = computed(() => !!board.value?.version_id);
 const canSwap = computed(
   () =>
     active.value &&
-    (admin.value || (board.value!.demo && state.user?.role === "employee" && !!state.user.employee_id)) &&
+    (admin.value || (state.user?.role === "employee" && !!state.user.employee_id &&
+      (proposed ? board.value!.demo : board.value!.employees.some(p => p.id === state.user?.employee_id)))) &&
     (!proposed || (board.value!.temporary && !board.value!.published)),
 );
 const canRegister = computed(
@@ -395,22 +396,8 @@ function upload(event: Event) {
     }),
   );
 }
-function decide(id: number, approve: boolean) {
-  const endpoint = path.value + "/requests/" + id;
-  if (approve) {
-    review("Xác nhận đề nghị đổi ca", (preview, accept, approval) =>
-      api(endpoint, "POST", { approve, accept, preview, ...approval }),
-    );
-  } else if (window.confirm("Hủy đề nghị đổi ca này?")) {
-    save(() => api(endpoint, "POST", { approve }), "Đã hủy đề nghị.");
-  }
-}
 function confirmReview(accept: boolean, approval: Approval) {
-  const pending = preview.value?.waiting?.length;
-  save(
-    () => commit(accept, approval),
-    pending ? "Đang chờ xác nhận đổi ca." : "Đã cập nhật lịch.",
-  );
+  save(() => commit(accept, approval), "Đã cập nhật lịch.");
 }
 </script>
 <template>
@@ -565,31 +552,6 @@ function confirmReview(accept: boolean, approval: Approval) {
             </div>
           </div>
         </div>
-        <div v-if="board.pending.length" class="op-pad">
-          <div v-for="p in board.pending" :key="p.id" class="op-entry">
-            <b>{{ p.actor }} đề nghị đổi ca</b> · Chờ
-            {{ p.waiting.map(name).join(", ") }}
-            <ChangeList :board="board" :items="p.changes" />
-            <button
-              v-if="p.waiting.includes(state.user?.employee_id || 0)"
-              class="button primary"
-              @click="decide(p.id, true)"
-            >
-              Đồng ý
-            </button>
-            <button
-              v-if="
-                admin ||
-                p.actor === state.user?.username ||
-                p.waiting.includes(state.user?.employee_id || 0)
-              "
-              class="button"
-              @click="decide(p.id, false)"
-            >
-              Từ chối / hủy
-            </button>
-          </div>
-        </div>
         <div
           id="board-legend"
           class="table-toolbar"
@@ -657,7 +619,11 @@ function confirmReview(accept: boolean, approval: Approval) {
           >
             <ArrowRightLeft :size="15" />Đổi ca
           </button>
-          <button v-if="admin" class="button" @click="openAssignment(focus)">
+          <button
+            v-if="admin || (!proposed && !otherFocus && focus.day >= board.today)"
+            class="button"
+            @click="openAssignment(focus)"
+          >
             <Pencil :size="15" />Sửa ô
           </button>
         </div>
