@@ -54,6 +54,7 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
   });
   globalThis.fetch = async (url, init) => {
     if (String(url).endsWith("/cdn-cgi/access/certs")) return local(url, init);
+    assert.equal(init.redirect, "manual");
     if (url === "https://oauth2.googleapis.com/token") {
       assert.equal(init.body.get("refresh_token"), env.GMAIL_REFRESH_TOKEN);
       return Response.json({ access_token: bearer });

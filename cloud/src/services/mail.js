@@ -150,7 +150,7 @@ async function send(env, config, recipients, message) {
   try {
     const token = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(9000),
       body: new URLSearchParams({
         grant_type: "refresh_token",
@@ -167,7 +167,7 @@ async function send(env, config, recipients, message) {
       "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
       {
         method: "POST",
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(12000),
         headers: {
           Authorization: "Bearer " + access_token,
