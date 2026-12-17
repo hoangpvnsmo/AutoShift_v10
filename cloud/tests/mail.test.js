@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { isolatedSite } from "./isolated-site.js";
 import { defaults } from "../src/services/catalog.js";
 import { monthVersion } from "../src/repositories/year-data.js";
-import { deliverMail, renderSwap } from "../src/services/mail.js";
+import { renderSwap } from "../src/services/mail-template.js";
+import { deliverMail } from "../src/services/mail.js";
 import worker from "../src/index.js";
 
 test("V8 notification uses the original event and omits private notes", () => {
@@ -31,6 +32,14 @@ test("V8 notification uses the original event and omits private notes", () => {
   assert.ok(body.includes("01/03/2027 · A · Nghỉ → Ca 1 (Đêm)"));
   assert.ok(body.includes("https://example.invalid/#schedule"));
   assert.ok(!body.includes("private"));
+  const { html } = renderSwap(
+    { ...event, actor: "<img>", names: '{"1":"A&B"}' },
+    "",
+  );
+  assert.match(html, /A&amp;B/);
+  assert.match(html, /&lt;img&gt;/);
+  assert.doesNotMatch(html, /private|<img|href=/);
+  assert.match(html, /Nghỉ<\/s>/);
 });
 
 test("Gmail: official swaps, permission, snapshots, lease, retries and pause", async (t) => {
@@ -65,7 +74,9 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
     );
     assert.equal(init.headers.Authorization, "Bearer " + bearer);
     sent.push(Buffer.from(JSON.parse(init.body).raw, "base64url").toString());
-    return new Response("private error", { status });
+    return new Response("private error", {
+      status: sent.at(-1).includes("To: b@example.invalid") ? status : 200,
+    });
   };
   Object.assign(env, {
     GMAIL_SENDER: crypto.randomUUID() + "@gmail.com",
@@ -106,7 +117,7 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
   assert.equal(saved.enabled, true);
   assert.ok(!JSON.stringify(saved).includes(env.GMAIL_REFRESH_TOKEN));
   await admin("/mail/test", {});
-  assert.ok(sent.pop().includes("Bcc: " + env.GMAIL_SENDER));
+  assert.ok(sent.pop().includes("To: " + env.GMAIL_SENDER));
   const swap = async (channel, preview = false) => {
     const { revision } = await admin(path + "/" + channel);
     const day = month + "-15";
@@ -139,10 +150,29 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
     .prepare("UPDATE employee_profiles SET name='Changed' WHERE employee_id=2")
     .run();
   await Promise.all([deliverMail(env), deliverMail(env)]);
-  assert.equal(sent.length, 1);
-  const [headers, encoded] = sent[0].split("\r\n\r\n");
-  const body = Buffer.from(encoded, "base64").toString();
-  assert.match(headers, /Bcc: /);
+  assert.equal(sent.length, 3);
+  const to = (mail) => mail.match(/^To: (.+)$/m)[1];
+  assert.deepEqual(sent.map(to).sort(), row.recipients);
+  for (const mail of sent) {
+    assert.doesNotMatch(mail, /^Bcc:|^Cc:/im);
+    assert.equal(mail.match(/@example.invalid/g).length, 1);
+  }
+  const [headers, plain, rich] = sent[0].split(/\r\n--autoshift-[\da-f-]+\r\n/);
+  assert.match(headers, /multipart\/alternative/);
+  assert.match(plain, /text\/plain/);
+  assert.match(rich, /text\/html/);
+  const decode = (part) =>
+    Buffer.from(
+      part.split("\r\n\r\n")[1].split("\r\n--")[0],
+      "base64",
+    ).toString();
+  const body = decode(plain);
+  const html = decode(rich);
+  assert.match(html, /TH\u00d4NG TIN \u0110\u1ed4I L\u1ecaCH CA/);
+  assert.match(html, /Ca 3 \(Chi\u1ec1u\)<\/s>/);
+  assert.match(html, /Ca 2 \(Ng\u00e0y\)<\/strong>/);
+  assert.ok(html.split("Ca tr\u01b0\u1edbc").length >= 3);
+  assert.doesNotMatch(html, /Changed/);
   assert.ok(!headers.includes("other@example.invalid"));
   assert.ok(
     body.includes("15/03/2027") &&
@@ -155,7 +185,7 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
   await save({ ...config, enabled: false });
   await swap("official");
   await deliverMail(env);
-  assert.equal(sent.length, 1);
+  assert.equal(sent.length, 3);
   assert.equal((await history()).length, 2);
   await save(config);
   status = 503;
@@ -176,10 +206,33 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
   await admin("/mail/" + (await history())[0].event_id + "/retry", {});
   await deliverMail(env);
   assert.equal((await history())[0].status, "sent");
-  assert.equal(sent.length, 6);
+  assert.equal(sent.length, 10);
+  assert.deepEqual(sent.slice(3).map(to).sort(), [
+    "a@example.invalid",
+    "all@example.invalid",
+    ...Array(5).fill("b@example.invalid"),
+  ]);
+  // A large notification continues on the next invocation without replaying successes.
+  await swap("official");
+  const group = Array.from(
+    { length: 14 },
+    (_, i) => "demo" + i + "@example.invalid",
+  );
+  await db
+    .prepare(
+      "UPDATE mail_outbox SET recipients=?1, remaining=?1 WHERE event_id=?2",
+    )
+    .bind(JSON.stringify(group), (await history())[0].event_id)
+    .run();
+  await deliverMail(env);
+  assert.equal((await history())[0].status, "pending");
+  assert.deepEqual(sent.slice(10).map(to), group.slice(0, 12));
+  await deliverMail(env);
+  assert.equal((await history())[0].status, "sent");
+  assert.deepEqual(sent.slice(10).map(to), group);
   await db.prepare("UPDATE employee_profiles SET email=''").run();
   await swap("official");
   assert.equal((await history())[0].status, "skipped");
   await deliverMail(env);
-  assert.equal(sent.length, 6);
+  assert.equal(sent.length, 24);
 });

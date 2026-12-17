@@ -1,3 +1,4 @@
+import { renderSwap } from "./mail-template.js";
 import { check, fields } from "./catalog.js";
 import { audit } from "../repositories/year-data.js";
 
@@ -57,59 +58,6 @@ export function queueSwap(db, month, changes) {
     );
 }
 
-const labels = {
-  1: "Ca 1 (Đêm)",
-  2: "Ca 2 (Ngày)",
-  3: "Ca 3 (Chiều)",
-  "1,3": "Ca 1,3 (Đêm và Chiều)",
-  OFF: "Nghỉ",
-  DT: "Đào tạo",
-  CT: "Công tác",
-  BKD: "Bất khả dụng",
-};
-export function renderSwap(event, link) {
-  const names = JSON.parse(event.names);
-  const { changes } = JSON.parse(event.changes);
-  const lines = changes.map(
-    ({ day, employee_id, old, code }) =>
-      "• " +
-      day.split("-").reverse().join("/") +
-      " · " +
-      (names[employee_id] || "#" + employee_id) +
-      " · " +
-      (labels[old] ?? old) +
-      " → " +
-      (labels[code] ?? code),
-  );
-  const stamp = new Date(event.stamp).toLocaleString("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh",
-  });
-  return {
-    subject:
-      "[NSMO] " +
-      event.action +
-      " · Lịch trực chính thức " +
-      event.month +
-      " · #" +
-      event.event_id,
-    body: [
-      "Kính gửi anh/chị,",
-      "",
-      "Lịch trực chính thức đã thay đổi như sau.",
-      "",
-      ...lines,
-      "",
-      "Người thực hiện: " + event.actor,
-      "Thời gian: " + stamp,
-      "",
-      link
-        ? "Xem lịch chính thức: " + link + "/#schedule"
-        : "Vui lòng xem Lịch chính thức trên AutoShift.",
-      "NSMO · Thông báo tự động",
-    ].join("\r\n"),
-  };
-}
-
 function base64(value) {
   const bytes = new TextEncoder().encode(value);
   let binary = "";
@@ -132,21 +80,41 @@ function header(value) {
     .join("\r\n ");
 }
 
-async function send(env, config, recipients, message) {
-  if (!recipients.length || !recipients.every((r) => address.test(r)))
-    return "Địa chỉ nhận không hợp lệ.";
-  const mime = [
-    "From: " + header(config.name) + " <" + config.sender + ">",
-    "Bcc: " + recipients.join(",\r\n "),
-    "Subject: " + header(message.subject),
-    "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=UTF-8",
+function encodeMail(config, recipient, message) {
+  const boundary = "autoshift-" + crypto.randomUUID();
+  const part = (type, text) => [
+    "Content-Type: text/" + type + "; charset=UTF-8",
     "Content-Transfer-Encoding: base64",
     "",
-    base64(message.body)
+    base64(text)
       .match(/.{1,76}/g)
       .join("\r\n"),
+  ];
+  const mime = [
+    "From: " + header(config.name) + " <" + config.sender + ">",
+    "To: " + recipient,
+    "Subject: " + header(message.subject),
+    "MIME-Version: 1.0",
+    ...(message.html
+      ? [
+          'Content-Type: multipart/alternative; boundary="' + boundary + '"',
+          "",
+          "--" + boundary,
+          ...part("plain", message.body),
+          "--" + boundary,
+          ...part("html", message.html),
+          "--" + boundary + "--",
+          "",
+        ]
+      : part("plain", message.body)),
   ].join("\r\n");
+  return base64(mime)
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+}
+
+async function send(env, config, recipients, message) {
   try {
     const token = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
@@ -160,30 +128,46 @@ async function send(env, config, recipients, message) {
       }),
     });
     if (!token.ok)
-      return "Không làm mới được quyền Gmail (" + token.status + ").";
+      return {
+        error: "Không làm mới được quyền Gmail (" + token.status + ").",
+        failed: recipients,
+      };
     const { access_token } = await token.json();
-    if (!access_token) return "Thiếu quyền Gmail.";
-    const response = await fetch(
-      "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
-      {
-        method: "POST",
-        redirect: "manual",
-        signal: AbortSignal.timeout(12000),
-        headers: {
-          Authorization: "Bearer " + access_token,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          raw: base64(mime)
-            .replaceAll("+", "-")
-            .replaceAll("/", "_")
-            .replace(/=+$/, ""),
-        }),
-      },
+    if (!access_token)
+      return { error: "Thiếu quyền Gmail.", failed: recipients };
+    const results = await Promise.all(
+      recipients.map(async (recipient) => {
+        if (!address.test(recipient)) return "Địa chỉ nhận không hợp lệ.";
+        try {
+          const response = await fetch(
+            "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+            {
+              method: "POST",
+              redirect: "manual",
+              signal: AbortSignal.timeout(12000),
+              headers: {
+                Authorization: "Bearer " + access_token,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                raw: encodeMail(config, recipient, message),
+              }),
+            },
+          );
+          return response.ok
+            ? ""
+            : "Gmail từ chối gửi (" + response.status + ").";
+        } catch {
+          return "Không xác nhận được kết quả gửi với Gmail.";
+        }
+      }),
     );
-    return response.ok ? "" : "Gmail từ chối gửi (" + response.status + ").";
+    return {
+      error: results.find(Boolean) || "",
+      failed: recipients.filter((_, i) => results[i]),
+    };
   } catch {
-    return "Không xác nhận được kết quả gửi với Gmail.";
+    return { error: "Không làm mới được quyền Gmail.", failed: recipients };
   }
 }
 
@@ -191,8 +175,14 @@ export async function deliverMail(env, limit = 1) {
   if (!env.GMAIL_REFRESH_TOKEN) return;
   const db = env.DB;
   const config = await settings(env);
-  if (!config.enabled || !config.configured || !Number.isSafeInteger(config.after)) return;
-  for (let n = 0; n < limit; n++) {
+  if (
+    !config.enabled ||
+    !config.configured ||
+    !Number.isSafeInteger(config.after)
+  )
+    return;
+  // Bound concurrent Gmail requests and save progress after each batch.
+  for (let budget = 12; limit > 0 && budget > 0; budget -= 4) {
     // Lease one row atomically across concurrent fetch and cron invocations.
     const now = Math.floor(Date.now() / 1000);
     const row = await db
@@ -212,31 +202,39 @@ export async function deliverMail(env, limit = 1) {
       )
       .bind(row.event_id)
       .first();
-    let error;
+    let error, remaining;
     try {
-      error = await send(
+      remaining = JSON.parse(row.remaining);
+      const batch = remaining.slice(0, 4);
+      const result = await send(
         env,
         config,
-        JSON.parse(row.remaining),
+        batch,
         renderSwap({ ...event, ...row }, config.link),
       );
+      error = result.error;
+      remaining = [...remaining.slice(batch.length), ...result.failed];
     } catch {
       error = "Dữ liệu thông báo không hợp lệ.";
     }
+    const more = !error && remaining.length > 0;
+    if (!more) limit--;
     const delay = delays[row.attempts - 1];
-    const status = !error ? "sent" : delay ? "pending" : "failed";
+    const status =
+      more || (error && delay) ? "pending" : error ? "failed" : "sent";
     await db
       .prepare(
         `UPDATE mail_outbox SET status=?,last_error=?,sent_at=?,next_attempt_at=?,
-      remaining=CASE WHEN ?='sent' THEN '[]' ELSE remaining END
+      remaining=COALESCE(?,remaining),attempts=attempts-?
       WHERE event_id=? AND status='sending' AND attempts=?`,
       )
       .bind(
         status,
         error,
-        error ? null : new Date().toISOString(),
-        status === "pending" ? Math.floor(Date.now() / 1000) + delay : 0,
-        status,
+        status === "sent" ? new Date().toISOString() : null,
+        error && delay ? Math.floor(Date.now() / 1000) + delay : 0,
+        JSON.stringify(remaining) ?? null,
+        Number(more),
         row.event_id,
         row.attempts,
       )
@@ -283,7 +281,7 @@ export async function manageMail(env, user, action, body, origin) {
   }
   check(config.configured, "Chưa cấu hình Gmail trên Worker.", 409);
   if (action === "test") {
-    const error = await send(env, config, [config.sender], {
+    const { error } = await send(env, config, [config.sender], {
       subject: "[NSMO] Thư thử AutoShift",
       body: "Kết nối Gmail của AutoShift hoạt động.",
     });
