@@ -5,6 +5,7 @@ import { codeText, notify, roleLabels } from "../state";
 import type { CheckRow, MonthView, Person, Statistics } from "../types";
 const props = defineProps<{
   data: MonthView;
+  today?: string;
   editable?: boolean;
   overlay?: Record<string, string | null>;
   compare?: boolean;
@@ -125,7 +126,8 @@ function cell(person: Person, day: string) {
           <th
             v-for="day in data.days"
             :key="day.date"
-            :class="{ weekend: day.weekday > 4, holiday: day.holiday }"
+            :class="{ weekend: day.weekday > 4, holiday: day.holiday, today: day.date === today }"
+            :aria-current="day.date === today ? 'date' : undefined"
             :title="
               [
                 day.date,
@@ -155,7 +157,7 @@ function cell(person: Person, day: string) {
           <th
             v-for="day in data.days"
             :key="day.date"
-            :class="{ weekend: day.weekday > 4, holiday: day.holiday }"
+            :class="{ weekend: day.weekday > 4, holiday: day.holiday, today: day.date === today }"
           >
             {{ ["T2", "T3", "T4", "T5", "T6", "T7", "CN"][day.weekday] }}
           </th>
@@ -197,6 +199,7 @@ function cell(person: Person, day: string) {
             :class="[
               'day-cell',
               {
+                today: day.date === today,
                 'can-edit': interactive(person, day.date),
                 'schedule-changed':
                   !!data.changed?.[day.date + ':' + person.id],
@@ -284,6 +287,16 @@ function cell(person: Person, day: string) {
 </template>
 
 <style scoped>
+.schedule-table thead th.today,
+.schedule-table td.day-cell.today:not(.schedule-changed) {
+  background: #d9ead3;
+}
+.schedule-table thead th.today,
+.day-cell.today:not(.schedule-changed) .new-code {
+  color: #bd1818;
+  font-weight: 700;
+}
+
 .repair-total span {
   display: flex;
   align-items: center;

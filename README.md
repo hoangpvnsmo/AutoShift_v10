@@ -461,3 +461,9 @@ Theo cách V8 áp dụng hồ sơ trong autoshift_web/profiles.py, cloud/src/rep
 - V10 bỏ xác nhận từ người liên quan cho cả hai lịch. Vẫn kiểm tra ràng buộc trước khi ghi, chỉ Admin được duyệt ngoại lệ. Cấu hình cũ và đề nghị đang chờ trong D1 không còn được sử dụng, không tự áp dụng và không chặn công bố. Nếu còn cần đổi, kiểm tra lịch hiện tại rồi thực hiện lại.
 - Đã gỡ API xác nhận trong routes/planning, truy vấn chờ trong boards, publication, registrations, plans và tùy chọn trong catalog, OperationalPolicy, ReviewDialog, CalendarBoard, types. Giữ bảng cũ và lịch sử. Không migration.
 - D1 local dùng dữ liệu giả lập với demo=0. Các bộ board-access, catalog, employee-migration, excel, mail, work-events đạt 23/23, 0 lỗi. Kiểm thử giao diện policyUi và build frontend đạt. Chưa nghiệm thu tài khoản thật. Trước khi vận hành cần kiểm tra liên kết tài khoản với đúng nhân sự.
+
+### Đánh dấu hôm nay trên Lịch chính thức
+
+CalendarBoard.vue truyền ngày Việt Nam từ API hiện có cho ScheduleGrid.vue. Ngày, thứ và mã ca hiện chữ đỏ trên nền xanh nhạt cho cả ba nhóm. Ô đổi ca giữ nền vàng. Không thay đổi Excel, CSDL hoặc nghiệp vụ V8.
+
+Kiểm thử frontend/tests/planning.mjs gồm todayColumnUi và cellActionsUi đạt 2/2, 0 lỗi. Build frontend đạt. Nghiệm thu bằng cách mở tháng hiện tại, đối chiếu Lịch dự kiến, ô đổi ca và ngày cuối tuần. Khi sang ngày, bảng cập nhật ở lần đồng bộ tiếp theo nếu vẫn trong tháng đang xem. Khi đang thao tác, đóng hộp thoại và thoát chế độ chọn ô để đồng bộ lại.

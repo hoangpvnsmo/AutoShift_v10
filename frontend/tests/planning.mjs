@@ -559,9 +559,10 @@ export async function cellActionsUi() {
       await wait(0);
       const button = (label) => flatten(root).find((n) => n.type === "button" && text(n) === label);
       assert.ok(!button("Đổi ca") && !button("Sửa ô"));
+      assert.equal(grid.today, channel === "official" ? day : undefined);
       grid.onCell(person, day, code, {});
       await vue.nextTick();
-      assert.equal(!!button("Sửa ô"), role === "admin");
+      assert.equal(!!button("Sửa ô"), role === "admin" || (role === "employee" && channel === "official"));
       assert.equal(!!button("Đổi ca"), role !== "viewer" && code === "1");
       if (code === "CT") {
         button("Sửa ô").props.onClick();
@@ -634,4 +635,40 @@ export async function shiftSettingsUi(view) {
     assert.equal(await paste(view.people.at(-1),dates[0],"2\n1"),true);
     assert.deepEqual(saved.history,before);
   } finally { app.unmount(); }
+}
+
+export async function todayColumnUi() {
+  setupDocument();
+  const roleLabels = { SHIFT: "Full", ADMIN: "Partial", OTHER: "Other" };
+  const grid = compile("components/ScheduleGrid.vue", {
+    "../state": { codeText: String, roleLabels },
+  }).default;
+  const dates = ["2027-03-14", "2027-03-15"];
+  const data = {
+    employees: Object.keys(roleLabels).map((role, id) => ({ id, name: role, role })),
+    days: dates.map((date, i) => ({ date, day: 14 + i, weekday: i ? 0 : 6, holiday: i ? "Test" : "" })),
+    changed: { "2027-03-14:1": true },
+    schedule: {}, statistics: [],
+  };
+  const today = vue.ref(dates[0]);
+  const root = node("root");
+  const app = renderer.createApp({ render: () => vue.h(grid, { data, today: today.value }) });
+  app.mount(root);
+  try {
+    for (const date of [...dates, "2027-04-01", undefined]) {
+      today.value = date;
+      await vue.nextTick();
+      const marked = flatten(root).filter(n => n.props.class?.split(" ").includes("today"));
+      if (!dates.includes(date)) {
+        assert.equal(marked.length, 0);
+        continue;
+      }
+      assert.equal(marked.length, 5);
+      assert.equal(marked[0].props["aria-current"], "date");
+      assert.equal(text(marked[0]), date.slice(-2));
+      assert.equal(marked.some(n => n.props.class.includes("schedule-changed")), date === dates[0]);
+    }
+  } finally {
+    app.unmount();
+  }
 }

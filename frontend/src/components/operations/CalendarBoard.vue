@@ -564,6 +564,7 @@ function confirmReview(accept: boolean, approval: Approval) {
         </div>
         <ScheduleGrid
           :data="board"
+          :today="proposed ? undefined : board.today"
           :selected="keys"
           :hints="hints"
           :overlay="overlay"
