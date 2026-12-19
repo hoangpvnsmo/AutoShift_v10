@@ -27,10 +27,11 @@ const props = withDefaults(defineProps<{ visible?: boolean }>(), {
   visible: true,
 });
 const detail = ref<Job | null>(null);
-const newest = computed(() => state.jobs[0]);
-const running = computed(() =>
-  state.jobs.some((j) => ["queued", "running"].includes(j.status)),
+const newest = computed(() =>
+  state.jobs.find(j => j.status === "running") ??
+  state.jobs.filter(j => j.status === "queued").at(-1) ?? state.jobs[0],
 );
+const running = computed(() => ["queued", "running"].includes(newest.value?.status));
 let inFlight = false;
 let lastPoll = Date.now();
 async function poll(force = false) {
@@ -41,9 +42,7 @@ async function poll(force = false) {
   inFlight = true;
   lastPoll = now;
   try {
-    const old = state.jobs.find((j) =>
-      ["queued", "running"].includes(j.status),
-    )?.id;
+    const old = running.value ? newest.value.id : null;
     await refreshJobs();
     if (detail.value && ["queued", "running"].includes(detail.value.status))
       detail.value = await api<Job>(`/jobs/${detail.value.id}`);

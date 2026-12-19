@@ -22,11 +22,6 @@ export function buildReport(
   const group = query.get("group");
   const filter = query.get("code");
   check(
-    !["true", "1"].includes(query.get("excel")),
-    "Chưa hỗ trợ xuất báo cáo Excel trên Cloud.",
-    501,
-  );
-  check(
     (month === null || integer(Number(month), 1, 12)) &&
       (employee === null || Number.isSafeInteger(Number(employee))) &&
       (group === null || Object.hasOwn(groups, group)) &&

@@ -886,3 +886,27 @@ export async function annualCandidateStatsUi() {
     app.unmount();
   }
 }
+
+export async function jobPriorityUi() {
+  setupDocument();
+  const state = vue.reactive({ jobs: [
+    {id:3, status:"queued", workflow:"annual"},
+    {id:2, status:"queued", workflow:"repair"},
+    {id:1, status:"running", workflow:"attendance"},
+  ] });
+  const root = node("root");
+  const view = compile("components/JobMonitor.vue", {
+    "../api": {},
+    "../state": {state, admin:true, statuses:{}, workflowNames:{annual:"Annual",repair:"Repair",attendance:"Attendance"}},
+  });
+  const app = renderer.createApp(view.default);
+  app.mount(root);
+  try {
+    assert.match(text(root), /Attendance/);
+    state.jobs.pop();
+    await vue.nextTick();
+    assert.match(text(root), /Repair/);
+  } finally {
+    app.unmount();
+  }
+}

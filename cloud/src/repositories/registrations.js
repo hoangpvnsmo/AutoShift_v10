@@ -1,8 +1,7 @@
 import { check, fields } from "../services/catalog.js";
 import { opened, shiftDay } from "../services/operations.js";
+import { vietnamToday } from "../services/years.js";
 import { audit, guardedWrite } from "./year-data.js";
-
-const localTime = (now) => new Date(now + 7 * 3600000).toISOString();
 function validDate(day) {
   return (
     typeof day === "string" &&
@@ -24,7 +23,7 @@ export async function saveWindows(db, user, body) {
   check(
     deadline === null ||
       (validDate(deadline) &&
-        (!enable || deadline >= localTime(Date.now()).slice(0, 10))),
+        (!enable || deadline >= vietnamToday())),
     "Hạn đăng ký không hợp lệ.",
   );
   const writes = [];
@@ -59,7 +58,7 @@ export async function saveWindows(db, user, body) {
 }
 
 export function validateCell(day, original, code, rules, lock, now) {
-  const today = localTime(now).slice(0, 10);
+  const today = vietnamToday(now);
   let elapsed = day <= today && !["OFF", "BKD"].includes(original);
   if (["1", "2", "3"].includes(original)) {
     const hours = rules.shift_hours?.[original];
@@ -107,7 +106,7 @@ export async function registerDays(db, user, month, body) {
   );
   const last = item.until ?? day;
   const now = Date.now(),
-    today = localTime(now).slice(0, 10);
+    today = vietnamToday(now);
   check(
     Number.isSafeInteger(id) &&
       id > 0 &&

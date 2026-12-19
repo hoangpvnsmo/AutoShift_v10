@@ -1,4 +1,5 @@
 import { displayNames } from "../auth/users.js";
+import { vietnamToday } from "../services/years.js";
 
 export async function getBootstrap(db, user, version) {
   const { results } = await db.prepare(`
@@ -7,10 +8,7 @@ export async function getBootstrap(db, user, version) {
     ORDER BY year DESC
   `).all();
 
-  // Ngày hiện tại theo múi giờ Việt Nam
-  const today = new Date(
-    Date.now() + 7 * 60 * 60 * 1000
-  ).toISOString().slice(0, 10);
+  const today = vietnamToday();
 
   return {
     years: results.map(row => ({

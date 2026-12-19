@@ -69,6 +69,7 @@ test("attendance refuses impossible shift minimum", () => {
 import { timeBook, holidayBook } from "../../frontend/src/attendance-excel.ts";
 import { holidayRows } from "../../frontend/src/attendance.ts";
 import { createRequire } from "node:module";
+import worker from "../src/index.js";
 import { isolatedSite } from "./isolated-site.js";
 import { monthVersion } from "../src/repositories/year-data.js";
 test("attendance exports balanced nights and actual double holiday duty", async () => {
@@ -240,4 +241,41 @@ test("attendance rejects capacity shortfall instead of exceeding quota", () => {
   const copy = structuredClone(data);
   for (const day of copy.days) day.minimum = [1, 1, 1];
   assert.equal(solve(copy).error, "capacity");
+});
+
+test("Solver heartbeat keeps long jobs alive and releases a lost claim without replay", async t => {
+  const { db, env, client } = await isolatedSite(t);
+  const solver = await client("solver");
+  const insert = db.prepare(`INSERT INTO jobs(workflow,year,month,status,actor,created_at,request_json,source_generation)
+    VALUES('attendance',2027,?,'queued','test','2020-01-01','{}',0) RETURNING id`);
+  const first = await insert.bind("2027-01").first("id");
+  const second = await insert.bind("2027-02").first("id");
+  const path = "/solver/" + first;
+  const state = () => db.prepare("SELECT status,heartbeat_at FROM jobs WHERE id=?").bind(first).first();
+  assert.equal((await solver("/solver/claim", {})).job.id, first);
+  assert.ok((await state()).heartbeat_at > 0);
+  await db.prepare("UPDATE jobs SET heartbeat_at=unixepoch()-600 WHERE id=?").bind(first).run();
+  const before = await state();
+  await solver(path + "/heartbeat", {probe:true});
+  assert.deepEqual(await state(), before);
+  await worker.scheduled({}, env);
+  assert.equal((await solver("/solver/claim", {})).job, null);
+  assert.equal((await solver(path + "/heartbeat", {})).running, true);
+  assert.ok((await state()).heartbeat_at > before.heartbeat_at);
+  await db.prepare("UPDATE jobs SET heartbeat_at=unixepoch()-901 WHERE id=?").bind(first).run();
+  await worker.scheduled({}, env);
+  await worker.scheduled({}, env);
+  assert.equal((await state()).status, "interrupted");
+  assert.equal((await solver(path + "/heartbeat", {})).running, false);
+  await solver(path + "/finish", {failure:"solver"}, 409);
+  assert.equal((await state()).status, "interrupted");
+  assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM events WHERE action='Solver mất kết nối'").first("n"), 1);
+  assert.equal((await solver("/solver/claim", {})).job.id, second);
+  for (const [sql, index] of [
+    ["SELECT id FROM jobs WHERE status='queued' ORDER BY id LIMIT 1", "jobs_status"],
+    ["SELECT COUNT(*) FROM registrations WHERE month='2027-01'", "registrations_month"],
+  ]) {
+    const plan = await db.prepare("EXPLAIN QUERY PLAN " + sql).all();
+    assert.ok(plan.results.some(r => r.detail.includes(index)), index);
+  }
 });

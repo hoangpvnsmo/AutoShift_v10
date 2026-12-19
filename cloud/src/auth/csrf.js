@@ -1,17 +1,24 @@
 const encoder = new TextEncoder();
+let cachedSecret;
+let cachedKey;
 
-async function getSigningKey(env) {
+function getSigningKey(env) {
   if (!env.CSRF_SECRET) {
     throw new Error("Missing CSRF_SECRET");
   }
 
-  return crypto.subtle.importKey(
-    "raw",
-    encoder.encode(env.CSRF_SECRET),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign", "verify"]
-  );
+  if (!cachedKey || cachedSecret !== env.CSRF_SECRET) {
+    cachedSecret = env.CSRF_SECRET;
+    cachedKey = crypto.subtle.importKey(
+      "raw",
+      encoder.encode(cachedSecret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign", "verify"]
+    );
+  }
+
+  return cachedKey;
 }
 
 // Generate CSRF token

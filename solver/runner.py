@@ -246,7 +246,7 @@ def main():
     client = reconnect(lambda: Client(args.url, args.cloudflared), "Khoi tao Solver", retry)
     if args.check or args.cloudflared:
         # Heartbeat only reads job status and uses the same auth gates as claim.
-        result = reconnect(lambda: client.call("/solver/1/heartbeat", {}), "Kiem tra Solver", retry)
+        result = reconnect(lambda: client.call("/solver/1/heartbeat", {"probe": True}), "Kiem tra Solver", retry)
         if not isinstance(result.get("running"), bool):
             sys.exit("Unexpected heartbeat response.")
         if args.check:

@@ -4,7 +4,6 @@ import {
   computed,
   defineAsyncComponent,
   onMounted,
-  reactive,
   ref,
   watch,
 } from "vue";
@@ -16,7 +15,6 @@ import {
   UserRound,
   CalendarRange,
   CheckCircle2,
-  Eye,
   ClipboardList,
   Clock3,
   History,
@@ -25,25 +23,21 @@ import {
   Menu,
   Maximize2,
   Minimize2,
-  Scale,
   Settings2,
-  ShieldCheck,
-  TrendingUp,
   Users,
   X,
 } from "lucide-vue-next";
 import { useSidebar } from "./useSidebar";
-import { api, ApiError, setCsrf } from "./api";
+import { ApiError } from "./api";
 import {
   admin,
   canView,
-  fail,
   loadBootstrap,
   navigate,
   state,
   toast,
 } from "./state";
-import type { Page, User } from "./types";
+import type { Page } from "./types";
 import JobMonitor from "./components/JobMonitor.vue";
 const views = {
   schedule: defineAsyncComponent(
@@ -92,11 +86,7 @@ const navigation = [
   { id: "account" as Page, label: "Thông tin cá nhân", icon: UserRound },
 ];
 const booting = ref(true);
-const setup = ref(false);
-const cloudAuth = ref(false);
 const networkError = ref("");
-const authError = ref("");
-const busy = ref(false);
 const {
   mobile,
   expanded,
@@ -114,11 +104,9 @@ watch([mobile, () => state.page, () => state.month], () => {
 const showJobMonitor = computed(
   () => admin.value && (state.page === "monthly" || state.page === "annual"),
 );
-const form = reactive({ username: "", password: "", name: "" });
 async function boot() {
   booting.value = true;
   networkError.value = "";
-  cloudAuth.value = true;
   try {
     await loadBootstrap();
   } catch (e) {
@@ -131,48 +119,16 @@ async function boot() {
   }
 }
 onMounted(boot);
-async function login() {
-  busy.value = true;
-  authError.value = "";
-  try {
-    const found = await api<{ user: User; csrf: string }>(
-      setup.value ? "/auth/setup" : "/auth/login",
-      "POST",
-      setup.value ? form : { username: form.username, password: form.password },
-    );
-    setCsrf(found.csrf);
-    form.password = "";
-    setup.value = false;
-    await loadBootstrap();
-  } catch (e) {
-    authError.value = e instanceof Error ? e.message : "Không đăng nhập được.";
-  } finally {
-    busy.value = false;
-  }
-}
-async function logout() {
+function logout() {
   closeDrawer();
-  if (cloudAuth.value) {
-    if (
-      !window.confirm(
-        "Đăng xuất Cloudflare Access có thể kết thúc phiên đăng nhập ở các ứng dụng khác cùng nhóm. Bạn có muốn tiếp tục?",
-      )
-    ) {
-      return;
-    }
-
-    window.location.assign("/cdn-cgi/access/logout");
+  if (
+    !window.confirm(
+      "Đăng xuất Cloudflare Access có thể kết thúc phiên đăng nhập ở các ứng dụng khác cùng nhóm. Bạn có muốn tiếp tục?",
+    )
+  ) {
     return;
   }
-  try {
-    await api("/auth/logout", "POST");
-    state.user = null;
-    state.jobs = [];
-    setCsrf("");
-    navigate("schedule");
-  } catch (e) {
-    fail(e);
-  }
+  window.location.assign("/cdn-cgi/access/logout");
 }
 function go(page: Page) {
   navigate(page);
@@ -183,95 +139,14 @@ function go(page: Page) {
   <div v-if="booting" class="startup-screen">
     <LoaderCircle :size="28" class="spin" /><span>Đang kết nối AutoShift…</span>
   </div>
-  <div v-else-if="cloudAuth && !state.user" class="startup-screen">
+  <div v-else-if="!state.user" class="startup-screen">
     <div class="auth-form">
       <h2>AutoShift Cloud</h2>
-
       <p>
         {{ networkError || "Không thể xác thực tài khoản AutoShift." }}
       </p>
-
       <button class="button primary" @click="boot">Kết nối lại</button>
     </div>
-  </div>
-  <div v-else-if="!state.user" class="auth-screen">
-    <div class="auth-story">
-      <div class="brand">
-        <AppBrand />
-      </div>
-      <div class="auth-copy">
-        <span class="eyebrow">KẾ HOẠCH RÕ RÀNG. VẬN HÀNH CHỦ ĐỘNG.</span>
-        <h1>
-          <span>Mỗi ca trực bình yên,</span>
-          <span>triệu ánh đèn tỏa sáng.</span>
-        </h1>
-        <p>
-          Lịch năm, đăng ký tháng và lịch chính thức trong một không gian làm
-          việc.
-        </p>
-        <div class="auth-flow" aria-label="Công bằng, Minh bạch, Hiệu quả">
-          <span><Scale :size="18" aria-hidden="true" />Công bằng</span>
-          <span><Eye :size="18" aria-hidden="true" />Minh bạch</span>
-          <span><TrendingUp :size="18" aria-hidden="true" />Hiệu quả</span>
-        </div>
-      </div>
-      <span class="auth-footer"
-        >AutoShift Web v8 · Lõi tối ưu Python độc lập</span
-      >
-    </div>
-    <main class="auth-form-area">
-      <div class="auth-form">
-        <span class="eyebrow">CHÀO MỪNG ĐẾN AUTOSHIFT</span>
-        <h2>{{ setup ? "Thiết lập lần đầu" : "Đăng nhập" }}</h2>
-        <p class="muted">
-          {{
-            setup
-              ? "Tạo tài khoản quản lý cho ứng dụng trên máy này."
-              : "Đăng nhập để xem lịch và đăng ký tháng của bạn."
-          }}
-        </p>
-        <div v-if="networkError" class="error-message" role="alert">
-          {{ networkError
-          }}<button class="button" @click="boot">Kết nối lại</button>
-        </div>
-        <form v-else @submit.prevent="login">
-          <label v-if="setup"
-            >Họ và tên<input
-              v-model="form.name"
-              required
-              autocomplete="name"
-              placeholder="Tên người quản lý" /></label
-          ><label
-            >Tên đăng nhập<input
-              v-model="form.username"
-              required
-              autocomplete="username"
-              pattern="[a-zA-Z0-9_.-]+"
-              placeholder="Tên đăng nhập" /></label
-          ><label
-            >Mật khẩu<input
-              v-model="form.password"
-              type="password"
-              required
-              :minlength="setup ? 10 : 1"
-              :autocomplete="setup ? 'new-password' : 'current-password'"
-              :placeholder="setup ? 'Ít nhất 10 ký tự' : 'Mật khẩu của bạn'"
-          /></label>
-          <div v-if="authError" class="error-message" role="alert">
-            {{ authError }}
-          </div>
-          <button class="button primary auth-submit" :disabled="busy">
-            <LoaderCircle v-if="busy" :size="16" class="spin" />{{
-              setup ? "Tạo tài khoản & bắt đầu" : "Đăng nhập"
-            }}
-          </button>
-        </form>
-        <p class="auth-note">
-          <ShieldCheck :size="16" />Quyền đăng ký, sửa và công bố lịch được kiểm
-          tra tại backend.
-        </p>
-      </div>
-    </main>
   </div>
   <div
     v-else

@@ -1,3 +1,5 @@
+import { vietnamToday } from "./years.js";
+
 const permissions = [
   "leader",
   "can_night",
@@ -45,9 +47,7 @@ export function parseNewPerson(year, data) {
     throw new Error("Ngày hiệu lực phải là đầu tháng trong năm đã chọn.");
   }
 
-  const currentMonth = new Date(Date.now() + 7 * 3600000)
-    .toISOString()
-    .slice(0, 7);
+  const currentMonth = vietnamToday().slice(0, 7);
 
   if (
     person.role !== "INACTIVE" &&

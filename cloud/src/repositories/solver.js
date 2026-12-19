@@ -186,10 +186,34 @@ export async function failJob(db, id, reason) {
   return { ok: true };
 }
 
+export async function heartbeat(db, id, probe) {
+  const read = db.prepare("SELECT 1 FROM jobs WHERE id=? AND status='running'").bind(id);
+  if (probe) return { running: Boolean(await read.first()) };
+  // Poll cancellation every time, but persist at most one liveness update per 30 seconds.
+  const [, state] = await db.batch([
+    db.prepare(`UPDATE jobs SET heartbeat_at=unixepoch()
+      WHERE id=? AND status='running' AND (heartbeat_at IS NULL OR heartbeat_at<=unixepoch()-30)`).bind(id),
+    read,
+  ]);
+  return { running: state.results.length > 0 };
+}
+
+export async function interruptStaleJobs(db) {
+  const expired = "status='running' AND heartbeat_at<=unixepoch()-900";
+  const stamp = now();
+  await db.batch([
+    db.prepare(`INSERT INTO events(created_at,actor,action,month,detail)
+      SELECT ?,'system','Solver mất kết nối',month,workflow || ' #' || id FROM jobs WHERE ${expired}`).bind(stamp),
+    db.prepare(`UPDATE jobs SET status='interrupted',finished_at=?,request_json='{}',
+      log='Mất kết nối Solver ít nhất 15 phút. Kiểm tra Solver rồi chạy lại tác vụ.'
+      WHERE ${expired}`).bind(stamp),
+  ]);
+}
+
 export async function claim(db) {
   const job = await db
     .prepare(
-      `UPDATE jobs SET status='running',log='Solver local đang tính lịch.'
+      `UPDATE jobs SET status='running',heartbeat_at=unixepoch(),log='Solver local đang tính lịch.'
     WHERE id=(SELECT id FROM jobs WHERE status='queued' ORDER BY id LIMIT 1)
     AND NOT EXISTS(SELECT 1 FROM jobs WHERE status='running') RETURNING *`,
     )

@@ -1,6 +1,7 @@
 import { otherRole, showOther } from "./other.js";
 import { eventData, reviewChecks } from "../services/review.js";
 import { defaults, check } from "../services/catalog.js";
+import { vietnamToday as today } from "../services/years.js";
 import {
   opened,
   liveRoster,
@@ -9,10 +10,6 @@ import {
   boardChecks,
   monthlyTotals,
 } from "../services/operations.js";
-
-function today() {
-  return new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
-}
 export async function operationIndex(db) {
   const [periods, events] = await db.batch([
     db.prepare(

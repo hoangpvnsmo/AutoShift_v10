@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { dayText, dateText, isoDay, shiftText } from "../src/dates.ts";
-import { annualCandidateStatsUi, reportPeriodsUi, cellActionsUi, todayColumnUi, scheduleFlowUi } from "./planning.mjs";
+import { jobPriorityUi, annualCandidateStatsUi, reportPeriodsUi, cellActionsUi, todayColumnUi, scheduleFlowUi } from "./planning.mjs";
 
 test("Vietnam dates and day-first input", () => {
   assert.equal(dayText("2027-02-14"), "14/02/2027");
@@ -30,3 +30,5 @@ for (const flow of ["swap", "edit", "register-base", "register-temp", "repair"])
 
 test("Work period tabs share one request", reportPeriodsUi);
 test("Annual candidate statistics toggle and collapse on apply", annualCandidateStatsUi);
+
+test("Monitor shows running job before oldest queued job", jobPriorityUi);

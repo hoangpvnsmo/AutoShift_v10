@@ -1,4 +1,4 @@
-import { standardDays } from "../services/years.js";
+import { standardDays, vietnamToday } from "../services/years.js";
 import { check, integer } from "../services/catalog.js";
 import { configureMonth, historyDates, monthRows, setHistory, validateShifts } from "../services/shifts.js";
 import { mergeContext, splitContext, prepareDailyWrites } from "./context.js";
@@ -87,7 +87,7 @@ export async function shiftSettings(db, user, year, body) {
     check(!range.some((m) => locked.includes(m)), "Không được sửa tháng đã công bố.", 409);
     if (planned)
       check(
-        range[0] + "-01" >= new Date(Date.now() + 25200000).toISOString().slice(0, 10),
+        range[0] + "-01" >= vietnamToday(),
         "Chỉ Replan từ đầu tháng chưa qua.",
         409,
       );

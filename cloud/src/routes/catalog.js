@@ -2,7 +2,7 @@ import { shiftSettings } from "../repositories/shifts.js";
 import { manageMail } from "../services/mail.js";
 import { workEvents } from "../repositories/work-events.js";
 import { findActiveUser, displayNames } from "../auth/users.js";
-import { isValidYear } from "../services/years.js";
+import { isValidYear, vietnamToday } from "../services/years.js";
 import {
   CatalogError,
   check,
@@ -133,7 +133,7 @@ async function yearRoute(db, user, year, part, body, url) {
   check(data, "Không tìm thấy năm.", 404);
   const { row, ctx, core } = data;
   if (schedule) {
-    const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    const today = vietnamToday();
     if (part === "reports") return buildReport(data, workPeriods(data, today), url.searchParams);
     const totals = annualTotals(data, today);
     return part === "statistics"

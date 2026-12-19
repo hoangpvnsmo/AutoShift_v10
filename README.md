@@ -532,3 +532,19 @@ Nghiệm thu bằng cách chọn một người có đủ lịch chính thức, 
 - Không có lưu tiến độ xuống đĩa. Nếu mất phản hồi ngay lúc nhận việc, Worker có thể đang báo running nhưng máy chưa nhận được dữ liệu. Nếu đã xác nhận không máy nào đang xử lý và tác vụ vẫn bị kẹt, hủy trên web rồi tạo lại. Tương tự khi tắt máy, đóng BAT hoặc xác thực lại thất bại. Lỗi phân quyền 403 không tự thử lại.
 - Kiểm thử local với dữ liệu giả lập gồm solver/test_runner_access.py (10/10, có mô phỏng lỗi mạng, hủy, mất phản hồi và gia hạn), frontend/tests/dates.test.mjs (10/10), npm.cmd run test:solver (1/1). Đã sửa frontend/tests/planning.mjs để mô phỏng submit của form hiện tại. Annual SEED_READY, Year Balance, Replan và Repair VALIDATED, Repair Tết qua kiểm định nhưng còn RESIDUAL_REMAINS. Khôi phục JSON đạt.
 - Nghiệm thu trên môi trường thử bằng cách ngắt mạng sau khi Solver nhận Repair, nối lại và xem kết quả trên web. Thử thêm trường hợp hủy từ máy khác trong lúc ngắt mạng. Chưa thử ngắt mạng thật.
+
+## Ghi chú bàn giao CSDL D1 (Bảng V8 cũ không còn dùng trong V10)
+
+Ba bảng `swap_requests`, `priority_inputs` và `operation_requests` trong `0008_v8_business_data.sql` là bảng di sản từ bản V8 (giữ lại trong schema để tương thích công cụ import dữ liệu lịch sử V8 sang D1, không xóa trên CSDL đang vận hành). Mã nguồn vận hành V10 không còn đọc hoặc ghi vào ba bảng này.
+
+## Chống kẹt hàng đợi Solver – bản local
+
+V8 đánh dấu gián đoạn khi API khởi động lại. V10 dùng tín hiệu từ Solver vì Worker có thể khởi động lại trong lúc máy local vẫn tính. Quy tắc sau thay thế hướng dẫn chờ kết nối vô thời hạn ở trên khi đã triển khai Worker mới.
+
+- cloud/migrations/0015_solver_heartbeat.sql thêm jobs.heartbeat_at (giây UTC) vì created_at là lúc xếp hàng, không cho biết Solver còn hoạt động. Thêm jobs_status(status,id) và registrations_month(month). cloud/tools/import-v8.js bỏ qua cột mới khi đọc V8.
+- cloud/src/repositories/solver.js và cloud/src/routes/planning.js ghi mốc khi nhận việc và cập nhật tối đa một lần mỗi 30 giây. solver/runner.py dùng probe chỉ đọc khi khởi động hoặc --check. cloud/src/index.js tận dụng cron mỗi phút, độc lập với gửi Gmail.
+- Sau 15 phút tính từ mốc lưu cuối, lần quét tiếp theo chuyển running sang interrupted, ghi sự kiện và giải phóng hàng đợi. Không hủy queued. Thời gian tính có thể dài hơn 15 phút nếu vẫn gửi tín hiệu. Khi mất mạng lâu, kết quả cục bộ của việc đã bị ngắt sẽ bị từ chối. Cần chạy lại thủ công. Không thay đổi lịch hoặc thuật toán.
+- frontend/src/components/JobMonitor.vue ưu tiên việc đang chạy rồi đến việc chờ lâu nhất. Kiểm thử tại cloud/tests/attendance.test.js, frontend/tests/planning.mjs và dates.test.mjs.
+- Kết quả local 89/89 backend, 12/12 Vue, 10/10 Python, 1/1 tích hợp Worker và OR-Tools. Annual SEED_READY, Year Balance, Replan và Repair VALIDATED, Repair Tết RESIDUAL_REMAINS. JSON khôi phục đạt. Build đạt, còn cảnh báo gói lớn hơn 500 kB.
+- Nghiệm thu local bằng bài test Solver heartbeat trong attendance.test.js. Bài test chỉnh mốc giả lập, gọi trực tiếp scheduled, kiểm tra probe, trạng thái sau 10 và 15 phút, nhật ký, kết quả muộn, nhận việc kế tiếp và kế hoạch truy vấn hai index. Chưa thử cron thật trên Cloudflare.
+- Khi được phép triển khai, chờ hàng đợi trống, áp dụng migration trước Worker, kiểm tra cron mỗi phút và mở lại Solver mới. Không cần migration nếu chỉ xem mã nguồn.

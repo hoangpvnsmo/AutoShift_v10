@@ -1,5 +1,6 @@
 import { otherRole, showOther } from "./other.js";
 import { check, defaults, CatalogError } from "../services/catalog.js";
+import { vietnamToday } from "../services/years.js";
 import { dayInputs, shiftDay } from "../services/operations.js";
 import { annualTotals } from "../services/statistics.js";
 import { isRepair } from "../services/planning.js";
@@ -183,9 +184,7 @@ export async function monthView(db, month, query) {
   function stats(cells) {
     if (!Object.keys(cells).length) return [];
     try {
-      const today = new Date(Date.now() + 7 * 3600000)
-        .toISOString()
-        .slice(0, 10);
+      const today = vietnamToday();
       return annualTotals(
         {
           ctx,

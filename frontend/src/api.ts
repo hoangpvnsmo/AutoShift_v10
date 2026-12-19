@@ -33,10 +33,7 @@ export async function api<T>(
 
 async function readResponse<T>(response: Response, path: string): Promise<T> {
   if (!response.ok) {
-    if (
-      response.status === 401 &&
-      !["/auth/login", "/auth/me"].includes(path)
-    ) {
+    if (response.status === 401 && path !== "/auth/me") {
       window.dispatchEvent(new Event("autoshift:session-expired"));
     }
     const error = await response

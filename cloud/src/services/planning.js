@@ -1,5 +1,5 @@
 import { check, integer } from "./catalog.js";
-import { isValidYear } from "./years.js";
+import { isValidYear, vietnamToday } from "./years.js";
 
 export const workflows = [
   "annual",
@@ -34,7 +34,7 @@ export function jobOptions(body, row, core, now = Date.now()) {
     workflows.includes(w) && isValidYear(year) && row.year === year,
     "Chức năng hoặc năm không hợp lệ.",
   );
-  const today = new Date(now + 7 * 3600000).toISOString().slice(0, 10);
+  const today = vietnamToday(now);
   const options = { as_of: new Date(now).toISOString() };
   if (w !== "annual")
     check(

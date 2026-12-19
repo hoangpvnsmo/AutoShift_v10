@@ -1,4 +1,9 @@
 
+export function vietnamToday(now = Date.now()) {
+  const time = typeof now === "number" ? now : now.getTime();
+  return new Date(time + 7 * 3600000).toISOString().slice(0, 10);
+}
+
 export function isValidYear(year) {
   return Number.isInteger(year) &&
     year >= 2000 &&

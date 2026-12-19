@@ -1,4 +1,4 @@
-import { isValidYear } from "./years.js";
+import { isValidYear, vietnamToday } from "./years.js";
 
 const permissions = [
   "leader",
@@ -33,9 +33,7 @@ export function parseStaffingChange(year, data, now = new Date()) {
     throw new Error("Ngày hiệu lực phải là đầu tháng.");
   }
 
-  const currentMonth = new Date(now.getTime() + 7 * 3600000)
-    .toISOString()
-    .slice(0, 7);
+  const currentMonth = vietnamToday(now).slice(0, 7);
 
   if (change.effective_from.slice(0, 7) < currentMonth) {
     throw new Error("Không thay đổi quyền đi ca trong tháng đã qua.");

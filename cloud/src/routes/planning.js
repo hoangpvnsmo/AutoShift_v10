@@ -2,7 +2,7 @@ import { attendance } from "../repositories/attendance.js";
 import { editBoard } from "../repositories/board-edit.js";
 import { findActiveUser, displayNames } from "../auth/users.js";
 import { CatalogError, check } from "../services/catalog.js";
-import { submit, cancel, claim, finish, failJob } from "../repositories/solver.js";
+import { submit, cancel, claim, heartbeat, finish, failJob } from "../repositories/solver.js";
 import { applyYear, monthAction } from "../repositories/plans.js";
 import { monthView } from "../repositories/month-view.js";
 import { publication } from "../repositories/publication.js";
@@ -101,11 +101,7 @@ export async function planningRoute(request, env, identity, writeUser, json, onO
       if (action === "cancel") return json(await cancel(db, user, id));
       if (action === "apply") return json(await applyYear(db, user, id));
       if (action === "heartbeat")
-        return json({
-          running: Boolean(
-            await db.prepare("SELECT 1 FROM jobs WHERE id=? AND status='running'").bind(id).first(),
-          ),
-        });
+        return json(await heartbeat(db, id, (await request.json())?.probe === true));
       try {
         return json(await finish(db, id, await request.json()));
       } catch (error) {
