@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { numberText } from "../state";
 import type { Statistics } from "../types";
-defineProps<{ rows: Statistics[]; compact?: boolean }>();
+defineProps<{ rows: Statistics[]; compact?: boolean; byPeriod?: boolean }>();
+function difference(p: Statistics) {
+  return p.quota_complete === false || p.standard_work == null ? null : +(p.q - p.standard_work).toFixed(3);
+}
 </script>
 <template>
-  <div class="table-scroll">
+  <div class="table-scroll" :class="{ periodic: byPeriod }">
     <table class="data-table statistics-table">
       <thead>
         <tr>
@@ -22,9 +25,9 @@ defineProps<{ rows: Statistics[]; compact?: boolean }>();
           <th>OT ngoài giờ <small>(phút)</small></th>
           <th>Tổng công Q</th>
           <th v-if="!compact">Công chuẩn</th>
-          <th v-if="!compact">Lệch chuẩn</th>
-          <th v-if="!compact">Lịch đã qua</th>
-          <th v-if="!compact">Dự kiến còn lại</th>
+          <th v-if="!compact">{{ byPeriod ? "Chênh lệch" : "Lệch chuẩn" }}</th>
+          <th v-if="!compact && !byPeriod">Lịch đã qua</th>
+          <th v-if="!compact && !byPeriod">Dự kiến còn lại</th>
         </tr>
       </thead>
       <tbody>
@@ -53,15 +56,12 @@ defineProps<{ rows: Statistics[]; compact?: boolean }>();
                 : numberText(person.standard_work)
             }}
           </td>
-          <td v-if="!compact">
-            {{
-              person.quota_complete === false || person.standard_work == null
-                ? "—"
-                : numberText(person.q - person.standard_work, 3)
-            }}
+          <td v-if="!compact" :class="byPeriod && (difference(person) ?? 0) > 0 ? 'surplus'
+            : byPeriod && (difference(person) ?? 0) < 0 ? 'deficit' : ''">
+            {{ difference(person) == null ? "—" : numberText(difference(person), 3) }}
           </td>
-          <td v-if="!compact">{{ person.past_work }}</td>
-          <td v-if="!compact">{{ person.future_work }}</td>
+          <td v-if="!compact && !byPeriod">{{ person.past_work }}</td>
+          <td v-if="!compact && !byPeriod">{{ person.future_work }}</td>
         </tr>
       </tbody>
     </table>
@@ -70,3 +70,11 @@ defineProps<{ rows: Statistics[]; compact?: boolean }>();
     </div>
   </div>
 </template>
+<style scoped>
+.periodic { max-height: max(240px, calc(100dvh - 315px)); }
+.periodic th { position: sticky; top: 0; z-index: 3; }
+.periodic th:first-child { z-index: 4; }
+.surplus { color: #147246; }
+.surplus::before { content: "+"; }
+.deficit { color: #b42318; }
+</style>

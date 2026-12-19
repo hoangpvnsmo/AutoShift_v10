@@ -504,3 +504,21 @@ Kiểm thử local ngày 19/12/2026 trên dữ liệu tổng hợp, không ghi r
 Build frontend đạt, Vite cảnh báo gói trên 500 kB. Annual SEED_READY. Year Balance, Replan và Repair VALIDATED. Tết Repair qua kiểm định nhưng còn RESIDUAL_REMAINS ở dữ liệu thử. Khôi phục snapshot đạt.
 
 Nghiệm thu thêm trên trình duyệt với dữ liệu thử. Bấm ca 1 tháng 01/2027, xem giờ và thử đổi khác ngày, mở Sửa ô rồi hủy. Đăng ký nhiều ngày trên lịch dự kiến và kiểm tra lại trong Repair. Chưa push hoặc deploy.
+
+## Tổng hợp công theo kỳ – nghiệm thu local
+
+Đã đối chiếu báo cáo V8 (autoshift_web/reports.py) và cách ghép lịch vận hành V10. Trong Thống kê → Tổng hợp công, ba chế độ dùng chung bảng, bộ lọc và một lần tải API. Mốc ngày theo giờ Việt Nam khi tải báo cáo.
+
+- Thực tế tính đến hết hôm qua theo lịch chính thức đã sửa. Đây là dữ liệu lịch, chưa xác nhận có mặt. Nếu thiếu lịch chính thức, bỏ qua phần ngày đã qua của tháng đó, liệt kê tháng thiếu và ẩn chuẩn cùng chênh lệch của Thực tế và Tổng năm.
+- Tương lai tính từ hôm nay, ưu tiên chính thức, dự kiến đã tạo, rồi kế hoạch năm. Đăng ký chưa đưa vào lịch chưa tính. Năm chưa bắt đầu mặc định mở Tương lai.
+- Tổng năm cộng hai phần trước khi làm tròn. Ca kép tính cả hai ca. Q bằng công cơ bản cộng tổng phút OT hợp lệ chia 480. OT ngoài giờ chỉ lấy bản đã xác nhận theo ngày.
+- Chuẩn tháng hiện tại chia theo số ngày thứ Hai đến thứ Sáu đã qua, trừ lễ cấu hình, tối đa bằng chuẩn tháng. Phần còn lại sang tương lai. Các tháng khác giữ chuẩn đã thiết lập. Chênh lệch bằng Q trừ chuẩn. Khi qua nửa đêm bấm Làm mới để cập nhật mốc.
+
+Các tệp sửa theo nhóm
+- cloud/src/repositories/year-data.js, routes/catalog.js, services/statistics.js và services/reports.js chọn nguồn, tính kỳ, lọc và sắp xếp. Không migration, không ghi lịch, không sửa thuật toán Solver.
+- frontend/src/views/ReportsView.vue, components/StatisticsTable.vue, dates.ts, types.ts và excel.ts hiển thị kỳ, nguồn, chênh lệch và xuất Excel.
+- cloud/tests/catalog.test.js, v8-db.test.js, excel.test.js và frontend/tests/dates.test.mjs, planning.mjs kiểm tra ca kép, chuẩn chỉnh tay, ngày lễ, OT, nguồn lịch, bộ lọc, Excel và nút chuyển kỳ. README.md ghi hướng dẫn.
+
+Kiểm thử giả lập local gồm npm.cmd test tại cloud (88 PASS, 0 FAIL) và node --test frontend/tests/dates.test.mjs (10 PASS, 0 FAIL). Build frontend đạt, Vite cảnh báo gói trên 500 kB. Test component Vue chưa thay thế nghiệm thu trực quan trên trình duyệt.
+
+Nghiệm thu bằng cách chọn một người có đủ lịch chính thức, so ngày cuối Thực tế và ngày đầu Tương lai, cộng công và phút OT đối chiếu Tổng năm. Q hiển thị có thể lệch 0,001 do làm tròn. Thử năm thiếu lịch và xuất Excel kiểm tra ba trang công cùng hai trang CT, ĐT. Chờ nghiệm thu trước khi đưa lên Cloudflare.

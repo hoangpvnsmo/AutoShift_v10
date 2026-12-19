@@ -42,3 +42,27 @@ export function shiftText(code: string, hours?: ShiftHours) {
     return label + " từ " + clock(h.start, h.start_day_offset) + " - " + clock(h.end, h.end_day_offset);
   }).join("\n");
 }
+
+export const workPeriods = { past: "Thực tế", future: "Tương lai", annual: "Tổng năm" };
+export function periodText(report: import("./types").Report, period: keyof typeof workPeriods) {
+  const { year, today, months, proposed, missing } = report;
+  const start = year + "-01-01", end = year + "-12-31";
+  const yesterday = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10);
+  const from = period === "future" && today > start ? today : start;
+  const to = period === "past" && yesterday < end ? yesterday : end;
+  if (from > to) return period === "past" ? "Năm này chưa bắt đầu." : "Năm này đã kết thúc.";
+  let source = period === "past" ? "Lịch chính thức sau chỉnh sửa" : "Thực tế + Tương lai";
+  if (period === "future") {
+    const groups = new Map<string, number[]>();
+    for (let i = Number(from.slice(5,7)); i <= 12; i++) {
+      const month = year + "-" + String(i).padStart(2,"0");
+      const key = months.includes(month) ? "Chính thức" : proposed.includes(month) ? "Dự kiến" : "Kế hoạch năm";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(i);
+    }
+    source = [...groups].map(([key, list]) => key + " tháng " + list.join(", ")).join(" · ");
+  } else if (missing.length) {
+    source += " · Chưa tính ngày đã qua thiếu lịch chính thức ở tháng " + missing.map(m => m.slice(5)).join(", ");
+  }
+  return dayText(from) + " – " + dayText(to) + " · " + source;
+}

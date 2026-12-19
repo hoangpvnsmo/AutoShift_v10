@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { dayText, dateText, isoDay, shiftText } from "../src/dates.ts";
-import { cellActionsUi, todayColumnUi, scheduleFlowUi } from "./planning.mjs";
+import { reportPeriodsUi, cellActionsUi, todayColumnUi, scheduleFlowUi } from "./planning.mjs";
 
 test("Vietnam dates and day-first input", () => {
   assert.equal(dayText("2027-02-14"), "14/02/2027");
@@ -27,3 +27,5 @@ test("Today column", async () => todayColumnUi());
 for (const flow of ["swap", "edit", "register-base", "register-temp", "repair"]) {
   test("Grid date keys: " + flow, () => scheduleFlowUi(flow));
 }
+
+test("Work period tabs share one request", reportPeriodsUi);

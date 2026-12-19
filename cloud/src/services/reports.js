@@ -12,8 +12,8 @@ const labels = { CT: "CT", DT: "ĐT" };
 const groups = { SHIFT: "Đi ca toàn phần", ADMIN: "Đi ca bán phần", OTHER: "Khác" };
 
 export function buildReport(
-  { row, names, staff, published, registrations, schedule, displayOrder },
-  annual,
+  { row, names, staff, published, registrations, schedule, displayOrder, proposed },
+  periods,
   query,
 ) {
   const year = row.year;
@@ -101,6 +101,7 @@ export function buildReport(
     for (const key of Object.keys(metrics)) totals[key] += item[key];
   const rank = p => displayOrder?.get(p.employee_id ?? p.id) ?? Number.MAX_SAFE_INTEGER;
   const byPerson = (a,b) => rank(a)-rank(b);
+  const select = rows => rows.filter(r => employee === null || r.employee_id === Number(employee)).sort(byPerson);
   return {
     year,
     period,
@@ -111,9 +112,12 @@ export function buildReport(
       id: Number(id),
       name,
     })).sort(byPerson),
-    annual: annual.filter(
-      (r) => employee === null || r.employee_id === Number(employee),
-    ).sort(byPerson),
+    proposed,
+    today: periods.today,
+    missing: periods.missing,
+    past: select(periods.past),
+    future: select(periods.future),
+    annual: select(periods.annual),
     metrics,
     summary: [...summary.values()].sort(byPerson),
     totals,

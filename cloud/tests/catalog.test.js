@@ -1,3 +1,4 @@
+import { workPeriods } from "../src/services/statistics.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeDraftContext } from "../src/services/years.js";
@@ -193,11 +194,37 @@ test("Report groups consecutive equal notes, applies manual overrides and keeps 
         },
       ],
     },
-    [],
+    { annual: [], past: [], future: [] },
     new URLSearchParams("code=CT"),
   );
   assert.equal(report.totals.total, 4);
   assert.equal(report.totals.ct_runs, 2);
   assert.equal(report.details.length, 2);
   assert.equal(report.details[0].days, 2);
+});
+
+test("Work periods split official duties, holidays, confirmed OT and manual quotas at midnight", () => {
+  const days = ["2027-01-01", "2027-01-02", "2027-01-04", "2027-01-05"];
+  const byDay = fn => Object.fromEntries(days.map((d,i) => [d,fn(i)]));
+  const data = {
+    row: { current_revision_id: 1 }, names: {}, published: [{month:"2027-01"}],
+    schedule: byDay(i => ({1:["1,3","OFF","P","2"][i]})),
+    staff: byDay(() => ({1:{role:"SHIFT"}})),
+    ctx: { days, holidays: {[days[0]]:true}, standard_work: {"2027-01":{1:5}},
+      overtime_entries: days.map((day,i) => ({day, employee_id:1, minutes:30, status:i===0?"DRAFT":"CONFIRMED"})) },
+  };
+  const {past:[p],future:[f],annual:[a]} = workPeriods(data,days[3]);
+  assert.deepEqual([p.basic_work,p.holiday_work,p.counts.P,p.shift_ot_minutes,p.task_ot_minutes,p.standard_work],[3,2,1,75,60,1]);
+  assert.deepEqual([f.basic_work,f.shift_ot_minutes,f.task_ot_minutes,f.standard_work],[1,30,30,4]);
+  for (const k of ["basic_work","standard_work","shift_ot_minutes","task_ot_minutes","q"]) assert.equal(a[k],p[k]+f[k]);
+  assert.deepEqual(workPeriods(data,days[0]).past,[]);
+  assert.deepEqual(workPeriods(data,"2028-01-01").future,[]);
+  data.ctx.standard_work["2027-01"][1] = 0;
+  assert.equal(workPeriods(data,days[3]).future[0].standard_work,0);
+  data.published = [];
+  const partial = workPeriods(data,days[3]);
+  assert.deepEqual(partial.missing,["2027-01"]);
+  assert.deepEqual(partial.past,[]);
+  assert.equal(partial.annual[0].quota_complete,false);
+  assert.deepEqual(partial.annual,[{...partial.future[0],quota_complete:false}]);
 });

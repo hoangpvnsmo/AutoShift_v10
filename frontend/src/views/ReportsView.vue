@@ -5,8 +5,10 @@ import { api, downloadExcel } from "../api";
 import { codeText, fail, roleLabels, selectYear, state } from "../state";
 import WorkTracking from "../components/WorkTracking.vue";
 import StatisticsTable from "../components/StatisticsTable.vue";
+import { dayText, periodText, workPeriods } from "../dates";
 import type { Report } from "../types";
 
+const period = ref<keyof typeof workPeriods>("past");
 const tabs = { work: "Tổng hợp công", tracking: "Theo dõi CT – ĐT", details: "Chi tiết" };
 const tab = ref<keyof typeof tabs>("work"),
   month = ref(""),
@@ -32,6 +34,7 @@ async function load() {
   try {
     const data = await api<Report>(path.value);
     if (id !== request) return;
+    if (!report.value) period.value = data.today <= data.year + "-01-01" ? "future" : "past";
     report.value = data;
     if (month.value && !data.months.includes(`${state.year}-${month.value}`)) month.value = "";
   } catch (e) {
@@ -54,7 +57,6 @@ watch(
   },
 );
 watch(path, load, { immediate: true });
-const dateLabel = (day: string) => day.split("-").reverse().join("/");
 const published = computed(() => report.value?.months.map((m) => m.slice(5)).join(", "));
 </script>
 <template>
@@ -104,6 +106,11 @@ const published = computed(() => report.value?.months.map((m) => m.slice(5)).joi
               {{ p.id }} · {{ p.name }}
             </option>
           </select>
+          <div v-if="tab === 'work'" class="periods" role="group" aria-label="Kỳ thống kê">
+            <button v-for="(label, key) in workPeriods" :key="key" class="button"
+              :class="{ primary: period === key }" :aria-pressed="period === key"
+              @click="period = key">{{ label }}</button>
+          </div>
           <template v-if="tab === 'details'">
             <select v-model="month" aria-label="Tháng chính thức">
               <option value="">Cả năm</option>
@@ -129,14 +136,11 @@ const published = computed(() => report.value?.months.map((m) => m.slice(5)).joi
         <div v-if="loading" class="loading-bar" role="status" aria-label="Đang tải"></div>
         <template v-else-if="report">
           <template v-if="tab === 'work'">
-            <div class="inline-note">
-              Cả năm {{ state.year }} · Dùng bản Repair đã chốt của từng tháng, các tháng còn lại lấy từ kế
-              hoạch năm. Nhóm Khác dùng lịch chính thức nếu đã công bố, nếu chưa thì dùng lịch dự kiến.
-            </div>
-            <StatisticsTable :rows="report.annual" />
+            <div class="inline-note">{{ periodText(report, period) }}</div>
+            <StatisticsTable :rows="report[period]" by-period />
             <div class="panel-footer">
-              Q = công cơ bản + (OT ca + OT ngoài giờ của nhóm đi ca toàn phần) / 480 phút. Công lễ đã nằm
-              trong công cơ bản.
+              Q = Công cơ bản + (OT ca + OT ngoài giờ) / 480. Công lễ đã tính trong công cơ bản.
+              Chênh lệch = Tổng công Q − Công chuẩn.
             </div>
           </template>
           <div v-else-if="!published" class="empty-state">Năm {{ state.year }} chưa có lịch chính thức.</div>
@@ -161,8 +165,8 @@ const published = computed(() => report.value?.months.map((m) => m.slice(5)).joi
                   <tr v-for="r in report.details" :key="r.employee_id + '-' + r.start">
                     <td>{{ r.name }}</td>
                     <td>{{ codeText(r.code) }}</td>
-                    <td>{{ dateLabel(r.start) }}</td>
-                    <td>{{ dateLabel(r.end) }}</td>
+                    <td>{{ dayText(r.start) }}</td>
+                    <td>{{ dayText(r.end) }}</td>
                     <td>{{ r.days }}</td>
                     <td class="description-cell">
                       {{ r.note || "Chưa cập nhật" }}
@@ -182,6 +186,11 @@ const published = computed(() => report.value?.months.map((m) => m.slice(5)).joi
   </section>
 </template>
 <style scoped>
+.periods { display: flex; }
+.periods button { border-radius: 0; }
+.periods button:first-child { border-radius: 4px 0 0 4px; }
+.periods button:last-child { border-radius: 0 4px 4px 0; }
+.periods button + button { margin-left: -1px; }
 .description-cell {
   overflow-wrap: anywhere;
 }

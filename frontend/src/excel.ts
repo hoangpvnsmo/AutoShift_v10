@@ -1,4 +1,4 @@
-import { dayText, dateText } from "./dates.ts";
+import { dayText, dateText, workPeriods, periodText } from "./dates.ts";
 import ExcelJS from "exceljs";
 import { Unzip, UnzipInflate, unzipSync, zipSync } from "fflate";
 import type { MonthView, Roster } from "./types";
@@ -431,9 +431,9 @@ export async function writeReport(report: import("./types").Report) {
     sheet.autoFilter = { from: "A2", to: sheet.getCell(sheet.rowCount, headers.length).address };
     return sheet;
   }
-  add(
-    "Tổng hợp công",
-    report.year + " · Repair đã chốt và kế hoạch năm",
+  for (const period of Object.keys(workPeriods) as (keyof typeof workPeriods)[]) add(
+    workPeriods[period],
+    periodText(report, period),
     [
       "Điều độ viên",
       "Công cơ bản",
@@ -450,10 +450,8 @@ export async function writeReport(report: import("./types").Report) {
       "Tổng công Q",
       "Công chuẩn",
       "Lệch chuẩn",
-      "Lịch đã qua",
-      "Dự kiến còn lại",
     ],
-    report.annual.map((r) => {
+    report[period].map((r) => {
       const quota = r.quota_complete ? r.standard_work : null;
       return [
         r.name,
@@ -471,8 +469,6 @@ export async function writeReport(report: import("./types").Report) {
         +r.q.toFixed(3),
         quota,
         quota == null ? null : +(r.q - quota).toFixed(3),
-        r.past_work,
-        r.future_work,
       ];
     }),
   );

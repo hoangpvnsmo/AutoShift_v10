@@ -12,7 +12,7 @@ import {
   readConfigs,
   workflowConfig,
 } from "../services/catalog.js";
-import { annualTotals } from "../services/statistics.js";
+import { annualTotals, workPeriods } from "../services/statistics.js";
 import { buildReport } from "../services/reports.js";
 import { operationIndex, readBoard } from "../repositories/boards.js";
 import { saveWindows, registerDays } from "../repositories/registrations.js";
@@ -124,8 +124,9 @@ async function yearRoute(db, user, year, part, body, url) {
   check(data, "Không tìm thấy năm.", 404);
   const { row, ctx, core } = data;
   if (schedule) {
-    const totals = annualTotals(data, new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10));
-    if (part === "reports") return buildReport(data, totals, url.searchParams);
+    const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    if (part === "reports") return buildReport(data, workPeriods(data, today), url.searchParams);
+    const totals = annualTotals(data, today);
     return part === "statistics"
       ? totals
       : totals.map(({ employee_id, name, shift_ot_minutes }) => ({

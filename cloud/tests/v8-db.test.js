@@ -235,6 +235,10 @@ async function exerciseRoutes(db) {
     undefined,
     employee,
   );
+  assert.deepEqual(report.past, []);
+  assert.deepEqual(report.future, report.annual);
+  const person = report.future.find(p => p.employee_id === 1);
+  assert.deepEqual([person.basic_work, person.counts.CT, person.shift_ot_minutes], [3, 1, 75]);
   assert.equal(report.totals.ct_runs, 1);
   assert.equal(report.details[0].note, "Training");
   await route(base + "/reports", "GET", undefined, viewer, 403);
@@ -316,6 +320,12 @@ async function exerciseRoutes(db) {
   );
   assert.ok((await route("/events")).some((e) => e.action === "Hủy OT"));
   await route(base+"/personnel-order","PUT",{expected:[1,2],order:[2,1]});
+  await db.prepare(`UPDATE operation_months SET proposal=3,
+    proposal_changes_json='{"2096-03-01":{"1":"DT"}}' WHERE month='2096-03'`).run();
+  const filtered = await route(base + "/reports?employee=1");
+  assert.equal(filtered.future.length, 1);
+  assert.equal(filtered.future[0].counts.DT, 1);
+  assert.equal(filtered.future[0].basic_work, 4);
   const sortedReport=await route(base+"/reports");
   assert.deepEqual(sortedReport.annual.map(r=>r.employee_id),[2,1]);
   assert.deepEqual(sortedReport.people.map(r=>r.id),[2,1]);

@@ -314,6 +314,11 @@ export interface Report {
   code: string|null;
   people: { id: number; name: string }[];
   months: string[];
+  today: string;
+  missing: string[];
+  proposed: string[];
+  past: Statistics[];
+  future: Statistics[];
   annual: Statistics[];
   metrics: Record<string, string>;
   totals: Record<string, number>;

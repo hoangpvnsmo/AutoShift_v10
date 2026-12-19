@@ -1,3 +1,4 @@
+import { liveRoster } from "../services/operations.js";
 import { otherAt, showOther } from "./other.js";
 // Read all inputs for one request in the same D1 snapshot.
 export async function readYearData(
@@ -24,7 +25,9 @@ export async function readYearData(
       db
         .prepare(
           `
-    SELECT r.month,v.schedule_json,
+    SELECT r.month,v.schedule_json,o.proposal IS NOT NULL AS proposed,
+      CASE WHEN ? THEN CASE WHEN o.current IS NOT NULL THEN o.official_changes_json
+        WHEN o.proposal IS NOT NULL THEN o.proposal_changes_json END END AS changes,
       CASE WHEN o.current IS NULL THEN o.other_proposed ELSE o.other_official END AS other_calendar,
       (SELECT json_group_array(employee_id) FROM employee_profiles
        WHERE year=y.year AND ${otherAt("r.month || '-01'")}) AS other_ids
@@ -32,11 +35,12 @@ export async function readYearData(
     JOIN revision_months r ON r.revision_id=y.current_revision_id
     LEFT JOIN month_states s ON s.month=r.month
     LEFT JOIN operation_months o ON o.month=r.month
-    JOIN month_versions v ON v.id=CASE WHEN ? THEN r.version_id
+    JOIN month_versions v ON v.id=CASE WHEN ? THEN COALESCE(o.current,o.proposal,r.version_id)
+      WHEN ? THEN r.version_id
       ELSE COALESCE(s.published_id,r.version_id) END AND v.month=r.month
     WHERE y.year=? ORDER BY r.month`,
         )
-        .bind(Number(annual), year),
+        .bind(Number(report), Number(report), Number(annual), year),
     );
   if (report)
     statements.push(
@@ -73,7 +77,8 @@ export async function readYearData(
   for (const [id, name] of directory)
     if (Object.hasOwn(names, id)) names[id] = name;
   for (const v of versions?.results ?? []) {
-    const cells = JSON.parse(v.schedule_json);
+    const base = JSON.parse(v.schedule_json);
+    const cells = v.changes ? liveRoster(base, JSON.parse(v.changes), []).live : base;
     const others = JSON.parse(v.other_ids).map(id => {
       names[id] = directory.get(id);
       return { employee_id: id, name: names[id], is_other: true };
@@ -87,6 +92,7 @@ export async function readYearData(
     ctx,
     names,
     displayOrder: report ? new Map(profiles.results.map(p=>[p.employee_id,p.display_order])) : undefined,
+    proposed: report ? versions.results.filter(v => v.proposed).map(v => v.month) : undefined,
     published: published?.results,
     registrations: registrations?.results,
     core: JSON.parse(calendar.results[0]?.payload_json ?? "[]"),

@@ -228,11 +228,12 @@ test("Workbook rejects formula cells, wrong dates and missing IDs; accepts Excel
   person.getCell(1).value = null;
   await assert.rejects(read(), /Thiếu dòng/);
 });
-test("Reports export three V9 sheets with literal names, notes and filtered totals", async () => {
+test("Reports export three work periods and two V9 activity sheets with literal names, notes and filtered totals", async () => {
   const report = {
     year: 2027,
     period: "2027",
-    annual: [],
+    today: "2027-06-15", missing: [], months: [], proposed: [],
+    past: [], future: [], annual: [],
     metrics: { total: "Tổng" },
     summary: [{ name: "=1", total: 2 }],
     totals: { total: 2 },
@@ -242,13 +243,15 @@ test("Reports export three V9 sheets with literal names, notes and filtered tota
   await book.xlsx.load(await writeReport(report));
   assert.deepEqual(
     book.worksheets.map((s) => s.name),
-    ["Tổng hợp công", "Tổng hợp CT ĐT", "Chi tiết"],
+    ["Thực tế", "Tương lai", "Tổng năm", "Tổng hợp CT ĐT", "Chi tiết"],
   );
-  assert.equal(book.worksheets[1].getCell("B4").value, 2);
-  assert.equal(book.worksheets[1].getCell("A3").value, "=1");
-  assert.equal(book.worksheets[1].autoFilter, "A2:B3");
-  assert.equal(book.worksheets[2].getCell("C3").numFmt, "dd/mm/yyyy");
-  assert.equal(book.worksheets[2].getCell("F3").value, "=1+1");
+  assert.match(book.worksheets[0].getCell("A1").value, /14\/06\/2027/);
+  assert.match(book.worksheets[1].getCell("A1").value, /15\/06\/2027/);
+  assert.equal(book.worksheets[3].getCell("B4").value, 2);
+  assert.equal(book.worksheets[3].getCell("A3").value, "=1");
+  assert.equal(book.worksheets[3].autoFilter, "A2:B3");
+  assert.equal(book.worksheets[4].getCell("C3").numFmt, "dd/mm/yyyy");
+  assert.equal(book.worksheets[4].getCell("F3").value, "=1+1");
 });
 
 test("Personnel export writes selected columns and literal cell values", async () => {

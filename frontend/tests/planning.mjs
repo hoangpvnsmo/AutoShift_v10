@@ -764,3 +764,32 @@ export async function scheduleFlowUi(flow) {
     assert.equal(posts[0].body.revision, 7);
   } finally { app.unmount(); }
 }
+
+export async function reportPeriodsUi() {
+  setupDocument();
+  let requests = 0;
+  const rows = q => [{ employee_id: 1, name: "Test", counts: {}, q, standard_work: 2 }];
+  const imports = {
+    "../state": { state: {year: 2027, years: [{year: 2027}]}, numberText: String },
+    "../api": { api: async () => {
+      requests++;
+      return {year: 2027, today: "2027-06-15", months: ["2027-06"], proposed: ["2027-07"],
+        missing: [], people: [], past: rows(1), future: rows(3), annual: rows(4)};
+    } },
+  };
+  imports["../components/StatisticsTable.vue"] = compile("components/StatisticsTable.vue", imports);
+  const root = node("root");
+  const app = renderer.createApp(compile("views/ReportsView.vue", imports).default);
+  app.mount(root);
+  await wait(0);
+  assert.match(text(root), /14\/06\/2027/);
+  assert.ok(flatten(root).some(n => n.props.class === "deficit"));
+  for (const [label, expected] of [["Tương lai","Dự kiến tháng 7"],["Tổng năm","Thực tế + Tương lai"]]) {
+    flatten(root).find(n => n.type === "button" && text(n) === label).props.onClick();
+    await vue.nextTick();
+    assert.ok(text(root).includes(expected));
+    assert.ok(flatten(root).some(n => n.props.class === "surplus"));
+  }
+  assert.equal(requests, 1);
+  app.unmount();
+}
