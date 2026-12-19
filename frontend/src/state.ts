@@ -175,15 +175,7 @@ export function codeText(code?: string | null) {
         ? "BKĐ"
         : code;
 }
-export function dateText(value?: string | null) {
-  return value
-    ? new Intl.DateTimeFormat("vi-VN", {
-        dateStyle: "short",
-        timeStyle: "short",
-        timeZone: "Asia/Bangkok",
-      }).format(new Date(value))
-    : "—";
-}
+export { dateText } from "./dates";
 export function numberText(value: number | null | undefined, digits = 2) {
   return value == null
     ? "—"

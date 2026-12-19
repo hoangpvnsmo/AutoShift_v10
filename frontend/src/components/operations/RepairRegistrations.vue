@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dayText } from "../../dates";
 import { computed, ref, watch } from "vue";
 import type { MonthView, Person } from "../../types";
 import { codeText, dateText } from "../../state";
@@ -84,7 +85,7 @@ watch(
         <tbody>
           <tr v-for="row in rows" :key="cellKey(row)">
             <td>{{ names.get(row.employee_id) || row.employee_id }}</td>
-            <td>{{ row.day }}</td>
+            <td>{{ dayText(row.day) }}</td>
             <td>{{ codeText(row.code) }}</td>
             <td>{{ row.note || "—" }}</td>
             <td>{{ row.updated_by }}</td>
@@ -97,7 +98,7 @@ watch(
   <Modal v-else-if="detail" title="Chi tiết đăng ký" @close="detail = null">
     <template v-if="selected">
       <strong
-        >{{ names.get(selected.employee_id) }} · {{ selected.day }}</strong
+        >{{ names.get(selected.employee_id) }} · {{ dayText(selected.day) }}</strong
       >
       <p>
         Lịch nguồn

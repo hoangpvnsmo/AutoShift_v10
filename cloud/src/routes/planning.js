@@ -1,6 +1,6 @@
 import { attendance } from "../repositories/attendance.js";
 import { editBoard } from "../repositories/board-edit.js";
-import { findActiveUser } from "../auth/users.js";
+import { findActiveUser, displayNames } from "../auth/users.js";
 import { CatalogError, check } from "../services/catalog.js";
 import { submit, cancel, claim, finish, failJob } from "../repositories/solver.js";
 import { applyYear, monthAction } from "../repositories/plans.js";
@@ -82,7 +82,11 @@ export async function planningRoute(request, env, identity, writeUser, json, onO
     }
     if (snapshot)
       return await snapshotRoute(request, db, Number(snapshot[1]), user, json, Boolean(snapshot[2]));
-    if (read) return json(await monthView(db, month[1], url.searchParams));
+    if (read) {
+      const view = await monthView(db, month[1], url.searchParams);
+      await displayNames(db, view.registrations ?? [], "updated_by");
+      return json(view);
+    }
     if (next || solver)
       check(
         env.SOLVER_EMAIL && identity.email === env.SOLVER_EMAIL.trim().toLowerCase(),

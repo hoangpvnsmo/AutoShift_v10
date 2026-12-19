@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dayText } from "../../dates";
 import { computed, ref } from "vue";
 import { AlertTriangle } from "lucide-vue-next";
 import { admin } from "../../state";
@@ -41,7 +42,7 @@ const incomplete = computed(
       !reason.value.trim() ||
       blockers.value.some((x) => !x.key || !exceptions.value.includes(x.key))),
 );
-const shortDay = (day: string) => day.slice(8, 10) + "/" + day.slice(5, 7);
+
 </script>
 <template>
   <Modal :title="heading" @close="emit('close')">
@@ -82,10 +83,10 @@ const shortDay = (day: string) => day.slice(8, 10) + "/" + day.slice(5, 7);
                     type="checkbox"
                     v-model="exceptions"
                     :value="x.key"
-                    :aria-label="'Duyệt vi phạm ' + shortDay(x.day)"
+                    :aria-label="'Duyệt vi phạm ' + dayText(x.day)"
                   />
                 </td>
-                <td class="review-col-day">{{ shortDay(x.day) }}</td>
+                <td class="review-col-day">{{ dayText(x.day) }}</td>
                 <td class="review-col-shift">{{ x.shift || "—" }}</td>
                 <td :class="{ 'error-message': x.level === 'block' }">
                   {{ x.message }}
@@ -217,7 +218,7 @@ const shortDay = (day: string) => day.slice(8, 10) + "/" + day.slice(5, 7);
   font-variant-numeric: tabular-nums;
 }
 .review-col-day {
-  width: 72px;
+  width: 106px;
 }
 .review-col-shift {
   width: 56px;

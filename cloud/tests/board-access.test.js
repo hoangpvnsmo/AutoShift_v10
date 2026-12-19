@@ -1,3 +1,4 @@
+import { displayNames } from "../src/auth/users.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { isolatedSite } from "./isolated-site.js";
@@ -91,7 +92,11 @@ test("Official employee edits require a linked account and respect checks withou
   await employee(edit, change);
   const updated = await board();
   assert.equal(updated.schedule[day][4], "BKD");
-  assert.equal(updated.history[0].actor, "linked");
+  const linked = await db.prepare("SELECT name FROM users WHERE username='linked'").first();
+  assert.equal(updated.history[0].actor, linked.name);
+  assert.equal(updated.changed[day + ":4"].actor, linked.name);
+  assert.equal(after.changed[day + ":2"].actor, linked.name);
+  assert.equal((await db.prepare("SELECT actor FROM operation_events ORDER BY id DESC LIMIT 1").first()).actor, "linked");
   const revision = updated.revision;
   assert.ok(!Object.hasOwn(updated, "pending"));
   assert.ok(!Object.hasOwn(updated, "confirm"));
@@ -102,4 +107,14 @@ test("Official employee edits require a linked account and respect checks withou
   await (
     await client("employee")
   )(edit, { revision, pairs }, 403);
+});
+
+test("Response names resolve account IDs and hide unknown IDs", async () => {
+  const db = { prepare: () => ({ bind: () => ({
+    all: async () => ({ results: [{ username: "linked", name: "Demo" }] }),
+  }) }) };
+  for (const field of ["actor", "created_by", "updated_by"]) {
+    const result = await displayNames(db, [{ [field]: "linked" }, { [field]: "missing" }], field);
+    assert.deepEqual(result.map(r => r[field]), ["Demo", "Chưa xác định"]);
+  }
 });

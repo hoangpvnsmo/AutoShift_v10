@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from "./DateField.vue";
 import { computed, ref, reactive } from "vue";
 import { api } from "../api";
 import { codeText, notify, state } from "../state";
@@ -233,8 +234,8 @@ function close() {
         </div>
         <template v-if="manual">
           <div class="form-grid">
-            <label>Từ ngày<input required type="date" v-model="form.start" /></label>
-            <label>Đến ngày<input required type="date" :min="form.start" v-model="form.end" /></label>
+            <label>Từ ngày<DateField required  v-model="form.start" /></label>
+            <label>Đến ngày<DateField required  :min="form.start" v-model="form.end" /></label>
           </div>
           <p class="form-hint">Chọn thành viên. Để trống ngày riêng để dùng thời gian của sự kiện.</p>
           <div class="members">
@@ -246,15 +247,13 @@ function close() {
                 {{ p.title }}</label
               >
               <template v-if="participants[p.key]">
-                <input
-                  type="date"
+                <DateField
                   :aria-label="'Từ ngày ' + p.name"
                   :min="form.start"
                   :max="form.end"
                   v-model="participants[p.key].start"
                 />
-                <input
-                  type="date"
+                <DateField
                   :aria-label="'Đến ngày ' + p.name"
                   :min="participants[p.key].start || form.start"
                   :max="form.end"
@@ -271,12 +270,11 @@ function close() {
       <template v-if="mode === 'split'">
         <p>{{ current.name }} · {{ span(current) }}</p>
         <label
-          >Ngày đầu đợt thứ hai<input
-            type="date"
+          >Ngày đầu đợt thứ hai<DateField
             v-model="form.date"
             :min="form.start"
             :max="form.end"
-            @input="form.parts = []"
+            @update:model-value="form.parts = []"
         /></label>
         <p class="form-hint">Hoặc chọn các thành viên cần tách riêng.</p>
         <div class="members">
@@ -341,7 +339,7 @@ summary {
     grid-template-columns: 1fr;
     gap: 8px;
   }
-  .member input[type="date"] {
+  .member .date-field {
     width: 45%;
   }
 }

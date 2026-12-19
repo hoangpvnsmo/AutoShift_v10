@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { dayText } from "../../dates";
+import DateField from "../DateField.vue";
 import { ref } from "vue";
 import type { Index } from "../../types";
 import { api } from "../../api";
@@ -51,12 +53,11 @@ async function save(opened: boolean) {
               ? "Đang mở"
               : "Đóng"
         }}
-        {{ item(month)?.deadline || "" }}</label
+        {{ dayText(item(month)?.deadline) }}</label
       >
     </div>
     <label
-      >Hạn đăng ký khi mở (tùy chọn)<input
-        type="date"
+      >Hạn đăng ký khi mở (tùy chọn)<DateField
         :min="index.today"
         v-model="deadline"
     /></label>

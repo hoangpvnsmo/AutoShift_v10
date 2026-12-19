@@ -467,3 +467,15 @@ Theo cách V8 áp dụng hồ sơ trong autoshift_web/profiles.py, cloud/src/rep
 CalendarBoard.vue truyền ngày Việt Nam từ API hiện có cho ScheduleGrid.vue. Ngày, thứ và mã ca hiện chữ đỏ trên nền xanh nhạt cho cả ba nhóm. Ô đổi ca giữ nền vàng. Không thay đổi Excel, CSDL hoặc nghiệp vụ V8.
 
 Kiểm thử frontend/tests/planning.mjs gồm todayColumnUi và cellActionsUi đạt 2/2, 0 lỗi. Build frontend đạt. Nghiệm thu bằng cách mở tháng hiện tại, đối chiếu Lịch dự kiến, ô đổi ca và ngày cuối tuần. Khi sang ngày, bảng cập nhật ở lần đồng bộ tiếp theo nếu vẫn trong tháng đang xem. Khi đang thao tác, đóng hộp thoại và thoát chế độ chọn ô để đồng bộ lại.
+
+### Hiển thị người thực hiện
+
+V10 giữ username trong nhật ký gốc. cloud/src/auth/users.js tra users.name khi trả dữ liệu. Các route bootstrap, catalog và planning áp dụng cho lịch, đăng ký, phiên bản năm, tác vụ và lịch sử. Bản ghi cũ dùng tên hiện tại. Không tìm thấy tài khoản thì hiển thị “Chưa xác định”, giữ nhãn hệ thống đã biết.
+
+Kiểm tra bằng cách rê chuột vào ô đã đổi của cả hai lịch và đối chiếu với lịch sử. Đã cập nhật board-access.test.js và mail.test.js, chạy cùng excel và catalog đạt 19/19, không lỗi. Không thay đổi frontend, CSDL, Solver hay quyền truy cập. Chưa nghiệm thu trên web thật.
+
+### Giờ ca và định dạng ngày
+
+- boards.js đọc rules.shift_hours của tháng. CalendarBoard.vue và dates.ts hiển thị giờ trong popup hai lịch, ghi rõ hôm trước hoặc hôm sau, tách hai dòng khi đi ca kép. Thiếu giờ thì chỉ hiện tên ca.
+- DateField.vue giữ giá trị ISO cho API và hiển thị dd/mm/yyyy ở các form. Dùng giờ Việt Nam cho mốc thời gian. Đã cập nhật lịch, nhân sự, đăng ký, thống kê Excel, email và kiểm tra quyền xem chi tiết duyệt trong HistoryDialog. Không thay đổi D1 hoặc thuật toán.
+- Kiểm thử dates, board-access, excel và mail đạt 16/16, 0 lỗi. Build frontend đạt. Nghiệm thu bằng cách mở ô ca 2 và ca kép trên hai lịch, đối chiếu cấu hình tháng, nhập 14/02/2027 trên máy dùng locale Mỹ và kiểm tra Excel. Lịch chọn ngày bật lên do trình duyệt cung cấp vẫn dùng ngôn ngữ máy.

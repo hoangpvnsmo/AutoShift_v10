@@ -201,6 +201,7 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
     kind: channel,
     year,
     demo: Boolean(yearRow.demo),
+    shift_hours: ctx.months[month].rules?.shift_hours ?? {},
     quota_override: ctx.months[month].quota_override ?? null,
     schedule: live,
     before: base,

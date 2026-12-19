@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { dayText } from "../dates";
+import DateField from "../components/DateField.vue";
 import { computed, reactive, ref, watch } from "vue";
 import { CirclePlus, Clock3, ListFilter, RefreshCw } from "lucide-vue-next";
 import { api } from "../api";
@@ -250,7 +252,7 @@ async function status(id: number, action: "confirmed" | "cancelled") {
           </thead>
           <tbody>
             <tr v-for="(t, i) in filtered" :key="t.id ?? 'source-' + i">
-              <td>{{ t.day }}</td>
+              <td>{{ dayText(t.day) }}</td>
               <td class="task-person">
                 {{ t.employee_name || "#" + t.employee_id }}
               </td>
@@ -353,9 +355,8 @@ async function status(id: number, action: "confirmed" | "cancelled") {
             </select></label
           >
           <label
-            >Ngày thực hiện<input
+            >Ngày thực hiện<DateField
               v-model="form.day"
-              type="date"
               :min="state.year + '-01-01'"
               :max="state.year + '-12-31'"
               required

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dayText } from "../../dates";
 import type { Board } from "../../types";
 import { admin, dateText } from "../../state";
 import Modal from "../Modal.vue";
@@ -30,8 +31,8 @@ const emit = defineEmits<{ close: []; undo: [id: number] }>();
       >
         Hoàn tác
       </button>
-      <p v-for="grant in event.exceptions" class="form-hint">
-        {{ grant.day }} · Ca {{ grant.shift }} · {{ grant.message }}
+      <p v-for="grant in admin ? event.exceptions : []" class="form-hint">
+        {{ dayText(grant.day) }} · Ca {{ grant.shift }} · {{ grant.message }}
         Vi phạm do {{ grant.actor }} duyệt lúc {{ dateText(grant.stamp) }} · {{ grant.reason }}
       </p>
       <ChangeList

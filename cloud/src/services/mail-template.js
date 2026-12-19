@@ -23,7 +23,8 @@ export function renderSwap(event, link) {
       date + " · " + name + " · " + before + " → " + after,
   );
   const url = /^https?:\/\//i.test(link) ? link + "/#schedule" : "";
-  const stamp = new Date(event.stamp).toLocaleString("vi-VN", {
+  const stamp = new Date(event.stamp).toLocaleString("en-GB", {
+    dateStyle: "short", timeStyle: "medium",
     timeZone: "Asia/Ho_Chi_Minh",
   });
   return {

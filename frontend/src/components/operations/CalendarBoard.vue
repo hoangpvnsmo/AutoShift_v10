@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dayText, shiftText } from "../../dates";
 import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue";
 import {
   ArrowRightLeft,
@@ -447,7 +448,7 @@ function confirmReview(accept: boolean, approval: Approval) {
                     ? "Đã đóng · chỉ quản lý được đăng ký"
                     : "Đã đóng đăng ký"
               }}
-              {{ board.deadline ? " · Hạn " + board.deadline : "" }} ·
+              {{ board.deadline ? " · Hạn " + dayText(board.deadline) : "" }} ·
               {{ board.registrations.length }} ô</span
             >
             <button
@@ -577,7 +578,7 @@ function confirmReview(accept: boolean, approval: Approval) {
           </summary>
           <p v-for="x in board.checks.issues">
             <strong v-if="x.approved">Vi phạm đã duyệt · </strong>
-            {{ x.day }} {{ x.shift ? "· Ca " + x.shift : "" }} · {{ x.message }}
+            {{ dayText(x.day) }} {{ x.shift ? "· Ca " + x.shift : "" }} · {{ x.message }}
           </p>
         </details>
         <div v-if="board.history.length" class="panel-footer">
@@ -603,13 +604,13 @@ function confirmReview(accept: boolean, approval: Approval) {
       <Modal
         v-if="dialog === 'info' && focus"
         :anchor="anchor"
-        :title="name(focus.employee_id) + ' · ' + focus.day"
+        :title="name(focus.employee_id) + ' · ' + dayText(focus.day)"
         @close="clear"
       >
         <p class="op-pre">
           {{
-            hints[key(focus)] ||
-            codeLabels[board.schedule[focus.day][focus.employee_id]]
+            [shiftText(board.schedule[focus.day][focus.employee_id] || "", board.shift_hours), hints[key(focus)]]
+              .filter(Boolean).join("\n") || codeLabels[board.schedule[focus.day][focus.employee_id]]
           }}
         </p>
         <div v-if="canSwap" class="actions">
@@ -631,7 +632,7 @@ function confirmReview(accept: boolean, approval: Approval) {
       </Modal>
       <Modal
         v-if="dialog === 'assignment' && focus"
-        :title="name(focus.employee_id) + ' · ' + focus.day"
+        :title="name(focus.employee_id) + ' · ' + dayText(focus.day)"
         @close="clear"
       >
         <label

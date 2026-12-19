@@ -1,3 +1,4 @@
+import { dayText, dateText } from "./dates.ts";
 import ExcelJS from "exceljs";
 import { Unzip, UnzipInflate, unzipSync, zipSync } from "fflate";
 import type { MonthView, Roster } from "./types";
@@ -379,11 +380,11 @@ export async function writeSchedule(view: MonthView) {
       reg.addRow([
         r.employee_id,
         people.find((p) => p.id === r.employee_id)?.name,
-        r.day,
+        dayText(r.day),
         r.code === "DT" ? "ĐT" : r.code === "BKD" ? "BKĐ" : r.code,
         r.note,
         r.updated_by,
-        r.updated_at,
+        dateText(r.updated_at),
       ]);
     [9, 26, 16, 10, 55, 22, 31].forEach((w, i) => (reg.getColumn(i + 1).width = w));
 
@@ -494,8 +495,8 @@ export async function writeReport(report: import("./types").Report) {
     ]),
   );
   for (let r = 3; r <= detail.rowCount; r++) {
-    detail.getCell(r, 3).numFmt = "yyyy-mm-dd";
-    detail.getCell(r, 4).numFmt = "yyyy-mm-dd";
+    detail.getCell(r, 3).numFmt = "dd/mm/yyyy";
+    detail.getCell(r, 4).numFmt = "dd/mm/yyyy";
   }
   return book.xlsx.writeBuffer();
 }

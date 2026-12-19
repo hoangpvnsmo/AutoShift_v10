@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from "../components/DateField.vue";
 import ObjectiveReport from "../components/ObjectiveReport.vue";
 import { computed, ref, watch } from "vue";
 import {
@@ -444,9 +445,8 @@ async function inspect(month: string) {
           </option>
         </select></label
       ><label v-if="dialog === 'replan'"
-        >Ngày hiệu lực<input
+        >Ngày hiệu lực<DateField
           v-model="effectiveFrom"
-          type="date"
           required
         /><span class="form-hint"
           >Chọn ngày đầu tháng. Các thay đổi danh sách điều độ viên có ngày hiệu

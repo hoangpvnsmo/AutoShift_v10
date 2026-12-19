@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { datesInText } from "../dates";
 import ObjectiveReport from "../components/ObjectiveReport.vue";
 import { ref, watch } from "vue";
 import { FileCheck2, FileText, RefreshCw } from "lucide-vue-next";
@@ -224,7 +225,7 @@ async function inspect(job: Job) {
               <td>{{ event.actor }}</td>
               <td>{{ event.action }}</td>
               <td>{{ event.month || "—" }}</td>
-              <td>{{ event.detail || "—" }}</td>
+              <td>{{ datesInText(event.detail || "—") }}</td>
             </tr>
           </tbody>
         </table>

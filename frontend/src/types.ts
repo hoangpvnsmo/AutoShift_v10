@@ -274,6 +274,7 @@ export interface OpEvent {
   exceptions?: { day: string; shift: number; message: string; actor: string; reason: string; stamp: string }[];
 }
 export interface Board extends MonthView {
+  shift_hours?: import("./dates").ShiftHours;
   swappable: string[];
   alternatives: Record<string, Record<string, string>>;
   notes?: Record<string, string>;

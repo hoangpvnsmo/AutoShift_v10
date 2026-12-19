@@ -1,3 +1,4 @@
+import { displayNames } from "../auth/users.js";
 
 export async function getBootstrap(db, user, version) {
   const { results } = await db.prepare(`
@@ -41,6 +42,7 @@ export async function listJobs(db) {
     LIMIT 100
   `).all();
 
+  await displayNames(db, results);
   return results.map(job => ({
     ...job,
     applied: Boolean(job.applied)

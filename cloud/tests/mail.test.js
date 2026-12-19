@@ -32,6 +32,7 @@ test("V8 notification uses the original event and omits private notes", () => {
   assert.ok(body.includes("01/03/2027 · A · Nghỉ → Ca 1 (Đêm)"));
   assert.ok(body.includes("https://example.invalid/#schedule"));
   assert.ok(!body.includes("private"));
+  assert.ok(body.includes("20/02/2027"));
   const { html } = renderSwap(
     { ...event, actor: "<img>", names: '{"1":"A&B"}' },
     "",
@@ -135,12 +136,14 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
   };
   const history = () => admin("/mail/history");
   await swap("proposed");
-  const { revision } = await admin(path + "/proposed");
+  const { revision, changed } = await admin(path + "/proposed");
+  assert.equal(changed[month + "-15:2"].actor, "Test");
   await admin(path + "/publish", { revision, accept: true });
   await swap("official", true);
   assert.deepEqual(await history(), []);
   await swap("official");
   const [row] = await history();
+  assert.equal(row.actor, "Test");
   assert.deepEqual(row.recipients.sort(), [
     "a@example.invalid",
     "all@example.invalid",

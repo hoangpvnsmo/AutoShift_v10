@@ -1,7 +1,7 @@
 import { shiftSettings } from "../repositories/shifts.js";
 import { manageMail } from "../services/mail.js";
 import { workEvents } from "../repositories/work-events.js";
-import { findActiveUser } from "../auth/users.js";
+import { findActiveUser, displayNames } from "../auth/users.js";
 import { isValidYear } from "../services/years.js";
 import {
   CatalogError,
@@ -108,6 +108,7 @@ async function yearRoute(db, user, year, part, body, url) {
   if (!part) {
     const summary = await yearSummary(db, year);
     check(summary, "Không tìm thấy năm.", 404);
+    await displayNames(db, summary.revisions, "created_by");
     return summary;
   }
   if (part === "tasks")
@@ -246,23 +247,19 @@ export async function catalogRoute(request, db, email, writeUser, json, env = { 
         )
         .all();
       return json(
-        history.results.map((r) => ({
+        (await displayNames(db, history.results)).map((r) => ({
           ...r,
           recipients: JSON.parse(r.recipients),
           remaining: JSON.parse(r.remaining),
         })),
       );
     }
-    if (events)
-      return json(
-        (
-          await db
-            .prepare(
-              "SELECT id,created_at,actor,action,month,detail FROM events ORDER BY id DESC LIMIT 200",
-            )
-            .all()
-        ).results,
-      );
+    if (events) {
+      const { results } = await db.prepare(
+        "SELECT id,created_at,actor,action,month,detail FROM events ORDER BY id DESC LIMIT 200",
+      ).all();
+      return json(await displayNames(db, results));
+    }
     if (job) {
       const id = Number(job[1]);
       check(Number.isSafeInteger(id) && id > 0);
@@ -284,6 +281,7 @@ export async function catalogRoute(request, db, email, writeUser, json, env = { 
         .bind(id)
         .first();
       check(result, "Không tìm thấy lần chạy.", 404);
+      await displayNames(db, [result]);
       const { report_json, ...details } = result;
       return json({
         ...details,
@@ -305,6 +303,12 @@ export async function catalogRoute(request, db, email, writeUser, json, env = { 
           delete event.exceptions;
           delete event.filename;
         }
+      await displayNames(db, [
+        ...result.history,
+        ...result.history.flatMap(e => e.exceptions ?? []),
+        ...Object.values(result.changed ?? {}),
+      ]);
+      await displayNames(db, result.registrations ?? [], "updated_by");
       return json(result);
     }
     if (policy || config)

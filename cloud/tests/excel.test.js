@@ -247,7 +247,7 @@ test("Reports export three V9 sheets with literal names, notes and filtered tota
   assert.equal(book.worksheets[1].getCell("B4").value, 2);
   assert.equal(book.worksheets[1].getCell("A3").value, "=1");
   assert.equal(book.worksheets[1].autoFilter, "A2:B3");
-  assert.equal(book.worksheets[2].getCell("C3").numFmt, "yyyy-mm-dd");
+  assert.equal(book.worksheets[2].getCell("C3").numFmt, "dd/mm/yyyy");
   assert.equal(book.worksheets[2].getCell("F3").value, "=1+1");
 });
 

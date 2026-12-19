@@ -66,7 +66,7 @@ function compile(file, imports) {
   });
   const exports = {};
   const load = (key) =>
-    key === "vue"
+    key.endsWith("/dates") ? compile("dates.ts", {}) : key === "vue"
       ? vue
       : (imports[key] ??
         (key.endsWith(".vue")
@@ -526,6 +526,7 @@ export async function cellActionsUi() {
       pending: [],
       history: [],
       swappable: ["1"],
+      shift_hours: { 1: { start: "22:45", end: "07:30", start_day_offset: -1, end_day_offset: 0 } },
       schedule: { [day]: { 1: code } },
       notes: { [day + ":1"]: "Test note" },
       abroad: { [day + ":1"]: true },
@@ -562,6 +563,7 @@ export async function cellActionsUi() {
       assert.equal(grid.today, channel === "official" ? day : undefined);
       grid.onCell(person, day, code, {});
       await vue.nextTick();
+      if (code === "1") assert.match(text(root), /Ca đêm từ 22h45 \(hôm trước\) - 7h30/);
       assert.equal(!!button("Sửa ô"), role === "admin" || (role === "employee" && channel === "official"));
       assert.equal(!!button("Đổi ca"), role !== "viewer" && code === "1");
       if (code === "CT") {

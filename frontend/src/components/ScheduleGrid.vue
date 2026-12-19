@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { dayText } from "../dates";
 import { computed } from "vue";
 import { Star } from "lucide-vue-next";
 import { codeText, notify, roleLabels } from "../state";
@@ -87,7 +88,7 @@ function diagnostic(day: string, { rule, shift }: CheckRow) {
 }
 const emitCheck = (day: string, row: CheckRow) => {
   const msg = diagnostic(day, row).message;
-  if (msg) notify(day + " · " + msg, true);
+  if (msg) notify(dayText(day) + " · " + msg, true);
 };
 
 function interactive(person: Person, day: string) {
@@ -130,7 +131,7 @@ function cell(person: Person, day: string) {
             :aria-current="day.date === today ? 'date' : undefined"
             :title="
               [
-                day.date,
+                dayText(day.date),
                 day.holiday,
                 day.staffing
                   ?.map(
@@ -212,14 +213,14 @@ function cell(person: Person, day: string) {
               :is="interactive(person, day.date) ? 'button' : 'div'"
               class="cell-content"
               :class="{ 'is-changed': cell(person, day.date).changed }"
-              :aria-label="`${person.name}, ${day.date}, ${cell(person, day.date).changed ? 'từ ' + (cell(person, day.date).old || 'trống') + ' sang ' : ''}${cell(person, day.date).next ?? 'hủy đăng ký'}`"
+              :aria-label="`${person.name}, ${dayText(day.date)}, ${cell(person, day.date).changed ? 'từ ' + (cell(person, day.date).old || 'trống') + ' sang ' : ''}${cell(person, day.date).next ?? 'hủy đăng ký'}`"
               :title="hints?.[day.date + ':' + person.id]"
               @click="
                 interactive(person, day.date) &&
                 emit(
                   'cell',
                   person,
-                  day.date,
+                  dayText(day.date),
                   data.schedule[day.date]?.[person.id],
                   ($event.currentTarget as HTMLElement).getBoundingClientRect(),
                 )

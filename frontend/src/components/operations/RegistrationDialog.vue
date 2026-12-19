@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DateField from "../DateField.vue";
 import { ref, computed } from "vue";
 import { api } from "../../api";
 import { codeLabels, codeText, notify } from "../../state";
@@ -54,16 +55,14 @@ async function save(remove = false) {
     <form @submit.prevent="save()">
       <div class="form-grid">
         <label
-          >Từ ngày<input
-            type="date"
+          >Từ ngày<DateField
             required
             v-model="from"
             :min="board.days[0].date"
             :max="board.days.at(-1)?.date"
         /></label>
         <label
-          >Đến ngày<input
-            type="date"
+          >Đến ngày<DateField
             required
             v-model="until"
             :min="from"

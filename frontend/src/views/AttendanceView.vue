@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { dayText, datesInText } from "../dates";
+import DateField from "../components/DateField.vue";
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import { LoaderCircle } from "lucide-vue-next";
 import { api, saveExcel } from "../api";
@@ -235,7 +237,7 @@ const unknown = computed(() =>
         </div>
       </div>
       <div class="notice" v-if="!tab && unknown">Có mã lạ. Kiểm tra các ô đề xuất + trước khi lưu.</div>
-      <div class="notice" v-if="issues.length">{{ issues.join(" · ") }}</div>
+      <div class="notice" v-if="issues.length">{{ issues.map(datesInText).join(" · ") }}</div>
       <div class="gridbox" v-if="!tab && data">
         <table class="att">
           <thead>
@@ -264,7 +266,7 @@ const unknown = computed(() =>
               <td>{{ p.name }}</td>
               <td
                 v-for="(d, i) in data.days"
-                :title="p.name + ' · ' + d.date + ' · Lịch gốc: ' + p.source[i]"
+                :title="p.name + ' · ' + dayText(d.date) + ' · Lịch gốc: ' + p.source[i]"
                 :class="{
                   week: d.weekday >= 5,
                   holiday: holidays.includes(d.date),
@@ -278,7 +280,7 @@ const unknown = computed(() =>
                   v-model="rows[p.id][i]"
                   :disabled="busy || p.source[i] === 'P'"
                   @change="issues = []"
-                  :aria-label="p.name + ' ' + d.date"
+                  :aria-label="p.name + ' ' + dayText(d.date)"
                 >
                   <option
                     v-for="c in ['', ...codes]"
@@ -351,7 +353,7 @@ const unknown = computed(() =>
     <Modal v-if="config" title="Cấu hình chấm công" @close="config = false">
       <div class="settings">
         <template v-if="!tab && data"
-          ><b>Ngày lễ và nghỉ bù · {{ month }}</b>
+          ><b>Ngày lễ và nghỉ bù · {{ month.split("-").reverse().join("/") }}</b>
           <div class="calendar">
             <button
               v-for="d in data.days"
@@ -374,7 +376,7 @@ const unknown = computed(() =>
           /></label>
           <b>Trực ca tại cơ quan</b>
           <div>
-            <input type="date" v-model="picked" :min="year + '-01-01'" :max="year + '-12-31'" /><button
+            <DateField  v-model="picked" :min="year + '-01-01'" :max="year + '-12-31'" /><button
               class="button"
               @click="addDate"
             >
@@ -389,7 +391,7 @@ const unknown = computed(() =>
               duty = [];
             "
           >
-            {{ d }} ×
+            {{ dayText(d) }} ×
           </button>
         </template>
         <button

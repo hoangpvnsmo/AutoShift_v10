@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { dayText } from "../dates";
+import DateField from "../components/DateField.vue";
 import { computed, reactive, ref } from "vue";
 import {
   Clock3,
@@ -85,7 +87,7 @@ const exportColumns = computed(() => {
     { key: "can_afternoon", label: "Ca chiều", value: (p) => (["INACTIVE", "OTHER"].includes(p.role) ? "" : p.can_afternoon ? "Có" : "") },
     { key: "admin_support", label: "Hỗ trợ thường", value: (p) => (["INACTIVE", "OTHER"].includes(p.role) ? "" : p.admin_support ? "Có" : "") },
     { key: "admin_holiday_support", label: "Hỗ trợ lễ", value: (p) => (["INACTIVE", "OTHER"].includes(p.role) ? "" : p.admin_holiday_support ? "Có" : "") },
-    { key: "starts_on", label: "Hiệu lực từ", value: (p) => p.starts_on || "" },
+    { key: "starts_on", label: "Hiệu lực từ", value: (p) => dayText(p.starts_on) },
   ];
   if (admin.value) {
     const accountOf = (p: Person) => data.value?.accounts.find((a) => a.employee_id === p.id);
@@ -420,7 +422,7 @@ async function remove(id: number) {
                 <td>{{ person.admin_support ? "Có" : "—" }}</td>
                 <td>{{ person.admin_holiday_support ? "Có" : "—" }}</td>
               </template>
-              <td>{{ person.starts_on || "—" }}</td>
+              <td>{{ dayText(person.starts_on) || "—" }}</td>
               <td v-if="admin">{{ person.email || "—" }}</td>
               <td v-if="admin">{{ person.notify_all_swaps ? "Có" : "—" }}</td>
               <td v-if="admin">
@@ -464,7 +466,7 @@ async function remove(id: number) {
                 {{ change.person.name }} · #{{ change.person.employee_id }}
               </td>
               <td>{{ roleLabels[change.person.role] }}</td>
-              <td>{{ change.effective_from }}</td>
+              <td>{{ dayText(change.effective_from) }}</td>
               <td>Chờ Replan</td>
               <td v-if="admin">
                 <button
@@ -565,9 +567,8 @@ async function remove(id: number) {
             </select></label
           ><label
             v-if="form.role !== 'INACTIVE' || editing"
-            >Hiệu lực từ<input
+            >Hiệu lực từ<DateField
               v-model="form.effective_from"
-              type="date"
               required
             /><span class="form-hint"
               >Từ ngày đầu tháng, chỉ áp dụng cho thông tin xếp lịch.</span

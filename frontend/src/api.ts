@@ -1,3 +1,4 @@
+import { datesInText } from "./dates";
 let csrf = "";
 
 export class ApiError extends Error {
@@ -45,7 +46,7 @@ async function readResponse<T>(response: Response, path: string): Promise<T> {
       ? error.detail.map((e: { msg: string }) => e.msg).join("; ")
       : error.detail;
     throw new ApiError(
-      String(detail || "Không thực hiện được thao tác."),
+      datesInText(String(detail || "Không thực hiện được thao tác.")),
       response.status,
     );
   }

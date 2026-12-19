@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { dayText } from "../dates";
+import DateField from "../components/DateField.vue";
 import { computed, ref, watch } from "vue";
 import { ArrowDown, ArrowUp, CirclePlus, Save, Trash2 } from "lucide-vue-next";
 import AccountSettings from "../components/AccountSettings.vue";
@@ -267,9 +269,8 @@ async function saveCalendar() {
       <div class="settings-columns">
         <div>
           <form class="toolbar" @submit.prevent="addHoliday">
-            <input
+            <DateField
               v-model="holidayDay"
-              type="date"
               :min="`${state.year}-01-01`"
               :max="`${state.year}-12-31`"
               aria-label="Ngày lễ"
@@ -293,11 +294,11 @@ async function saveCalendar() {
               </thead>
               <tbody>
                 <tr v-for="holiday in calendar?.holidays" :key="holiday.day">
-                  <td>{{ holiday.day }}</td>
+                  <td>{{ dayText(holiday.day) }}</td>
                   <td>
                     <input
                       v-model="holiday.name"
-                      :aria-label="`Tên lễ ${holiday.day}`"
+                      :aria-label="`Tên lễ ${dayText(holiday.day)}`"
                     />
                   </td>
                   <td>
@@ -306,13 +307,13 @@ async function saveCalendar() {
                       v-model="calendar.core_days"
                       type="checkbox"
                       :value="holiday.day"
-                      :aria-label="`Ngày lõi ${holiday.day}`"
+                      :aria-label="`Ngày lõi ${dayText(holiday.day)}`"
                     />
                   </td>
                   <td>
                     <button
                       class="icon-button"
-                      :aria-label="`Bỏ ngày lễ ${holiday.day}`"
+                      :aria-label="`Bỏ ngày lễ ${dayText(holiday.day)}`"
                       @click="removeHoliday(holiday.day)"
                     >
                       <Trash2 :size="15" />
