@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { dayText, dateText, isoDay, shiftText } from "../src/dates.ts";
-import { cellActionsUi, todayColumnUi } from "./planning.mjs";
+import { cellActionsUi, todayColumnUi, scheduleFlowUi } from "./planning.mjs";
 
 test("Vietnam dates and day-first input", () => {
   assert.equal(dayText("2027-02-14"), "14/02/2027");
   assert.equal(isoDay("29/02/2028"), "2028-02-29");
+  assert.equal(isoDay(" 14/02/2027 "), "2027-02-14");
   assert.equal(isoDay("29/02/2027"), "");
   assert.equal(isoDay("02/14/2027"), "");
   assert.match(dateText("2027-02-13T18:05:00Z"), /14\/02\/2027.*01:05/);
@@ -22,3 +23,7 @@ test("Configured shift times including double shift", () => {
 });
 test("Cell popup", async () => cellActionsUi());
 test("Today column", async () => todayColumnUi());
+
+for (const flow of ["swap", "edit", "register-base", "register-temp", "repair"]) {
+  test("Grid date keys: " + flow, () => scheduleFlowUi(flow));
+}

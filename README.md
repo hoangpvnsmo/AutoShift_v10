@@ -479,3 +479,28 @@ Kiểm tra bằng cách rê chuột vào ô đã đổi của cả hai lịch v�
 - boards.js đọc rules.shift_hours của tháng. CalendarBoard.vue và dates.ts hiển thị giờ trong popup hai lịch, ghi rõ hôm trước hoặc hôm sau, tách hai dòng khi đi ca kép. Thiếu giờ thì chỉ hiện tên ca.
 - DateField.vue giữ giá trị ISO cho API và hiển thị dd/mm/yyyy ở các form. Dùng giờ Việt Nam cho mốc thời gian. Đã cập nhật lịch, nhân sự, đăng ký, thống kê Excel, email và kiểm tra quyền xem chi tiết duyệt trong HistoryDialog. Không thay đổi D1 hoặc thuật toán.
 - Kiểm thử dates, board-access, excel và mail đạt 16/16, 0 lỗi. Build frontend đạt. Nghiệm thu bằng cách mở ô ca 2 và ca kép trên hai lịch, đối chiếu cấu hình tháng, nhập 14/02/2027 trên máy dùng locale Mỹ và kiểm tra Excel. Lịch chọn ngày bật lên do trình duyệt cung cấp vẫn dùng ngôn ngữ máy.
+
+### Sửa popup khi bấm ô lịch
+
+ScheduleGrid.vue chỉ định dạng ngày khi hiển thị. Sự kiện cell phải truyền yyyy-mm-dd để tra lịch và đăng ký. Đây là thay đổi duy nhất trong mã vận hành. Không đổi D1, API, quyền hoặc Solver.
+
+frontend/tests/planning.mjs và frontend/tests/dates.test.mjs kiểm tra thao tác trên component Vue với API giả lập. Thử đối chứng cùng 5 trường hợp trên ScheduleGrid của eb21d00 đều lỗi, sau sửa đều đạt.
+
+- Đổi ca khác ngày và sửa ô trên lịch chính thức. Kiểm tra ngày, ID, revision và đường dẫn xem trước.
+- Đăng ký BKĐ nhiều ngày trên lịch nền và bản tạm. Kiểm tra ngày bắt đầu và kết thúc gửi đi.
+- Mở chi tiết đăng ký trên Repair. Kiểm tra ngày, nhân sự và nội dung.
+- Kế hoạch năm dùng bảng để xem, không nhận sự kiện bấm ô này.
+
+Kiểm thử local ngày 19/12/2026 trên dữ liệu tổng hợp, không ghi remote
+
+| Bộ kiểm thử | Đạt | Lỗi |
+|---|---:|---:|
+| cloud npm.cmd test với TEST_SHIFT_SOLVER=1, concurrency 2 | 87 | 0 |
+| cloud npm.cmd run test:solver | 1 | 0 |
+| solver python -B -m unittest test_runner_access | 4 | 0 |
+| frontend node --test tests/dates.test.mjs với múi giờ Việt Nam và New York, tính một lần | 9 | 0 |
+| accountUi và policyUi chạy riêng | 2 | 0 |
+
+Build frontend đạt, Vite cảnh báo gói trên 500 kB. Annual SEED_READY. Year Balance, Replan và Repair VALIDATED. Tết Repair qua kiểm định nhưng còn RESIDUAL_REMAINS ở dữ liệu thử. Khôi phục snapshot đạt.
+
+Nghiệm thu thêm trên trình duyệt với dữ liệu thử. Bấm ca 1 tháng 01/2027, xem giờ và thử đổi khác ngày, mở Sửa ô rồi hủy. Đăng ký nhiều ngày trên lịch dự kiến và kiểm tra lại trong Repair. Chưa push hoặc deploy.

@@ -38,44 +38,47 @@ async function save(opened: boolean) {
 </script>
 <template>
   <Modal title="Mở và đóng đăng ký" @close="emit('close')">
-    <div class="op-months">
-      <label v-for="month in months" :key="month" class="checkbox-line"
-        ><input
-          type="checkbox"
-          :disabled="item(month)?.live"
-          v-model="selected"
-          :value="month"
-        />{{ month }} ·
-        {{
-          item(month)?.live
-            ? "Đã công bố"
-            : item(month)?.opened
-              ? "Đang mở"
-              : "Đóng"
-        }}
-        {{ dayText(item(month)?.deadline) }}</label
-      >
-    </div>
-    <label
-      >Hạn đăng ký khi mở (tùy chọn)<DateField
-        :min="index.today"
-        v-model="deadline"
-    /></label>
-    <div v-if="error" class="error-message">{{ error }}</div>
-    <div class="dialog-footer">
-      <button
-        :disabled="busy || !selected.length"
-        class="button"
-        @click="save(false)"
-      >
-        Đóng đăng ký</button
-      ><button
-        class="button primary"
-        :disabled="busy || !selected.length"
-        @click="save(true)"
-      >
-        Mở đăng ký
-      </button>
-    </div></Modal
+    <form @submit.prevent="save(true)">
+      <div class="op-months">
+        <label v-for="month in months" :key="month" class="checkbox-line"
+          ><input
+            type="checkbox"
+            :disabled="item(month)?.live"
+            v-model="selected"
+            :value="month"
+          />{{ month }} ·
+          {{
+            item(month)?.live
+              ? "Đã công bố"
+              : item(month)?.opened
+                ? "Đang mở"
+                : "Đóng"
+          }}
+          {{ dayText(item(month)?.deadline) }}</label
+        >
+      </div>
+      <label
+        >Hạn đăng ký khi mở (tùy chọn)<DateField
+          :min="index.today"
+          v-model="deadline"
+      /></label>
+      <div v-if="error" class="error-message">{{ error }}</div>
+      <div class="dialog-footer">
+        <button
+          type="button"
+          :disabled="busy || !selected.length"
+          class="button"
+          @click="save(false)"
+        >
+          Đóng đăng ký</button
+        ><button
+          type="submit"
+          class="button primary"
+          :disabled="busy || !selected.length"
+        >
+          Mở đăng ký
+        </button>
+      </div>
+    </form></Modal
   >
 </template>

@@ -17,7 +17,7 @@ watch(() => [props.min, props.max], () => update(draft.value));
 function update(text: string) {
   draft.value = text;
   const day = isoDay(text);
-  const invalid = text && (!day || (props.min && day < props.min) || (props.max && day > props.max));
+  const invalid = Boolean(text.trim()) && (!day || (props.min && day < props.min) || (props.max && day > props.max));
   field.value?.setCustomValidity(invalid ? "Nhập ngày hợp lệ trong phạm vi cho phép (dd/mm/yyyy)." : "");
   model.value = invalid ? "" : day;
 }

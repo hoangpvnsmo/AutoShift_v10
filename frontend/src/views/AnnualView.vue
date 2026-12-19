@@ -429,53 +429,55 @@ async function inspect(month: string) {
       v-if="dialog && !['clear', 'new'].includes(dialog)"
       :title="workflowNames[dialog] || ''"
       @close="dialog = null"
-      ><p>
-        {{
-          dialog === "annual"
-            ? "Giải đủ 12 tháng, kiểm định và lưu thành phương án năm mới. Lịch đang dùng chỉ đổi sau khi bạn chọn áp dụng."
-            : dialog === "year_balance"
-              ? "Cân công và đêm theo thời gian tham gia của từng người từ lịch hiện tại, kể cả sau REPLAN thêm người. Giữ nguyên phần đã qua. Thay đổi danh sách điều độ viên đang chờ cần REPLAN và áp dụng trước."
-              : "Lập lại lịch tương lai theo thay đổi danh sách điều độ viên hoặc định biên đã chọn."
-        }}
-      </p>
-      <label v-if="dialog === 'year_balance'"
-        >Bắt đầu cân từ tháng<select v-model.number="startMonth">
-          <option v-for="n in 11" :key="n" :value="n + 1">
-            Tháng {{ n + 1 }} / {{ state.year }}
-          </option>
-        </select></label
-      ><label v-if="dialog === 'replan'"
-        >Ngày hiệu lực<DateField
-          v-model="effectiveFrom"
-          required
-        /><span class="form-hint"
-          >Chọn ngày đầu tháng. Các thay đổi danh sách điều độ viên có ngày hiệu
-          lực từ thời điểm này trở đi.</span
-        ></label
-      >
-      <label v-if="dialog === 'replan'"
-        >Số người mỗi ca từ ngày hiệu lực
-        <input
-          v-model.number="staffPerShift"
-          type="number"
-          min="1"
-          step="1"
-          placeholder="Giữ định biên hiện tại"
-        />
-        <span class="form-hint"
-          >Để trống khi đã cập nhật Cấu hình ca trực. Nếu nhập, cả ba ca mỗi ngày
-          phải đủ đúng số này đến hết năm, kể cả ngày lễ.</span
+      ><form @submit.prevent="run">
+        <p>
+          {{
+            dialog === "annual"
+              ? "Giải đủ 12 tháng, kiểm định và lưu thành phương án năm mới. Lịch đang dùng chỉ đổi sau khi bạn chọn áp dụng."
+              : dialog === "year_balance"
+                ? "Cân công và đêm theo thời gian tham gia của từng người từ lịch hiện tại, kể cả sau REPLAN thêm người. Giữ nguyên phần đã qua. Thay đổi danh sách điều độ viên đang chờ cần REPLAN và áp dụng trước."
+                : "Lập lại lịch tương lai theo thay đổi danh sách điều độ viên hoặc định biên đã chọn."
+          }}
+        </p>
+        <label v-if="dialog === 'year_balance'"
+          >Bắt đầu cân từ tháng<select v-model.number="startMonth">
+            <option v-for="n in 11" :key="n" :value="n + 1">
+              Tháng {{ n + 1 }} / {{ state.year }}
+            </option>
+          </select></label
+        ><label v-if="dialog === 'replan'"
+          >Ngày hiệu lực<DateField
+            v-model="effectiveFrom"
+            required
+          /><span class="form-hint"
+            >Chọn ngày đầu tháng. Các thay đổi danh sách điều độ viên có ngày hiệu
+            lực từ thời điểm này trở đi.</span
+          ></label
         >
-      </label>
-      <p class="form-hint">
-        Thông số chạy lấy từ Cấu hình. Không tự ghi đè lịch tháng đã công bố.
-      </p>
-      <div class="dialog-footer">
-        <button class="button" @click="dialog = null">Để sau</button
-        ><button class="button primary" :disabled="busy" @click="run">
-          <Play :size="15" />Bắt đầu
-        </button>
-      </div></Modal
+        <label v-if="dialog === 'replan'"
+          >Số người mỗi ca từ ngày hiệu lực
+          <input
+            v-model.number="staffPerShift"
+            type="number"
+            min="1"
+            step="1"
+            placeholder="Giữ định biên hiện tại"
+          />
+          <span class="form-hint"
+            >Để trống khi đã cập nhật Cấu hình ca trực. Nếu nhập, cả ba ca mỗi ngày
+            phải đủ đúng số này đến hết năm, kể cả ngày lễ.</span
+          >
+        </label>
+        <p class="form-hint">
+          Thông số chạy lấy từ Cấu hình. Không tự ghi đè lịch tháng đã công bố.
+        </p>
+        <div class="dialog-footer">
+          <button type="button" class="button" @click="dialog = null">Để sau</button
+          ><button type="submit" class="button primary" :disabled="busy">
+            <Play :size="15" />Bắt đầu
+          </button>
+        </div>
+      </form></Modal
     >
     <Modal
       v-if="dialog === 'clear'"

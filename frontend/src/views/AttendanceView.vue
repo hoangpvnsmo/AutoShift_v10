@@ -375,14 +375,14 @@ const unknown = computed(() =>
             >Giờ mỗi ca <input type="number" v-model.number="hours" min="1" max="24" @change="duty = []"
           /></label>
           <b>Trực ca tại cơ quan</b>
-          <div>
-            <DateField  v-model="picked" :min="year + '-01-01'" :max="year + '-12-31'" /><button
+          <form @submit.prevent="addDate">
+            <DateField v-model="picked" :min="year + '-01-01'" :max="year + '-12-31'" required /><button
               class="button"
-              @click="addDate"
+              type="submit"
             >
               Thêm ngày
             </button>
-          </div>
+          </form>
           <button
             v-for="d in dates"
             class="button"

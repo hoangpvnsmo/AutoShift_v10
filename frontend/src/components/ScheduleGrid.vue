@@ -220,7 +220,7 @@ function cell(person: Person, day: string) {
                 emit(
                   'cell',
                   person,
-                  dayText(day.date),
+                  day.date,
                   data.schedule[day.date]?.[person.id],
                   ($event.currentTarget as HTMLElement).getBoundingClientRect(),
                 )

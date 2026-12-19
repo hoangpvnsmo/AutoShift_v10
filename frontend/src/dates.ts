@@ -7,8 +7,9 @@ export function datesInText(text: string) {
 }
 
 export function isoDay(text: string) {
-  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(text)) return "";
-  const day = text.split("/").reverse().join("-");
+  const clean = text.trim();
+  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(clean)) return "";
+  const day = clean.split("/").reverse().join("-");
   return Number.isFinite(Date.parse(day)) && new Date(day).toISOString().startsWith(day) ? day : "";
 }
 

@@ -22,6 +22,8 @@ const node = (type, text = "") => ({
   },
   removeEventListener() {},
   options: [],
+  validity: { customError: false },
+  setCustomValidity(message) { this.validity.customError = !!message; },
 });
 const renderer = vue.createRenderer({
   createElement: (type) => node(type),
@@ -507,7 +509,7 @@ export async function attendanceUi(month) {
 export async function cellActionsUi() {
   setupDocument();
   globalThis.window = { setInterval };
-  const day = "2027-03-15",
+  const day = "2027-01-15",
     person = { id: 1, name: "Test", role: "SHIFT" };
   for (const [channel, role, code] of [
     ["official", "admin", "1"],
@@ -515,11 +517,14 @@ export async function cellActionsUi() {
     ["official", "employee", "1"],
     ["official", "viewer", "1"],
   ]) {
-    const state = { month: "2027-03", today: day, years: [], user: { role, employee_id: 1 } };
+    const state = { month: "2027-01", today: day, years: [], user: { role, employee_id: 1 } };
     const board = {
       version_id: 1,
       today: day,
-      demo: true,
+      demo: false,
+      published: channel === "official",
+      days: [{ date: day, day: 15, weekday: 4 }],
+      statistics: [],
       temporary: true,
       employees: [person],
       registrations: [],
@@ -538,20 +543,13 @@ export async function cellActionsUi() {
       codeLabels: { 1: "Night", CT: "Trip" },
       fail: assert.fail,
     };
-    let grid;
     const view = compile("components/operations/CalendarBoard.vue", {
       "../../state": store,
       "../../api": { api: async (path) => (path.endsWith("/index") ? { today: day } : board) },
       "./registrations": compile("components/operations/registrations.ts", { "../../state": store }),
-      "../ScheduleGrid.vue": {
-        default: {
-          inheritAttrs: false,
-          setup(_, ctx) {
-            grid = ctx.attrs;
-            return () => vue.h("div");
-          },
-        },
-      },
+      "../ScheduleGrid.vue": compile("components/ScheduleGrid.vue", {
+        "../state": { codeText: String, roleLabels: { SHIFT: "Shift", ADMIN: "Partial", OTHER: "Other" } },
+      }),
     }).default;
     const root = node("root"),
       app = renderer.createApp(view, { channel });
@@ -560,8 +558,10 @@ export async function cellActionsUi() {
       await wait(0);
       const button = (label) => flatten(root).find((n) => n.type === "button" && text(n) === label);
       assert.ok(!button("Đổi ca") && !button("Sửa ô"));
-      assert.equal(grid.today, channel === "official" ? day : undefined);
-      grid.onCell(person, day, code, {});
+      const cell = flatten(root).find(n => n.props.class?.includes("cell-content"));
+      assert.equal(flatten(root).some(n => n.props["aria-current"] === "date"), channel === "official");
+      assert.ok(cell.props["aria-label"].includes("15/01/2027"));
+      cell.props.onClick({ currentTarget: { getBoundingClientRect: () => ({}) } });
       await vue.nextTick();
       if (code === "1") assert.match(text(root), /Ca đêm từ 22h45 \(hôm trước\) - 7h30/);
       assert.equal(!!button("Sửa ô"), role === "admin" || (role === "employee" && channel === "official"));
@@ -573,7 +573,7 @@ export async function cellActionsUi() {
       } else if (button("Đổi ca")) {
         button("Đổi ca").props.onClick();
         await vue.nextTick();
-        assert.deepEqual(grid.selected, [day + ":1"]);
+        assert.equal(flatten(root).filter(n => n.props.class?.includes("cell-picked")).length, 1);
       }
     } finally {
       app.unmount();
@@ -673,4 +673,94 @@ export async function todayColumnUi() {
   } finally {
     app.unmount();
   }
+}
+
+// Exercise the real grid -> dialog -> request boundary, without writing to a live API.
+export async function scheduleFlowUi(flow) {
+  setupDocument();
+  globalThis.window = { setInterval };
+  const month = "2027-01", day = month + "-05", next = month + "-16";
+  const state = { month, today: day, years: [], user: { role: "employee", employee_id: 1 } };
+  const store = {
+    state, admin: vue.ref(false), codeText: String, dateText: String,
+    codeLabels: { 1: "Night", 2: "Day", BKD: "Unavailable" },
+    roleLabels: { SHIFT: "Shift", ADMIN: "Partial", OTHER: "Other" },
+    notify() {}, fail: assert.fail,
+  };
+  const proposed = flow.startsWith("register");
+  const data = {
+    month, version_id: 1, revision: 7, today: day, demo: false, opened: true,
+    published: !proposed, temporary: flow !== "register-base",
+    employees: [{id: 1, name: "A", role: "SHIFT"}, {id: 2, name: "B", role: "ADMIN"}],
+    days: [day, next].map((date, i) => ({date, day: i ? 16 : 5, weekday: i ? 5 : 1})),
+    schedule: { [day]: {1: "1", 2: "2"}, [next]: {1: "2", 2: "1"} },
+    history: [], statistics: [], swappable: ["1", "2"], alternatives: {},
+    registrations: flow === "repair" ? [{day, employee_id: 1, code: "CT", note: "Note"}] : [],
+  };
+  const posts = [];
+  async function api(path, method, body) {
+    if (body) posts.push({path, body});
+    return path.endsWith("/index") ? {today: day} : data;
+  }
+  const imports = {
+    "../../state": store, "../../api": {api},
+    "../ScheduleGrid.vue": compile("components/ScheduleGrid.vue", {"../state": store}),
+    "./registrations": compile("components/operations/registrations.ts", {"../../state": store}),
+  };
+  if (proposed) imports["./RegistrationDialog.vue"] = compile("components/operations/RegistrationDialog.vue", {
+    ...imports, "../DateField.vue": compile("components/DateField.vue", {}),
+  });
+  const repair = flow === "repair";
+  const view = compile("components/operations/" + (repair ? "RepairRegistrations" : "CalendarBoard") + ".vue", imports).default;
+  const root = node("root");
+  const app = renderer.createApp(view, repair ? {data, result:false} : {channel: proposed ? "proposed" : "official"});
+  const all = () => flatten(root);
+  const click = async label => {
+    const button = all().find(n => n.type === "button" && text(n) === label);
+    assert.ok(button && !button.props.disabled, label);
+    button.props.onClick({});
+    await wait(0);
+  };
+  const pick = async i => {
+    const cell = all().filter(n => n.props.class?.includes("cell-content"))[i];
+    cell.props.onClick({currentTarget: {getBoundingClientRect: () => ({})}});
+    await vue.nextTick();
+  };
+  app.mount(root);
+  try {
+    await wait(0);
+    if (flow === "register-temp") await click("Đăng ký");
+    await pick(0);
+    if (repair) {
+      assert.ok(text(root).includes("A · 05/01/2027"));
+      assert.ok(text(root).includes("Note"));
+      return;
+    }
+    if (proposed) {
+      const inputs = all().filter(n => n.props.placeholder === "dd/mm/yyyy");
+      assert.deepEqual(inputs.map(n=>n.value), ["05/01/2027","05/01/2027"]);
+      inputs[1].props.onInput({target:{value:"16/01/2027"}});
+      await vue.nextTick();
+      await all().find(n=>n.type==="form").props.onSubmit({preventDefault(){}});
+      assert.equal(posts[0].path, "/months/2027-01/registrations");
+      assert.equal(posts[0].body.until, next);
+      assert.equal(posts[0].body.day, day);
+      assert.equal(posts[0].body.code, "BKD");
+    } else {
+      if (flow === "swap") {
+        await click("Đổi ca");
+        await pick(3);
+        await click("Xem trước · 2 ô");
+        assert.deepEqual(posts[0].body.pairs, [[{day,employee_id:1},{day:next,employee_id:2}]]);
+      } else {
+        await click("Sửa ô");
+        await click("Kiểm tra thay đổi");
+        assert.equal(posts[0].body.cells[0].day, day);
+      }
+      assert.equal(posts[0].path, "/operations/2027-01/official/edit");
+      assert.equal(posts[0].body.preview, true);
+    }
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].body.revision, 7);
+  } finally { app.unmount(); }
 }

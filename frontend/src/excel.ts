@@ -172,7 +172,7 @@ function addChecks(sheet: ExcelJS.Worksheet, view: MonthView, people: MonthView[
   const following = checks?.following;
   const next = new Date(Date.parse(days.at(-1)!.date) + 86400000).toISOString().slice(0, 10);
   if (following && Object.keys(following).length && checks?.rules.overlap !== "off")
-    labels.push("Gối ca " + next);
+    labels.push("Gối ca " + dayText(next));
   for (const label of labels) {
     const row = sheet.addRow([null, label]);
     row.height = missing && label === labels[1] ? 34 : 22;
