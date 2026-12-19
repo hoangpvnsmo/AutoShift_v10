@@ -798,3 +798,91 @@ export async function reportPeriodsUi() {
   assert.equal(requests, 1);
   app.unmount();
 }
+
+export async function annualCandidateStatsUi() {
+  setupDocument();
+  let applied = false;
+  let candidateCalls = 0;
+  const rows = (q) => [{
+    employee_id: 1, name: "Test A", basic_work: q, holiday_work: 0,
+    past_work: 0, future_work: q, shift_ot_minutes: 0, task_ot_minutes: 0,
+    counts: {}, q, standard_work: 250,
+  }];
+  const job = () => ({
+    id: 7, workflow: "year_balance", year: 2027, month: null,
+    status: "succeeded", actor: "Admin", created_at: "2027-01-02T00:00:00Z",
+    finished_at: "2027-01-02T00:01:00Z", result_id: 2, applied,
+    report: { changed_cells: 4, changed_months: ["2027-06"] },
+  });
+  const store = {
+    admin: vue.ref(true),
+    dateText: String,
+    numberText: (v, d = 2) => (v == null ? "—" : Number(v).toFixed(d)),
+    fail: assert.fail,
+    navigate() {},
+    notify() {},
+    selectMonth() {},
+    statuses: { planned: "Đã lập" },
+    workflowNames: { year_balance: "Cân bằng năm", annual: "Lập kế hoạch năm", replan: "Lập lại kế hoạch năm" },
+    state: vue.reactive({
+      year: 2027, month: "2027-06", refresh: 0, resultJobId: null,
+      jobs: [job()],
+    }),
+    async refreshJobs() {
+      store.state.jobs = [job()];
+    },
+  };
+  const api = {
+    uploadFile: assert.fail,
+    async api(path, method = "GET") {
+      if (path === "/jobs/7/apply" && method === "POST") {
+        applied = true;
+        return { ok: true };
+      }
+      if (path === "/years/2027")
+        return { year: 2027, base_revision_id: 1, current_revision_id: applied ? 2 : 1, months: [], revisions: [] };
+      if (path === "/years/2027/statistics")
+        return rows(applied ? 250 : 248);
+      if (path === "/years/2027/statistics?job_id=7") {
+        candidateCalls++;
+        return rows(250);
+      }
+      if (path === "/jobs/7") return job();
+      assert.fail("Unexpected request: " + method + " " + path);
+    },
+  };
+  const imports = {
+    "../api": api,
+    "../state": store,
+    "../components/StatisticsTable.vue": compile("components/StatisticsTable.vue", { "../state": store }),
+  };
+  const root = node("root");
+  const app = renderer.createApp(compile("views/AnnualView.vue", imports).default);
+  app.mount(root);
+  try {
+    await wait(0);
+    const btn = (label) => flatten(root).find((n) => n.type === "button" && text(n) === label);
+    assert.equal(candidateCalls, 1);
+    assert.equal(btn("Phương án mới")?.props["aria-pressed"], true);
+    assert.ok(text(root).includes("250.000"));
+    assert.ok(!text(root).includes("248.000"));
+
+    btn("Lịch hiện tại").props.onClick();
+    await vue.nextTick();
+    assert.equal(btn("Lịch hiện tại")?.props["aria-pressed"], true);
+    assert.ok(text(root).includes("248.000"));
+    assert.equal(candidateCalls, 1);
+
+    btn("Phương án mới").props.onClick();
+    await vue.nextTick();
+    assert.ok(text(root).includes("250.000"));
+
+    await btn("Áp dụng phương án").props.onClick();
+    await wait(0);
+    assert.equal(btn("Lịch hiện tại"), undefined);
+    assert.equal(btn("Phương án mới"), undefined);
+    assert.ok(text(root).includes("250.000"));
+  } finally {
+    app.unmount();
+  }
+}

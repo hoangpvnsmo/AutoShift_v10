@@ -166,6 +166,38 @@ async function exerciseRoutes(db) {
     45,
   );
   assert.equal((await route(base + "/statistics"))[0].shift_ot_minutes, 30);
+  const marchSchedule = JSON.parse(
+    await db
+      .prepare("SELECT schedule_json FROM month_versions WHERE month='2096-03' LIMIT 1")
+      .first("schedule_json"),
+  );
+  marchSchedule["2096-03-10"][1] = "1";
+  const patchedQuotas = Object.fromEntries(
+    summary.months.map((m) => [m.month, { 1: 20, 2: 20 }]),
+  );
+  await db.batch([
+    db.prepare("INSERT INTO year_revisions VALUES (2,2096,1,'year_balance','B','2096-01-02','test')"),
+    db
+      .prepare("INSERT INTO month_versions VALUES (100,'2096-03','cand',?,'2096-01-02','test')")
+      .bind(JSON.stringify(marchSchedule)),
+    db.prepare(
+      "INSERT INTO revision_months SELECT 2,month,CASE WHEN month='2096-03' THEN 100 ELSE version_id END FROM revision_months WHERE revision_id=1",
+    ),
+    db
+      .prepare(
+        `INSERT INTO jobs(id,workflow,year,month,status,actor,created_at,finished_at,request_json,source_generation,result_id,applied,result_context_patch)
+         VALUES (1,'year_balance',2096,NULL,'succeeded','test','2096-01-02','2096-01-02','{}',4,2,0,?),
+                (2,'repair',2096,'2096-03','succeeded','test','2096-01-02','2096-01-02','{}',4,100,0,'{}')`,
+      )
+      .bind(JSON.stringify({ standard_work: patchedQuotas })),
+  ]);
+  await route(base + "/statistics?job_id=0", "GET", undefined, admin, 400);
+  await route(base + "/statistics?job_id=2", "GET", undefined, admin, 404);
+  const candidateStats = await route(base + "/statistics?job_id=1");
+  assert.equal(candidateStats[0].shift_ot_minutes, 75);
+  assert.equal(candidateStats[0].basic_work, 2);
+  assert.equal(candidateStats[0].standard_work, 240);
+  assert.equal((await route(base + "/statistics"))[0].shift_ot_minutes, 30);
   assert.equal(
     (await route("/operations/index", "GET", undefined, viewer)).latest,
     "2096-02",

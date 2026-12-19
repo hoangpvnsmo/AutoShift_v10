@@ -1,7 +1,7 @@
 // Only explicitly assigned OTHER profiles appear. Never infer from INACTIVE.
-export const otherAt = (date) => `(SELECT json_extract(c.payload_json,'$.role')
+export const otherAt = (date, pending = "0") => `(SELECT json_extract(c.payload_json,'$.role')
   FROM personnel_changes c WHERE c.year=employee_profiles.year
-  AND c.employee_id=employee_profiles.employee_id AND c.state='applied'
+  AND c.employee_id=employee_profiles.employee_id AND (c.state='applied' OR (${pending} AND c.state='pending'))
   AND c.effective_from<=${date} ORDER BY c.effective_from DESC,c.id DESC LIMIT 1)='OTHER'`;
 
 export const otherRole = otherAt("?");

@@ -39,6 +39,8 @@ import ScheduleGrid from "../components/ScheduleGrid.vue";
 import StatisticsTable from "../components/StatisticsTable.vue";
 const summary = ref<YearSummary | null>(null);
 const statistics = ref<Statistics[]>([]);
+const candidateStatistics = ref<Statistics[] | null>(null);
+const statsView = ref<"current" | "candidate">("candidate");
 const dialog = ref<Workflow | "clear" | "new" | null>(null);
 const busy = ref(false);
 const startMonth = ref(2);
@@ -48,34 +50,71 @@ const confirmation = ref("");
 const newYear = ref(state.year + 1);
 const result = ref<Job | null>(null);
 const preview = ref<MonthView | null>(null);
+const annualWorkflows = ["annual", "year_balance", "replan"];
+function selectedJobId() {
+  if (state.resultJobId) {
+    const picked = state.jobs?.find((j) => j.id === state.resultJobId);
+    if (!picked || (picked.year === state.year && annualWorkflows.includes(picked.workflow)))
+      return state.resultJobId;
+  }
+  const latest = state.jobs?.find(
+    (j) =>
+      j.year === state.year &&
+      j.status === "succeeded" &&
+      j.result_id &&
+      annualWorkflows.includes(j.workflow),
+  );
+  return latest && !latest.applied ? latest.id : null;
+}
+const hasCandidate = computed(() =>
+  Boolean(result.value && !result.value.applied && candidateStatistics.value),
+);
 let requestId = 0;
+let lastCandidateId: number | null = null;
 async function load() {
   const id = ++requestId;
-  const selected = state.resultJobId;
+  const selected = selectedJobId();
+  const picked = selected ? state.jobs?.find((j) => j.id === selected) : undefined;
   if (summary.value?.year !== state.year) {
     summary.value = null;
     statistics.value = [];
+    candidateStatistics.value = null;
     dialog.value = null;
   }
   if (selected !== result.value?.id) {
     result.value = null;
+    candidateStatistics.value = null;
     preview.value = null;
   }
   try {
-    const [a, b, job] = await Promise.all([
+    const [a, b, job, nextStats] = await Promise.all([
       api<YearSummary>(`/years/${state.year}`),
       api<Statistics[]>(`/years/${state.year}/statistics`),
       selected ? api<Job>(`/jobs/${selected}`) : null,
+      selected && !picked?.applied
+        ? api<Statistics[]>(`/years/${state.year}/statistics?job_id=${selected}`).catch(() => null)
+        : null,
     ]);
     if (id !== requestId) return;
     summary.value = a;
     statistics.value = b;
-    result.value = job?.year === state.year ? job : null;
+    const validJob =
+      job?.year === state.year && annualWorkflows.includes(job.workflow) ? job : null;
+    result.value = validJob;
+    candidateStatistics.value = validJob && !validJob.applied ? nextStats : null;
+    if (validJob && !validJob.applied && nextStats) {
+      if (lastCandidateId !== validJob.id) {
+        statsView.value = "candidate";
+        lastCandidateId = validJob.id;
+      }
+    } else {
+      lastCandidateId = null;
+    }
   } catch (e) {
     if (id === requestId) fail(e);
   }
 }
-watch(() => [state.year, state.refresh, state.resultJobId], load, {
+watch(() => [state.year, state.refresh, state.resultJobId, selectedJobId()], load, {
   immediate: true,
 });
 const counts = computed(() => ({
@@ -132,6 +171,7 @@ async function clearYear() {
     });
     dialog.value = null;
     state.resultJobId = null;
+    await refreshJobs();
     state.refresh++;
     notify(
       "Đã xóa lịch của năm. Giữ danh sách điều độ viên, quy tắc và nhật ký chạy.",
@@ -205,6 +245,7 @@ async function createYear() {
     state.month = `${year}-01`;
     dialog.value = null;
     state.resultJobId = null;
+    await refreshJobs();
     state.refresh++;
     snapshotFile.value = null;
     notify("Đã khởi tạo năm và tải lại kế hoạch.");
@@ -378,12 +419,42 @@ async function inspect(month: string) {
         <div>
           <h2>Tổng hợp công năm {{ state.year }}</h2>
           <p class="muted small-text">
-            Dùng bản Repair đã chốt của từng tháng, các tháng còn lại lấy từ kế
-            hoạch năm. Công lễ là phần nằm trong công cơ bản.
+            {{
+              hasCandidate && statsView === "candidate"
+                ? `Xem trước phương án ${workflowNames[result!.workflow]} #${result!.id} (chưa áp dụng) · ưu tiên các tháng Repair đã chốt.`
+                : "Dùng bản Repair đã chốt của từng tháng, các tháng còn lại lấy từ kế hoạch năm. Công lễ là phần nằm trong công cơ bản."
+            }}
           </p>
         </div>
+        <div
+          v-if="hasCandidate"
+          class="periods push-right"
+          role="group"
+          aria-label="Nguồn tổng hợp công năm"
+        >
+          <button
+            type="button"
+            class="button"
+            :class="{ primary: statsView === 'current' }"
+            :aria-pressed="statsView === 'current'"
+            @click="statsView = 'current'"
+          >
+            Lịch hiện tại
+          </button>
+          <button
+            type="button"
+            class="button"
+            :class="{ primary: statsView === 'candidate' }"
+            :aria-pressed="statsView === 'candidate'"
+            @click="statsView = 'candidate'"
+          >
+            Phương án mới
+          </button>
+        </div>
       </div>
-      <StatisticsTable :rows="statistics" />
+      <StatisticsTable
+        :rows="hasCandidate && statsView === 'candidate' ? candidateStatistics! : statistics"
+      />
       <footer class="panel-footer">
         Q = công cơ bản + (OT ca + OT ngoài giờ của nhóm đi ca toàn phần) / 480
         phút. “Lịch đã qua” tính theo ngày lịch, không phải dữ liệu chấm công.
@@ -542,3 +613,10 @@ async function inspect(month: string) {
     /></Modal>
   </section>
 </template>
+<style scoped>
+.periods { display: flex; }
+.periods button { border-radius: 0; }
+.periods button:first-child { border-radius: 4px 0 0 4px; }
+.periods button:last-child { border-radius: 0 4px 4px 0; }
+.periods button + button { margin-left: -1px; }
+</style>

@@ -1,10 +1,11 @@
+import { check } from "../services/catalog.js";
 import { liveRoster } from "../services/operations.js";
 import { otherAt, showOther } from "./other.js";
 // Read all inputs for one request in the same D1 snapshot.
 export async function readYearData(
   db,
   year,
-  { schedule = false, annual = false, report = false } = {},
+  { schedule = false, annual = false, report = false, jobId = null } = {},
 ) {
   const query = (sql) => db.prepare(sql).bind(year);
   const statements = [
@@ -20,28 +21,33 @@ export async function readYearData(
         "SELECT day,staff_json FROM year_context_days WHERE year=? ORDER BY day",
       ),
     );
-  if (schedule)
+  if (schedule) {
+    const pendingOther =
+      "EXISTS(SELECT 1 FROM jobs WHERE id=?4 AND year=?3 AND workflow='replan' AND applied=0)";
     statements.push(
       db
         .prepare(
           `
     SELECT r.month,v.schedule_json,o.proposal IS NOT NULL AS proposed,
-      CASE WHEN ? THEN CASE WHEN o.current IS NOT NULL THEN o.official_changes_json
+      CASE WHEN ?1 THEN CASE WHEN o.current IS NOT NULL THEN o.official_changes_json
         WHEN o.proposal IS NOT NULL THEN o.proposal_changes_json END END AS changes,
       CASE WHEN o.current IS NULL THEN o.other_proposed ELSE o.other_official END AS other_calendar,
       (SELECT json_group_array(employee_id) FROM employee_profiles
-       WHERE year=y.year AND ${otherAt("r.month || '-01'")}) AS other_ids
+       WHERE year=y.year AND ${otherAt("r.month || '-01'", pendingOther)}) AS other_ids
     FROM years y
-    JOIN revision_months r ON r.revision_id=y.current_revision_id
+    JOIN revision_months r ON r.revision_id=CASE WHEN ?4 IS NULL THEN y.current_revision_id
+      ELSE (SELECT result_id FROM jobs WHERE id=?4 AND year=?3 AND status='succeeded'
+            AND workflow IN ('annual','replan','year_balance')) END
     LEFT JOIN month_states s ON s.month=r.month
     LEFT JOIN operation_months o ON o.month=r.month
-    JOIN month_versions v ON v.id=CASE WHEN ? THEN COALESCE(o.current,o.proposal,r.version_id)
-      WHEN ? THEN r.version_id
+    JOIN month_versions v ON v.id=CASE WHEN ?1 THEN COALESCE(o.current,o.proposal,r.version_id)
+      WHEN ?2 THEN r.version_id
       ELSE COALESCE(s.published_id,r.version_id) END AND v.month=r.month
-    WHERE y.year=? ORDER BY r.month`,
+    WHERE y.year=?3 ORDER BY r.month`,
         )
-        .bind(Number(report), Number(report), Number(annual), year),
+        .bind(Number(report), Number(annual), year, jobId),
     );
+  }
   if (report)
     statements.push(
       db
@@ -56,6 +62,16 @@ export async function readYearData(
         )
         .bind(year + "-%"),
     );
+  if (jobId !== null)
+    statements.push(
+      db
+        .prepare(
+          "SELECT id,workflow,status,result_id,applied,result_context_patch FROM jobs WHERE id=? AND year=?",
+        )
+        .bind(jobId, year),
+    );
+  const results = await db.batch(statements);
+  const job = jobId !== null ? results.pop().results[0] : null;
   const [
     years,
     profiles,
@@ -64,14 +80,29 @@ export async function readYearData(
     versions,
     published,
     registrations,
-  ] = await db.batch(statements);
+  ] = results;
   const row = years.results[0];
   if (!row) return null;
+  if (jobId !== null)
+    check(
+      job?.status === "succeeded" &&
+        job.result_id &&
+        ["annual", "replan", "year_balance"].includes(job.workflow),
+      "Không tìm thấy phương án năm.",
+      404,
+    );
   const ctx = JSON.parse(row.context_json);
-  const names = { ...ctx.employees };
   const staff = Object.fromEntries(
     (days?.results ?? []).map((d) => [d.day, JSON.parse(d.staff_json)]),
   );
+  if (job && !job.applied) {
+    const { staff: patchedStaff, demands: _demands, ...rest } = JSON.parse(
+      job.result_context_patch || "{}",
+    );
+    Object.assign(ctx, rest);
+    if (patchedStaff) Object.assign(staff, patchedStaff);
+  }
+  const names = { ...ctx.employees };
   const roster = {};
   const directory = new Map(profiles.results.map(p => [p.employee_id, p.name]));
   for (const [id, name] of directory)
@@ -88,7 +119,7 @@ export async function readYearData(
     Object.assign(roster, cells);
   }
   return {
-    row,
+    row: job ? { ...row, current_revision_id: job.result_id } : row,
     ctx,
     names,
     displayOrder: report ? new Map(profiles.results.map(p=>[p.employee_id,p.display_order])) : undefined,

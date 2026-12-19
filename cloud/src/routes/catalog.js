@@ -115,11 +115,20 @@ async function yearRoute(db, user, year, part, body, url) {
     return body === undefined ? listTasks(db, year, user) : saveTask(db, user, year, body);
   const schedule = ["statistics", "overtime-statistics", "reports"].includes(part);
   const view = part === "statistics" ? (url.searchParams.get("view") ?? "latest") : "latest";
-  check(["latest", "year"].includes(view), "Chọn loại thống kê hợp lệ.");
+  const jobId =
+    part === "statistics" && url.searchParams.has("job_id")
+      ? Number(url.searchParams.get("job_id"))
+      : null;
+  check(
+    ["latest", "year"].includes(view) &&
+      (jobId === null || (Number.isSafeInteger(jobId) && jobId > 0)),
+    "Chọn loại thống kê hợp lệ.",
+  );
   const data = await readYearData(db, year, {
     schedule,
     report: part === "reports",
     annual: view === "year",
+    jobId,
   });
   check(data, "Không tìm thấy năm.", 404);
   const { row, ctx, core } = data;
