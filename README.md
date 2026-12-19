@@ -522,3 +522,13 @@ Các tệp sửa theo nhóm
 Kiểm thử giả lập local gồm npm.cmd test tại cloud (88 PASS, 0 FAIL) và node --test frontend/tests/dates.test.mjs (10 PASS, 0 FAIL). Build frontend đạt, Vite cảnh báo gói trên 500 kB. Test component Vue chưa thay thế nghiệm thu trực quan trên trình duyệt.
 
 Nghiệm thu bằng cách chọn một người có đủ lịch chính thức, so ngày cuối Thực tế và ngày đầu Tương lai, cộng công và phút OT đối chiếu Tổng năm. Q hiển thị có thể lệch 0,001 do làm tròn. Thử năm thiếu lịch và xuất Excel kiểm tra ba trang công cùng hai trang CT, ĐT. Chờ nghiệm thu trước khi đưa lên Cloudflare.
+
+## Solver local khi mất mạng
+
+Đã đối chiếu giới hạn thời gian Repair V8 và V10. solver/runner.py chỉ thay cách liên lạc với Worker. Giữ nguyên thuật toán, thời gian giải, quyền Access, API và D1. Không cần deploy hoặc build giao diện.
+
+- Sau khi tác vụ hiện tại kết thúc, mở lại Chay_Solver.bat để dùng mã mới. Khi chờ việc, kiểm tra trạng thái và gửi kết quả, lỗi mạng tạm thời được thử lại sau 5, 10, 30 rồi 60 giây mỗi lần. Thời gian này tính từ lúc phát hiện lỗi. Mỗi yêu cầu HTTP có timeout 90 giây. Chế độ --check và --once vẫn báo lỗi ngay khi gặp lỗi mạng.
+- Khi đã nhận dữ liệu, tiến trình con tiếp tục giải theo ngân sách cũ. Giữ cửa sổ mở. Kết quả chưa gửi nằm trong bộ nhớ. Solver kiểm tra trạng thái trước mỗi lần gửi, bỏ kết quả nếu tác vụ đã đóng. Lệnh hủy chỉ có hiệu lực tại máy Solver khi liên lạc được. Nếu mất phản hồi sau khi gửi, xem kết quả trên web.
+- Không có lưu tiến độ xuống đĩa. Nếu mất phản hồi ngay lúc nhận việc, Worker có thể đang báo running nhưng máy chưa nhận được dữ liệu. Nếu đã xác nhận không máy nào đang xử lý và tác vụ vẫn bị kẹt, hủy trên web rồi tạo lại. Tương tự khi tắt máy, đóng BAT hoặc xác thực lại thất bại. Lỗi phân quyền 403 không tự thử lại.
+- Kiểm thử local với dữ liệu giả lập gồm solver/test_runner_access.py (10/10, có mô phỏng lỗi mạng, hủy, mất phản hồi và gia hạn), frontend/tests/dates.test.mjs (10/10), npm.cmd run test:solver (1/1). Đã sửa frontend/tests/planning.mjs để mô phỏng submit của form hiện tại. Annual SEED_READY, Year Balance, Replan và Repair VALIDATED, Repair Tết qua kiểm định nhưng còn RESIDUAL_REMAINS. Khôi phục JSON đạt.
+- Nghiệm thu trên môi trường thử bằng cách ngắt mạng sau khi Solver nhận Repair, nối lại và xem kết quả trên web. Thử thêm trường hợp hủy từ máy khác trong lúc ngắt mạng. Chưa thử ngắt mạng thật.

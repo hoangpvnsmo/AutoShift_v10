@@ -2,12 +2,14 @@
 import argparse
 import json
 import os
+import ssl
 import subprocess
 import sys
 import time
 from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 from datetime import datetime, timedelta
+from http.client import IncompleteRead
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
@@ -112,6 +114,32 @@ def access_token(executable, url, previous=None):
     sys.exit("Khong lay duoc phien Access moi. Kiem tra dang nhap va ket noi.")
 
 
+def reconnect(action, label, enabled=True):
+    delays = (5, 10, 30, 60)
+    attempts = 0
+    while True:
+        try:
+            value = action()
+        except (OSError, IncompleteRead, json.JSONDecodeError) as exc:
+            reason = getattr(exc, "reason", exc)
+            if not enabled or isinstance(reason, ssl.SSLCertVerificationError):
+                raise
+            error = type(reason).__name__
+            if isinstance(exc, HTTPError):
+                if exc.code not in (408, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524):
+                    raise
+                error = f"HTTP {exc.code}"
+                exc.close()
+            delay = delays[min(attempts, len(delays) - 1)]
+            attempts += 1
+            print(f"{time.strftime('%H:%M:%S')} {label} - {error}. Thu lai sau {delay}s.", flush=True)
+            time.sleep(delay)
+        else:
+            if attempts:
+                print("Da ket noi lai.", flush=True)
+            return value
+
+
 class Client:
     def __init__(self, url, cloudflared=None):
         parts = urlsplit(url)
@@ -129,6 +157,9 @@ class Client:
         self.headers["X-CSRF-Token"] = self.call("/auth/me")["csrf"]
 
     def call(self, path, body=None):
+        # A disconnect during Access renewal can leave the new cookie without CSRF.
+        if path != "/auth/me" and "X-CSRF-Token" not in self.headers:
+            self.headers["X-CSRF-Token"] = self.call("/auth/me")["csrf"]
         try:
             return self.request(path, body)
         except HTTPError as exc:
@@ -149,11 +180,25 @@ class Client:
         with self.opener.open(request, timeout=90) as response:
             return json.load(response)
 
-    def once(self):
-        job = self.call("/solver/claim", {})["job"]
+    def once(self, retry=True):
+        job = reconnect(lambda: self.call("/solver/claim", {})["job"],
+                        "Nhan viec (neu web bi ket Running, kiem tra lai tac vu)", retry)
         if not job:
             return False
         path = "/solver/" + str(job["id"])
+        def running():
+            active = self.call(path + "/heartbeat", {})["running"]
+            if not isinstance(active, bool):
+                raise ValueError("Invalid heartbeat")
+            return active
+
+        def deliver():
+            # A lost response may mean finish already committed. Never resubmit a closed job.
+            if not running():
+                return False
+            self.call(path + "/finish", result)
+            return True
+
         # Communicate drains both pipes while the parent polls for cancellation.
         with subprocess.Popen([sys.executable, "-B", __file__, "--compute"],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
@@ -165,15 +210,17 @@ class Client:
                         break
                     except subprocess.TimeoutExpired:
                         data = None
-                        if not self.call(path + "/heartbeat", {})["running"]:
+                        if not reconnect(running, f"Job {job['id']} dang tinh", retry):
                             return True
                 result = json.loads(out) if proc.returncode == 0 else {"failure": "solver"}
             finally:
                 if proc.poll() is None:
                     proc.kill()
                     proc.wait()
-        self.call(path + "/finish", result)
-        print("Job", job["id"], result.get("failure", "completed"), flush=True)
+        if reconnect(deliver, f"Job {job['id']} giu ket qua trong RAM", retry):
+            print("Job", job["id"], result.get("failure", "completed"), flush=True)
+        else:
+            print("Job", job["id"], "da dong. Kiem tra trang thai tren web.", flush=True)
         return True
 
 
@@ -195,10 +242,11 @@ def main():
         return
     if not args.url:
         parser.error("--url is required")
-    client = Client(args.url, args.cloudflared)
+    retry = not (args.check or args.once)
+    client = reconnect(lambda: Client(args.url, args.cloudflared), "Khoi tao Solver", retry)
     if args.check or args.cloudflared:
         # Heartbeat only reads job status and uses the same auth gates as claim.
-        result = client.call("/solver/1/heartbeat", {})
+        result = reconnect(lambda: client.call("/solver/1/heartbeat", {}), "Kiem tra Solver", retry)
         if not isinstance(result.get("running"), bool):
             sys.exit("Unexpected heartbeat response.")
         if args.check:
@@ -207,7 +255,7 @@ def main():
         print("Da ket noi. Dang cho tac vu Solver. Nhan Ctrl+C de dung.", flush=True)
     while True:
         try:
-            client.once()
+            client.once(retry)
         except HTTPError as exc:
             if args.once or exc.code != 409:
                 raise
@@ -237,5 +285,5 @@ if __name__ == "__main__":
             else:
                 hint = "Check Cloudflare Access and edge rules."
         sys.exit(f"Solver API HTTP {exc.code} {path} {hint}".strip())
-    except (KeyError, OSError, ValueError):
-        sys.exit("Check solver URL, Access session and connectivity.")
+    except (KeyError, OSError, ValueError, IncompleteRead) as exc:
+        sys.exit(f"Solver {type(exc).__name__}. Check solver URL, Access session and connectivity.")

@@ -138,7 +138,12 @@ export async function planningUi(origin, token) {
         (n) => n.type === "button" && !n.props.disabled && text(n) === label,
       );
       if (found) {
-        await found.props.onClick({});
+        if (found.props.type === "submit") {
+          let form = found.parent;
+          while (form && form.type !== "form") form = form.parent;
+          assert.ok(form, "Missing form for " + label);
+          await form.props.onSubmit({ preventDefault() {} });
+        } else await found.props.onClick({});
         await vue.nextTick();
         return;
       }
