@@ -211,14 +211,14 @@ async function load() {
 }
 async function refresh() {
   clear();
-  await poll();
-  await load();
+  if (!(await poll(true))) await load();
 }
-async function poll() {
-  if (busy.value || dialog.value || mode.value) return;
+async function poll(force = false) {
+  if ((!force && document.hidden) || busy.value || dialog.value || mode.value)
+    return false;
   try {
     const next = await api<Index>("/operations/index");
-    if (!ready || dialog.value || mode.value || busy.value) return;
+    if (!ready || dialog.value || mode.value || busy.value) return false;
     const old = index.value;
     index.value = next;
     state.connected = true;
@@ -230,22 +230,31 @@ async function poll() {
       state.month !== next.latest
     ) {
       selectMonth(next.latest);
-    } else if (!old || next.stamp !== old.stamp || next.today !== old.today)
+      return true;
+    } else if (!old || next.stamp !== old.stamp || next.today !== old.today) {
       await load();
+      return true;
+    }
   } catch (e) {
     state.connected = false;
     if (!index.value) fail(e);
   }
+  return false;
 }
+const onVisible = () => {
+  if (!document.hidden) void poll();
+};
 onMounted(async () => {
   ready = true;
   timer = window.setInterval(poll, 5000);
-  await poll();
+  document.addEventListener?.("visibilitychange", onVisible);
+  await poll(true);
 });
 onBeforeUnmount(() => {
   ready = false;
   token++;
   clearInterval(timer);
+  document.removeEventListener?.("visibilitychange", onVisible);
 });
 watch(
   () => state.month,

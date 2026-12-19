@@ -118,7 +118,7 @@ export async function snapshotRoute(request, db, year, user, json, verify) {
   }
   const result = await guardedWrite(
     db,
-    `NOT EXISTS(SELECT 1 FROM jobs WHERE status IN ('queued','running'))
+    `NOT EXISTS(SELECT 1 FROM jobs WHERE workflow <> 'attendance' AND status IN ('queued','running'))
     AND (SELECT generation FROM years WHERE year=?) IS ?`,
     [year, existing?.generation ?? null],
     [

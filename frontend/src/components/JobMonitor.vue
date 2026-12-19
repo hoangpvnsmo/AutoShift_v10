@@ -23,15 +23,23 @@ import {
 } from "../state";
 import type { Job } from "../types";
 import Modal from "./Modal.vue";
+const props = withDefaults(defineProps<{ visible?: boolean }>(), {
+  visible: true,
+});
 const detail = ref<Job | null>(null);
 const newest = computed(() => state.jobs[0]);
-const running = computed(
-  () => newest.value && ["queued", "running"].includes(newest.value.status),
+const running = computed(() =>
+  state.jobs.some((j) => ["queued", "running"].includes(j.status)),
 );
 let inFlight = false;
-const timer = setInterval(async () => {
-  if (inFlight || !state.user) return;
+let lastPoll = Date.now();
+async function poll(force = false) {
+  if (inFlight || !state.user || document.hidden) return;
+  const now = Date.now();
+  if (!force && !running.value && (!props.visible || now - lastPoll < 15000))
+    return;
   inFlight = true;
+  lastPoll = now;
   try {
     const old = state.jobs.find((j) =>
       ["queued", "running"].includes(j.status),
@@ -64,8 +72,16 @@ const timer = setInterval(async () => {
   } finally {
     inFlight = false;
   }
-}, 2500);
-onBeforeUnmount(() => clearInterval(timer));
+}
+const onVisible = () => {
+  if (!document.hidden && (running.value || props.visible)) void poll(true);
+};
+document.addEventListener?.("visibilitychange", onVisible);
+const timer = setInterval(() => void poll(), 2500);
+onBeforeUnmount(() => {
+  clearInterval(timer);
+  document.removeEventListener?.("visibilitychange", onVisible);
+});
 async function openLog(job: Job) {
   try {
     detail.value = await api<Job>(`/jobs/${job.id}`);
@@ -87,6 +103,7 @@ async function cancel() {
 </script>
 <template>
   <div
+    v-if="visible"
     class="job-banner"
     :class="{
       'job-running': running,

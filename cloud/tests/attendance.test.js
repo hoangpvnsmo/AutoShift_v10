@@ -136,11 +136,13 @@ test("attendance D1: claim, balance, validate, save once and preserve official",
     action: "solve",
   };
   const { id } = await api(path, body);
+  assert.ok((await api("/jobs")).some((j) => j.id === id && j.workflow === "attendance"));
   const { job } = await solver("/solver/claim", {});
   assert.equal(job.id, id);
   const result = solve(job.data);
   assert.ok(result.rows, result.error);
   await solver("/solver/" + id + "/finish", result);
+  assert.ok(!(await api("/jobs")).some((j) => j.id === id));
   const { rows } = await api(path + "?job=" + id);
   assert.deepEqual(rows, result.rows);
   const save = { ...body, rows, action: "save", confirmed: true };

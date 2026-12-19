@@ -74,7 +74,7 @@ export function parseAccountEdit(data) {
     typeof data !== "object" ||
     Array.isArray(data) ||
     Object.keys(data).some(
-      (k) => !["name", "access_email", "active", "expected"].includes(k),
+      (k) => !["name", "access_email", "active", "role", "expected"].includes(k),
     )
   ) {
     throw new Error("Dữ liệu tài khoản không hợp lệ.");
@@ -100,13 +100,18 @@ export function parseAccountEdit(data) {
     throw new Error("Trạng thái tài khoản không hợp lệ.");
   }
 
+  if (data.role !== undefined && !["admin", "viewer"].includes(data.role)) {
+    throw new Error("Quyền tài khoản không hợp lệ.");
+  }
+
   const old = data.expected;
 
   if (
     !old ||
     typeof old.name !== "string" ||
     typeof old.access_email !== "string" ||
-    ![0, 1].includes(old.active)
+    ![0, 1].includes(old.active) ||
+    (data.role !== undefined && !["admin", "viewer"].includes(old.role))
   ) {
     throw new Error("Vui lòng tải lại danh sách tài khoản.");
   }
@@ -115,6 +120,7 @@ export function parseAccountEdit(data) {
     name: data.name.trim(),
     access_email: data.access_email.trim().toLowerCase(),
     active: data.active,
+    ...(data.role !== undefined ? { role: data.role } : {}),
     expected: old,
   };
 }

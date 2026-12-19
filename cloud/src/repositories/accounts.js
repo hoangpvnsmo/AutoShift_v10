@@ -28,7 +28,7 @@ function editStatements(db, id, a, actor, independent = false) {
   return [
     guard(db, `EXISTS(SELECT 1 FROM users WHERE id=? AND name IS ?
       AND access_email COLLATE BINARY IS ? AND active=?
-      AND (? IS NULL OR (role=? AND employee_id=?))
+      AND (? IS NULL OR (role=? AND employee_id IS ?))
       AND (?=0 OR employee_id IS NULL))
       AND EXISTS(SELECT 1 FROM users WHERE id=? AND role='admin' AND active=1)`,
       id, old.name, old.access_email, old.active, a.role ?? null, old.role ?? null,
@@ -75,8 +75,13 @@ export async function createAccount(db, account, actor) {
 }
 
 export async function updateAccount(db, id, account, actor, independent = false) {
-  if (id === actor.id && (!account.active || account.access_email !== account.expected.access_email))
-    return { status: "forbidden", detail: "Không được tự khóa hoặc đổi email đăng nhập của chính mình." };
+  if (
+    id === actor.id &&
+    (!account.active ||
+      account.access_email !== account.expected.access_email ||
+      (account.role !== undefined && account.role !== "admin"))
+  )
+    return { status: "forbidden", detail: "Không được tự khóa, đổi quyền hoặc đổi email đăng nhập của chính mình." };
   try {
     const results = await db.batch(editStatements(db, id, account, actor, independent));
     return { status: "ok", changed: results[1].meta.changes === 1 };

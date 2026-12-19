@@ -756,6 +756,22 @@ test("Personnel and Access accounts save atomically without a manual username or
     access_email: "viewer@example.invalid", role: "viewer" }, 201);
   assert.equal(independent.account.employee_id, null);
   assert.notEqual(independent.account.username, linked.username);
+  await admin("/accounts/" + independent.account.id, {
+    name: independent.account.name,
+    access_email: independent.account.access_email,
+    active: 1,
+    role: "admin",
+    expected: independent.account,
+  }, 200, "PATCH");
+  assert.equal((await findActiveUser(db, "viewer@example.invalid")).role, "admin");
+  const meAccount = data.accounts.find(a => a.username === "admin");
+  await admin("/accounts/" + meAccount.id, {
+    name: meAccount.name,
+    access_email: meAccount.access_email,
+    active: 1,
+    role: "viewer",
+    expected: meAccount,
+  }, 403, "PATCH");
   await admin("/accounts/" + linked.id, { name: saved.name, access_email: saved.access_email,
     active: 1, expected: saved }, 409, "PATCH");
   await createYearContext(db, year - 1, makeDraftContext(year - 1), actor);
@@ -764,7 +780,7 @@ test("Personnel and Access accounts save atomically without a manual username or
   const me = data.accounts.find(a => a.username === "admin");
   await admin(path, { ...update, account: { ...update.account, expected: me } }, 400, "PATCH");
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM events WHERE action=?")
-    .bind("Cập nhật tài khoản").first()).n, 1);
+    .bind("Cập nhật tài khoản").first()).n, 2);
   await admin(url, { ...create, employee_id: 2, name: "Later", account: undefined }, 201);
   const later = await admin(url);
   const profile2 = { ...profile, name: "New name", job_title: "Test",

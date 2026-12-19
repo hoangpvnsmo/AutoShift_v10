@@ -14,6 +14,7 @@ const editingAccount = ref<{
   id: number;
   name: string;
   access_email: string;
+  role: string;
   active: number;
 } | null>(null);
 
@@ -30,6 +31,7 @@ function openAccount(user?: PersonnelData["accounts"][number]) {
         id: user.id,
         name: user.name,
         access_email: user.access_email!,
+        role: user.role,
         active: user.active,
       }
     : null;
@@ -60,6 +62,7 @@ async function saveAccount() {
         name: account.name,
         access_email: account.access_email,
         active: accountActive.value,
+        ...(account.role !== "employee" ? { role: account.role } : {}),
         expected,
       });
 
@@ -149,7 +152,7 @@ async function saveAccount() {
 
         <label>
           Quyền ứng dụng
-          <select v-model="account.role" :disabled="!!editingAccount">
+          <select v-model="account.role" :disabled="!!editingAccount && (editingAccount.id === state.user?.id || editingAccount.role === 'employee')">
             <option v-if="editingAccount && account.role === 'employee'" value="employee">Nhân viên</option>
             <option value="viewer">Chỉ xem</option>
             <option value="admin">Quản lý</option>

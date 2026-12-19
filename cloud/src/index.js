@@ -159,9 +159,13 @@ export default {
         }
 
         if (path === "/api/bootstrap") {
-          const data = await getBootstrap(env.DB, user, env.APP_VERSION);
+          const [data, csrf, jobs] = await Promise.all([
+            getBootstrap(env.DB, user, env.APP_VERSION),
+            createCsrfToken(request, env),
+            user.role === "admin" ? listJobs(env.DB) : Promise.resolve([]),
+          ]);
 
-          return json(data);
+          return json({ ...data, csrf, jobs });
         }
 
         if (path === "/api/jobs") {

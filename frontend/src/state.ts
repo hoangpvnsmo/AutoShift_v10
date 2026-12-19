@@ -108,7 +108,10 @@ export async function loadBootstrap() {
     years: { year: number; demo: boolean }[];
     user: User;
     today: string;
+    csrf?: string;
+    jobs?: Job[];
   }>("/bootstrap");
+  if (data.csrf) setCsrf(data.csrf);
   state.user = data.user;
   state.years = data.years;
   state.today = data.today;
@@ -118,8 +121,12 @@ export async function loadBootstrap() {
     : data.years[0]?.year || currentYear;
   state.year = year;
   state.month = year === currentYear ? data.today.slice(0, 7) : `${year}-01`;
-  if (admin.value) await refreshJobs();
-  else {
+  if (admin.value) {
+    if (Array.isArray(data.jobs)) {
+      state.jobs = data.jobs;
+      state.connected = true;
+    } else await refreshJobs();
+  } else {
     state.jobs = [];
     state.connected = true;
     if (!canView(state.page)) navigate("schedule");
@@ -132,6 +139,7 @@ export const workflowNames: Record<string, string> = {
   replan: "Lập lại kế hoạch năm",
   repair: "Repair tháng",
   tet_repair: "Repair lõi lễ",
+  attendance: "Tự động chấm công",
 };
 export const statuses: Record<string, string> = {
   planned: "Lịch năm",

@@ -115,7 +115,7 @@ export async function submit(db, user, body) {
   const result = await guardedWrite(
     db,
     sourceGuard +
-      " AND NOT EXISTS(SELECT 1 FROM jobs WHERE status IN ('queued','running'))",
+      " AND NOT EXISTS(SELECT 1 FROM jobs WHERE workflow <> 'attendance' AND status IN ('queued','running'))",
     [year, row.generation, month, generation, month],
     [
       db

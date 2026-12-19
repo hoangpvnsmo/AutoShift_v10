@@ -92,7 +92,7 @@ watch(
 let polling = false;
 let timer: number | undefined;
 async function poll() {
-  if (polling || busy.value || !data.value) return;
+  if (document.hidden || polling || busy.value || !data.value) return;
   polling = true;
   const n = seq;
   try {
@@ -108,12 +108,17 @@ async function poll() {
     polling = false;
   }
 }
+const onVisible = () => {
+  if (!document.hidden) void poll();
+};
 onMounted(() => {
   timer = window.setInterval(poll, 5000);
+  document.addEventListener?.("visibilitychange", onVisible);
 });
 onBeforeUnmount(() => {
   seq++;
   window.clearInterval(timer);
+  document.removeEventListener?.("visibilitychange", onVisible);
 });
 async function act() {
   if (!confirm.value || !data.value) return;

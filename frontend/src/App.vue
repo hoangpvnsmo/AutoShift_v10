@@ -118,27 +118,14 @@ const form = reactive({ username: "", password: "", name: "" });
 async function boot() {
   booting.value = true;
   networkError.value = "";
+  cloudAuth.value = true;
   try {
-    const authState = await api<{
-      setup_required: boolean;
-      auth_mode?: string;
-    }>("/auth/state");
-
-    setup.value = authState.setup_required;
-
-    cloudAuth.value = authState.auth_mode === "cloudflare_access";
-    if (!setup.value) {
-      try {
-        const found = await api<{ user: User; csrf: string }>("/auth/me");
-        setCsrf(found.csrf);
-        await loadBootstrap();
-      } catch (e) {
-        if (!(e instanceof ApiError && e.status === 401)) throw e;
-      }
-    }
+    await loadBootstrap();
   } catch (e) {
-    networkError.value =
-      e instanceof Error ? e.message : "Không kết nối được backend.";
+    if (!(e instanceof ApiError && e.status === 401)) {
+      networkError.value =
+        e instanceof Error ? e.message : "Không kết nối được backend.";
+    }
   } finally {
     booting.value = false;
   }
@@ -378,7 +365,7 @@ function go(page: Page) {
         >
           <Menu :size="21" />
         </button>
-        <JobMonitor v-if="showJobMonitor" />
+        <JobMonitor v-if="admin" :visible="showJobMonitor" />
         <span v-if="!showJobMonitor || tableOnly" class="workspace-title"
           ><template v-if="!tableOnly">NSMO <span>·</span> </template>
           {{ navigation.find((item) => item.id === state.page)?.label }}

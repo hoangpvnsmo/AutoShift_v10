@@ -66,9 +66,9 @@ export async function attendance(db, user, month, body, job) {
   if (job) {
     const task = await db
       .prepare(
-        "SELECT status,report_json,log FROM jobs WHERE workflow='attendance' AND id=? AND month=? AND actor=?",
+        "SELECT status,report_json,log FROM jobs WHERE workflow='attendance' AND id=? AND month=?",
       )
-      .bind(job, month, user.username)
+      .bind(job, month)
       .first();
     check(task, "Không tìm thấy tác vụ.", 404);
     return {
