@@ -27,7 +27,7 @@ async function months(db, id, year) {
   return list.results.map(({month,current,revision,value}) => {
     const source = sources.get(Number(month.slice(0,4)));
     const saved = JSON.parse(value ?? "{}");
-    const version = current ? [current,revision,source.generation,source.profiles,source.staffing].join("/") : "recalled";
+    const version = current ? ["grid2",current,revision,source.generation,source.profiles,source.staffing].join("/") : "recalled";
     return { month, id, key: prefix+month, saved, value, version, pending: saved.version !== version };
   });
 }
@@ -63,7 +63,7 @@ async function upload(env, job, board, now) {
   if (!access_token) throw new Error("token");
   const headers = { Authorization: "Bearer " + access_token, "Content-Type": "application/json" };
   const url = "https://sheets.googleapis.com/v4/spreadsheets/" + job.id;
-  const { sheets } = await google(url+"?fields=sheets(properties(sheetId,title,gridProperties(rowCount)))", { headers });
+  const { sheets } = await google(url+"?fields=sheets(properties(sheetId,title,gridProperties(rowCount)),merges,conditionalFormats(booleanRule(condition(values(userEnteredValue)))))", { headers });
   const local = new Date(now + 7*3600000).toISOString();
   const stamp = local.slice(11,19)+" · "+local.slice(0,10).split("-").reverse().join("/");
   const requests = sheetRequests(job.month, board, stamp, sheets);

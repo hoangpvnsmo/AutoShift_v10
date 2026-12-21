@@ -39,7 +39,13 @@ test("Sheets sends only published shifts, coalesces edits, retries and clears a 
     const {requests} = JSON.parse(options.body);
     calls.push(requests);
     if (fail) return new Response(null,{status:503});
-    if (requests[0].addSheet) sheets.push(requests[0].addSheet);
+    if (requests[0].addSheet) {
+      const tab = requests[0].addSheet;
+      tab.merges = requests.filter(r=>r.mergeCells).map(r=>r.mergeCells.range);
+      tab.properties.gridProperties = {...tab.properties.gridProperties,
+        ...requests.find(r=>r.updateSheetProperties).updateSheetProperties.properties.gridProperties};
+      sheets.push(tab);
+    }
     return Response.json({});
   };
   await syncSheets(env);
@@ -50,8 +56,13 @@ test("Sheets sends only published shifts, coalesces edits, retries and clears a 
   assert.equal(calls.length,1);
   assert.equal(sheets[0].properties.title,"03-2027");
   assert.equal(sheets[0].properties.gridProperties.frozenColumnCount,2);
-  const latest = () => calls.at(-1).at(-1).updateCells;
-  const first = () => latest().rows.find(r=>r.values[0].userEnteredValue.stringValue==="1").values;
+  const latest = () => calls.at(-1).find(r=>r.updateCells).updateCells;
+  assert.equal(sheets[0].properties.gridProperties.frozenRowCount,3);
+  assert.match(latest().rows[0].values[2].userEnteredValue.stringValue,/A0 THÁNG 03\/2027/);
+  assert.equal(latest().rows[1].values[2].userEnteredValue.stringValue,"01");
+  assert.equal(latest().rows[2].values[2].userEnteredValue.stringValue,"T2");
+  const first = () => latest().rows[3].values;
+  assert.equal(first()[0].userEnteredValue.stringValue,"1");
   assert.equal(first()[2].userEnteredValue.stringValue,"1");
   assert.ok(!JSON.stringify(calls).includes("@"));
   await syncSheets(env);
@@ -73,7 +84,7 @@ test("Sheets sends only published shifts, coalesces edits, retries and clears a 
   await db.prepare("UPDATE web_meta SET value=json_set(value,'$.until',0) WHERE key LIKE 'sheets:%'").run();
   await syncSheets(env);
   assert.equal(calls.length,3);
-  assert.equal(calls.at(-1).length,1);
+  assert.deepEqual(calls.at(-1).map(r=>Object.keys(r)[0]),["updateCells","updateBorders"]);
   assert.equal((await sheetsStatus(env,2027)).pending,0);
   await db.prepare("UPDATE employee_profiles SET name='=1+1',profile_revision=profile_revision+1 WHERE employee_id=1").run();
   await syncSheets(env);
@@ -113,7 +124,7 @@ test("Sheets sends only published shifts, coalesces edits, retries and clears a 
   await change("2027-04-01","INACTIVE").run();
   await syncSheets(env);
   await syncSheets(env);
-  for (const {updateCells:sheet} of calls.slice(-2).map(batch=>batch.at(-1))) {
+  for (const {updateCells:sheet} of calls.slice(-2).map(batch=>batch.find(r=>r.updateCells))) {
     const visible = JSON.stringify(sheet.rows).includes("Sample Other");
     assert.equal(visible, sheet.range.sheetId === 202703);
     const key = sheet.range.sheetId === 202703 ? "2027-03" : "2027-04";
@@ -136,8 +147,16 @@ test("Sheets keeps OTHER, literal codes and the year boundary, protects unrelate
   const board = {days:[{date:"2027-12-31",day:31,weekday:4,holiday:"Test"}],
     employees:[{id:88,name:"Test",role:"OTHER"}],schedule:{"2027-12-31":{88:"1,3"}},changed:{}};
   const requests = sheetRequests("2027-12",board,"stamp",[]);
-  const rows = requests.at(-1).updateCells.rows;
-  assert.equal(rows[2].values[1].userEnteredValue.stringValue,"Khác");
+  const rows = requests.find(r=>r.updateCells).updateCells.rows;
+  assert.equal(rows.length,4);
+  assert.equal(rows[3].values[1].userEnteredValue.stringValue,"Test");
+  assert.equal(rows[3].values[2].userEnteredFormat.textFormat.fontSize,12);
+  const old = {properties:{sheetId:202712,title:"12-2027",gridProperties:{rowCount:100}},
+    conditionalFormats: requests.filter(r=>r.addConditionalFormatRule).map(r=>r.addConditionalFormatRule.rule)};
+  const upgrade = sheetRequests("2027-12",board,"stamp",[old]);
+  assert.ok(!upgrade.some(r=>r.addSheet));
+  assert.equal(upgrade.filter(r=>r.mergeCells).length,4);
+  assert.deepEqual(upgrade.filter(r=>r.deleteConditionalFormatRule).map(r=>r.deleteConditionalFormatRule.index),[1,0]);
   assert.equal(rows[3].values[2].userEnteredValue.stringValue,"1,3");
   assert.ok(rows[3].values[2].userEnteredFormat.backgroundColor);
   assert.throws(()=>sheetRequests("2027-12",board,"stamp",[{properties:{sheetId:202712,title:"Other"}}]));
