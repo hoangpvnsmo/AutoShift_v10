@@ -649,7 +649,7 @@ input[type="checkbox"] {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: #16488a;
+  background: var(--primary);
   font-weight: 600;
   color: #fff;
   border-right-color: rgba(255, 255, 255, 0.22);
@@ -690,12 +690,12 @@ input[type="checkbox"] {
 }
 .schedule-table thead .pin {
   z-index: 8;
-  background: #16488a;
+  background: var(--primary);
   color: #fff;
   border-right-color: rgba(255, 255, 255, 0.28);
 }
 .schedule-table thead .total-col {
-  background: #123c75;
+  background: var(--primary-hover);
   border-left-color: rgba(255, 255, 255, 0.35);
 }
 .schedule-table .table-subtitle {
@@ -761,7 +761,7 @@ input[type="checkbox"] {
   background: #fdebec;
 }
 .schedule-table thead tr th.weekend {
-  background: #2c63a6;
+  background: #2464b5;
   color: #fff;
 }
 .schedule-table thead tr th.holiday {
@@ -795,6 +795,9 @@ input[type="checkbox"] {
   align-items: center;
   justify-content: center;
   color: #203e53;
+}
+.day-cell .code-special {
+  color: #7c3aed;
 }
 .day-cell .new-code {
   flex: 1;

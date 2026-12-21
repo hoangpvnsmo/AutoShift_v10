@@ -26,6 +26,10 @@ const totalLabels = ["Công", "Đêm", "Ngày", "Chiều", "T", "Lễ", "BKD", "
 function isManager(person: Person) {
   return /\bP\.?TP\b|\bTP\b/i.test((person.job_title || "").trim());
 }
+const specialCodes = new Set(["LD", "P", "CT", "DT", "BKD"]);
+function isSpecialCode(code?: string | null) {
+  return !!code && specialCodes.has(code);
+}
 function totals(rows: Statistics[]) {
   return new Map(
     rows.map((r) => [
@@ -241,14 +245,25 @@ function cell(person: Person, day: string) {
                 )
               "
             >
-              <span v-if="cell(person, day.date).changed" class="old-code">{{
-                codeText(cell(person, day.date).old) || "—"
-              }}</span>
-              <span class="new-code">{{
-                cell(person, day.date).cancel
-                  ? "Hủy"
-                  : codeText(cell(person, day.date).next)
-              }}</span>
+              <span
+                v-if="cell(person, day.date).changed"
+                class="old-code"
+                :class="{ 'code-special': isSpecialCode(cell(person, day.date).old) }"
+                >{{ codeText(cell(person, day.date).old) || "—" }}</span
+              >
+              <span
+                class="new-code"
+                :class="{
+                  'code-special':
+                    !cell(person, day.date).cancel &&
+                    isSpecialCode(cell(person, day.date).next),
+                }"
+                >{{
+                  cell(person, day.date).cancel
+                    ? "Hủy"
+                    : codeText(cell(person, day.date).next)
+                }}</span
+              >
             </component>
           </td>
           <td
