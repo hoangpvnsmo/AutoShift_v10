@@ -1,3 +1,4 @@
+import { photoStatements } from "./personnel.js";
 import { otherRole } from "./other.js";
 import { linkStatements, accountConflict } from "./accounts.js";
 import { mergeContext, splitContext, prepareDailyWrites } from "./context.js";
@@ -152,7 +153,7 @@ export async function savePersonnelEdit(
     }
   }
 
-  if (!profileChanged && !scheduleChanged && !account) {
+  if (!profileChanged && !scheduleChanged && !account && profile.photo === undefined) {
     return {
       status: "ok",
       profile: false,
@@ -347,7 +348,7 @@ export async function savePersonnelEdit(
   `),
   );
 
-  statements.push(...linkStatements(db, account, actor));
+  statements.push(...photoStatements(db, id, profile.photo, actor), ...linkStatements(db, account, actor));
   if (!account && profile.name !== old.name)
     statements.push(db.prepare("UPDATE users SET name=? WHERE employee_id=?").bind(profile.name,id));
   try {

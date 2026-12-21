@@ -141,3 +141,33 @@ export function parseProfile(data) {
 
   return profile;
 }
+
+// Omitted leaves the photo unchanged. Only explicit null removes it.
+export function parsePhoto(value) {
+  if (value === undefined || value === null) return value;
+  const invalid = new Error("Ảnh phải là WebP 256 × 256, tối đa 100 KB.");
+  if (typeof value !== "string" || value.length > 136536) throw invalid;
+  let raw;
+  try { raw = atob(value); } catch { throw invalid; }
+  if (raw.length < 32 || raw.length > 102400 || !raw.startsWith("RIFF") ||
+      raw.slice(8,12) !== "WEBP") throw invalid;
+  const bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
+  const view = new DataView(bytes.buffer);
+  if (view.getUint32(4,true) !== bytes.length - 8) throw invalid;
+
+  // Chrome can prefix the VP8 frame with a color profile. Keep only the frame.
+  let start = 12;
+  if (raw.slice(12,16) === "VP8X" && raw.slice(30,34) === "ICCP") {
+    if (bytes.length < 38 || view.getUint32(16,true) !== 10 || bytes[20] !== 32) throw invalid;
+    const length = view.getUint32(34,true);
+    start = 38 + length + (length & 1);
+  }
+  if (bytes.length < start + 20 || raw.slice(start,start+4) !== "VP8 " ||
+      raw.slice(start+11,start+14) !== "\x9d\x01\x2a") throw invalid;
+  const size = view.getUint32(start+4,true);
+  if (size + (size & 1) !== bytes.length - start - 8 || (bytes[start+8] & 1) ||
+      view.getUint16(start+14,true) !== 256 || view.getUint16(start+16,true) !== 256) throw invalid;
+  if (start === 12) return bytes;
+  view.setUint32(4,bytes.length - start + 4,true);
+  return bytes.copyWithin(12,start).slice(0,bytes.length - start + 12);
+}

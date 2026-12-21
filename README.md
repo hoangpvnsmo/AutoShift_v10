@@ -599,3 +599,11 @@ Mốc cũ thiếu đầu vào hoặc chưa từng có lần 1 không thể khôi
 - Frontend frontend/src/{state.ts,types.ts,excel.ts}, components/{ScheduleGrid,ShiftLegend,ShiftSettings,StatisticsTable}.vue và views/{AttendanceView,AnnualView,ReportsView}.vue đồng bộ hiển thị, nhập và xuất.
 - Đã cập nhật cloud/tests/{catalog,attendance,excel,shifts}.test.js và frontend/tests/planning.mjs. D1 giả lập và backend 91/91, Vue 13/13, tích hợp Solver 1/1, tổng 105 PASS, 0 FAIL. Chạy lại hai bài chấm công và lịch cuối năm sau khi sửa chú thích đều đạt. Build đạt, còn cảnh báo dung lượng ExcelJS. Repair Tết còn RESIDUAL_REMAINS trên bộ thử.
 - Nghiệm thu local bằng cách thay một ô T thành LĐ, kiểm tra công không đổi và số Đi T giảm 1. Xuất Excel, nhập lại cả LĐ và LD, công bố hai lần và đối chiếu Lịch thực tế. Thử ngày lễ, kiểm tra không cộng giờ lễ. Chưa nghiệm thu thủ công trên web và Excel desktop. Chưa triển khai remote.
+
+### Ảnh đại diện trong Nhân sự
+
+- V8 quản lý hồ sơ theo năm. V10 dùng ID cố định nên migration `0017_employee_photo.sql` thêm một cột `employees.photo` kiểu BLOB, mặc định NULL. Áp dụng migration trước khi chạy Worker mới. Thay hoặc xóa ảnh có hiệu lực ở mọi năm.
+- Admin vào Nhân sự, chọn thêm hoặc sửa hồ sơ, chọn JPG, PNG hoặc WebP tối đa 10 MB, kéo để căn và điều chỉnh mức phóng to rồi lưu. Bấm ảnh cạnh tên để xem lớn. Hủy để bỏ thay đổi. Người chưa có ảnh hiển thị chữ cái đầu.
+- `PhotoEditor.vue` tạo WebP 256 × 256. `PersonnelView.vue` và `types.ts` dùng cờ `has_photo` để chỉ tải ảnh khi cần. Trong `cloud/src`, `routes/personnel.js` kiểm tra quyền, `services/personnel.js` kiểm tra cấu trúc và giới hạn 100 KB, `repositories/personnel.js` và `personnel-edit.js` lưu cùng giao dịch hồ sơ. Nhật ký ảnh chỉ ghi thao tác và ID. Đổi riêng ảnh không kích hoạt Replan.
+- Đã rà truy vấn bảng employees và cập nhật `employee-migration.test.js`, `personnel-edit-db.test.js`. D1 local giả lập đạt 92/92 bài backend, 13/13 bài ngày tháng và kiểm thử giao diện tài khoản đạt, không có lỗi. Build đạt với cảnh báo dung lượng ExcelJS. Chrome local đã kiểm tra chọn, phóng to, lưu, xem lớn, thay, hủy xóa và xóa ảnh.
+- Khi nghiệm thu, thử mở cùng ID ở hai năm, kiểm tra ảnh dùng chung và xác nhận các tab lịch không tải ảnh. Chưa triển khai remote.

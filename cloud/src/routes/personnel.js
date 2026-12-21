@@ -6,7 +6,7 @@ import {
   createDraftPersonnel,
   updatePersonnelProfile,
 } from "../repositories/personnel.js";
-import { parseNewPerson, parseProfile } from "../services/personnel.js";
+import { parseNewPerson, parseProfile, parsePhoto } from "../services/personnel.js";
 import {
   savePersonnelEdit,
   cancelPendingChange,
@@ -54,6 +54,25 @@ export async function personnelRoute(request, env, identity, writeUser, json) {
     }
   }
 
+  const photoMatch = path.match(/^\/api\/employees\/([1-9]\d*)\/photo$/);
+  if (method === "GET" && photoMatch) {
+    const user = await findActiveUser(env.DB, identity.email);
+    if (user?.role !== "admin") return json({ detail: "Không có quyền xem ảnh nhân sự." }, 403);
+    const id = Number(photoMatch[1]);
+    if (!Number.isSafeInteger(id)) return json({ detail: "ID không hợp lệ." }, 400);
+    const bytes = await env.DB.prepare("SELECT photo FROM employees WHERE employee_id=?")
+      .bind(id).first("photo");
+    return new Response(bytes ? new Uint8Array(bytes) : null, {
+      status: bytes ? 200 : 404,
+      headers: {
+        "Content-Type": "image/webp",
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Cross-Origin-Resource-Policy": "same-origin",
+      },
+    });
+  }
+
   // Read or create personnel
   const personnelMatch = path.match(/^\/api\/years\/(\d{4})\/personnel$/);
   if (method === "GET" && personnelMatch) {
@@ -91,8 +110,9 @@ export async function personnelRoute(request, env, identity, writeUser, json) {
 
     let person;
     try {
-      const { account, ...fields } = await request.json();
+      const { account, photo, ...fields } = await request.json();
       person = parseNewPerson(year, fields);
+      person.photo = parsePhoto(photo);
       if (account?.expected)
         throw new Error("Không thể gắn tài khoản cũ khi thêm nhân sự.");
       person.account = linkedAccount(
@@ -188,6 +208,7 @@ export async function personnelRoute(request, env, identity, writeUser, json) {
     try {
       const payload = await request.json();
       profile = parseProfile(payload.profile);
+      profile.photo = parsePhoto(payload.photo);
       account = linkedAccount(payload.account, year, id, profile.name, writeUser);
       generation = payload.generation;
       if (!Number.isSafeInteger(generation) || generation < 0) {

@@ -25,7 +25,7 @@ function previous(t) {
 test("employee migration preserves historical IDs, context-only names and CT/DT links", t => {
   const db = previous(t);
   db.exec(migration);
-  assert.deepEqual(db.prepare("SELECT * FROM employees ORDER BY employee_id").all()
+  assert.deepEqual(db.prepare("SELECT employee_id,name FROM employees ORDER BY employee_id").all()
     .map(p=>[p.employee_id,p.name]), [[7,"Sample"],[8,"Context"]]);
   assert.equal(db.prepare("SELECT person_key FROM work_event_members").get().person_key,"7");
   assert.throws(()=>db.exec("DELETE FROM employees WHERE employee_id=7"),/permanent_employee_id/);

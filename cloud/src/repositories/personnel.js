@@ -1,5 +1,15 @@
 import { otherRole } from "./other.js";
 import { linkStatements, accountConflict } from "./accounts.js";
+import { audit } from "./year-data.js";
+
+export function photoStatements(db, id, photo, actor) {
+  if (photo === undefined) return [];
+  return [
+    db.prepare("UPDATE employees SET photo=? WHERE employee_id=?").bind(photo,id),
+    audit(db, actor, photo === null ? "Xóa ảnh nhân sự" : "Cập nhật ảnh nhân sự", "#" + id),
+  ];
+}
+
 // Build personnel data for the frontend
 export function formatPersonnel(data, admin) {
   const { employees, staff, profiles, changes, accounts } = data;
@@ -139,7 +149,7 @@ export async function readPersonnel(db, year, month, user) {
       FROM users
       ORDER BY id
     `),
-      db.prepare(`SELECT e.employee_id AS id,e.name,
+      db.prepare(`SELECT e.employee_id AS id,e.name,e.photo IS NOT NULL AS has_photo,
         EXISTS(SELECT 1 FROM employee_profiles p WHERE p.employee_id=e.employee_id AND p.year=?) AS in_year
         FROM employees e ORDER BY e.employee_id`).bind(year),
     );
@@ -446,7 +456,7 @@ export async function createDraftPersonnel(db, year, person, actor) {
       ),
   );
 
-  statements.push(...linkStatements(db, person.account, actor));
+  statements.push(...photoStatements(db, id, person.photo, actor), ...linkStatements(db, person.account, actor));
 
   // A display-only profile does not invalidate an in-flight solver job.
   if (!other) statements.push(

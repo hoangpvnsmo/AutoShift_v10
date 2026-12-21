@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { dayText } from "../dates";
+import PhotoEditor from "../components/PhotoEditor.vue";
 import DateField from "../components/DateField.vue";
 import { computed, reactive, ref } from "vue";
 import {
@@ -28,6 +29,16 @@ const busy = ref(false);
 const editing = ref<Person>();
 const reuseId = ref(0);
 const directory = computed(() => data.value?.directory ?? []);
+const photoEditor = ref<InstanceType<typeof PhotoEditor>>();
+const enlarged = ref<Person>();
+const photoIds = computed(() => new Set(directory.value.filter(p => p.has_photo).map(p => p.id)));
+const photoVersions = reactive<Record<number, number>>({});
+function photoUrl(id: number) {
+  return photoIds.value.has(id) ? `/api/employees/${id}/photo?v=${photoVersions[id] ?? 0}` : undefined;
+}
+function initials(name: string) {
+  return name.trim().split(/\s+/).slice(-2).map(word => word[0]).join("").toUpperCase();
+}
 const available = computed(() => directory.value.filter(p => !p.in_year));
 const nextId = computed(() => (directory.value.at(-1)?.id ?? 0) + 1);
 const existingLogin = computed(() => !editing.value && !!reuseId.value &&
@@ -237,6 +248,7 @@ async function savePerson() {
     if (!data.value || editingPeriod?.year !== state.year || editingPeriod.month !== state.month)
       throw new Error("Năm hoặc tháng đã thay đổi. Hãy mở lại hồ sơ.");
     const account = accountChange();
+    const photo = photoEditor.value?.encodePhoto();
     if (editing.value) {
       const revision = editing.value.profile_revision;
 
@@ -256,6 +268,7 @@ async function savePerson() {
         schedule: "pending" | "applied" | "unchanged";
       }>(`/years/${state.year}/personnel/${editing.value.id}`, "PATCH", {
         generation: editingGeneration,
+        photo,
         account,
         profile: {
           name: form.name,
@@ -267,6 +280,7 @@ async function savePerson() {
         staffing: staffingChanged ? staffing : null,
       });
 
+      if (photo) photoVersions[editing.value.id] = state.refresh + 1;
       dialog.value = false;
       state.refresh++;
 
@@ -277,6 +291,7 @@ async function savePerson() {
             ? "Đã cập nhật quyền đi ca."
             : saved.profile
               ? "Đã cập nhật hồ sơ. Không cần Replan."
+              : photo !== undefined ? "Đã cập nhật ảnh đại diện."
               : account ? "Đã lưu tài khoản ứng dụng." : "Không có thay đổi.",
       );
 
@@ -294,7 +309,7 @@ async function savePerson() {
     const saved = await api<{
       profile: boolean;
       schedule: "pending" | "applied" | "unchanged";
-    }>(`/years/${state.year}/personnel`, "POST", { ...form, reuse: !!reuseId.value, account });
+    }>(`/years/${state.year}/personnel`, "POST", { ...form, reuse: !!reuseId.value, account, photo });
     dialog.value = false;
     state.refresh++;
     notify(
@@ -379,7 +394,14 @@ async function remove(id: number) {
             <tr v-for="person in people" :key="person.id">
               <td>{{ person.id }}</td>
               <td>
-                <strong>{{ person.name }}</strong>
+                <div class="person-name">
+                  <button v-if="photoUrl(person.id)" class="avatar" :aria-label="'Xem ảnh ' + person.name"
+                    @click="enlarged = person">
+                    <img :src="photoUrl(person.id)" alt="" loading="lazy" />
+                  </button>
+                  <span v-else class="avatar" aria-hidden="true">{{ initials(person.name) }}</span>
+                  <strong>{{ person.name }}</strong>
+                </div>
               </td>
               <td>{{ person.job_title || "—" }}</td>
               <td>
@@ -481,12 +503,16 @@ async function remove(id: number) {
         </table>
       </div>
     </div>
+    <Modal v-if="enlarged" :title="enlarged.name" @close="enlarged = undefined">
+      <img class="portrait" :src="photoUrl(enlarged.id)" :alt="enlarged.name" />
+    </Modal>
     <Modal
       v-if="dialog"
       :title="`${editing ? 'Cập nhật' : 'Thêm'} nhân sự`"
-      @close="dialog = false"
+      @close="!busy && (dialog = false)"
       ><form class="person-editor" @submit.prevent="savePerson">
         <strong>Thông tin cá nhân</strong>
+        <PhotoEditor ref="photoEditor" :key="form.employee_id" :busy="busy" :src="photoUrl(form.employee_id)" />
         <div class="form-grid">
           <label v-if="!editing && available.length">Nhân sự
             <select v-model="reuseId" @change="chooseIdentity">
@@ -608,7 +634,7 @@ async function remove(id: number) {
         </div>
 
         <div class="dialog-footer">
-          <button type="button" class="button" @click="dialog = false">
+          <button type="button" class="button" :disabled="busy" @click="dialog = false">
             Hủy</button
           ><button class="button primary" :disabled="busy">Lưu thay đổi</button>
         </div>
@@ -682,6 +708,15 @@ async function remove(id: number) {
 </template>
 
 <style scoped>
+.person-name { display:flex; align-items:center; gap:9px; }
+.avatar {
+  display:grid; place-items:center; width:32px; height:32px; flex:none; border-radius:50%;
+  overflow:hidden; padding:0; border:0; background:var(--primary-soft); color:var(--primary);
+  font-size:12px; font-weight:600;
+}
+button.avatar { cursor:zoom-in; }
+.avatar img { width:100%; height:100%; object-fit:cover; }
+.portrait { display:block; width:min(100%,256px); margin:auto; border-radius:8px; }
 .order-help,.order-list { padding: 0 16px; }
 .order-list { max-height: 55vh; overflow: auto; }
 .order-list li { display:flex; align-items:center; gap:8px; padding:5px; border-bottom:1px solid var(--line); cursor:grab; }

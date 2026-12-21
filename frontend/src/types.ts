@@ -180,7 +180,7 @@ export interface Job {
 }
 export interface PersonnelData {
   order?: number[];
-  directory?: { id: number; name: string; in_year: number }[];
+  directory?: { id: number; name: string; in_year: number; has_photo: number }[];
   year: number;
   month: string;
   generation: number;

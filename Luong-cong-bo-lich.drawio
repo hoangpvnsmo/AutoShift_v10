@@ -1,0 +1,69 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="autoshift" name="Công bố lịch">
+    <mxGraphModel page="1" pageWidth="850" pageHeight="1120" grid="0" background="#FFFFFF">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="heading" value="Luồng công bố lịch ca" vertex="1" parent="1" style="text;strokeColor=none;fillColor=none;fontSize=28;fontStyle=1;fontColor=#153B66;fontFamily=Arial;align=center;verticalAlign=middle;whiteSpace=wrap;html=0;">
+          <mxGeometry x="85" y="25" width="500" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="s0" value="&lt;b&gt;Lịch kế hoạch năm gốc&lt;/b&gt;&lt;div style=&quot;font-size:15px;color:#42566B;margin-top:6px&quot;&gt;Lịch tháng lấy từ kế hoạch năm&lt;/div&gt;" vertex="1" parent="1" style="rounded=1;arcSize=18;fillColor=#F0F6FF;strokeColor=#8DB7EA;strokeWidth=1.6;fontColor=#164C88;fontSize=20;fontStyle=0;fontFamily=Arial;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;">
+          <mxGeometry x="110" y="95" width="450" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="s1" value="&lt;b&gt;Lịch đăng ký&lt;/b&gt;&lt;div style=&quot;font-size:15px;color:#42566B;margin-top:6px&quot;&gt;Nhân viên đăng ký BKĐ, CT, ĐT&lt;/div&gt;" vertex="1" parent="1" style="rounded=1;arcSize=18;fillColor=#F0F6FF;strokeColor=#8DB7EA;strokeWidth=1.6;fontColor=#164C88;fontSize=20;fontStyle=0;fontFamily=Arial;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;">
+          <mxGeometry x="110" y="245" width="450" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="s2" value="&lt;b&gt;Lịch tối ưu&lt;/b&gt;&lt;div style=&quot;font-size:15px;color:#42566B;margin-top:6px&quot;&gt;Giữ nguyên kết quả Repair đã chọn&lt;/div&gt;" vertex="1" parent="1" style="rounded=1;arcSize=18;fillColor=#F0F6FF;strokeColor=#8DB7EA;strokeWidth=1.6;fontColor=#164C88;fontSize=20;fontStyle=0;fontFamily=Arial;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;">
+          <mxGeometry x="110" y="395" width="450" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" value="&lt;b&gt;Lịch công bố lần 1&lt;/b&gt;&lt;div style=&quot;font-size:15px;color:#42566B;margin-top:6px&quot;&gt;Lãnh đạo sửa trực tiếp hoặc nhập Excel&lt;/div&gt;" vertex="1" parent="1" style="rounded=1;arcSize=18;fillColor=#FFF7E8;strokeColor=#E7AB4B;strokeWidth=1.6;fontColor=#824A0E;fontSize=20;fontStyle=0;fontFamily=Arial;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;">
+          <mxGeometry x="110" y="545" width="450" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="s4" value="&lt;b&gt;Lịch công bố lần 2&lt;/b&gt;&lt;div style=&quot;font-size:15px;color:#42566B;margin-top:6px&quot;&gt;Nhân viên đổi ca tự do trước khi chốt&lt;/div&gt;" vertex="1" parent="1" style="rounded=1;arcSize=18;fillColor=#FFF7E8;strokeColor=#E7AB4B;strokeWidth=1.6;fontColor=#824A0E;fontSize=20;fontStyle=0;fontFamily=Arial;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;">
+          <mxGeometry x="110" y="695" width="450" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="s5" value="&lt;b&gt;Lịch chính thức&lt;/b&gt;&lt;div style=&quot;font-size:15px;color:#42566B;margin-top:6px&quot;&gt;Bản chốt của lần 2, chỉ xem&lt;/div&gt;" vertex="1" parent="1" style="rounded=1;arcSize=18;fillColor=#E9F8F1;strokeColor=#54B58D;strokeWidth=1.6;fontColor=#12684D;fontSize=20;fontStyle=0;fontFamily=Arial;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;">
+          <mxGeometry x="110" y="845" width="450" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="s6" value="&lt;b&gt;Lịch thực tế&lt;/b&gt;&lt;div style=&quot;font-size:15px;color:#42566B;margin-top:6px&quot;&gt;Đổi ca và sửa ô theo tình hình trực thực tế&lt;/div&gt;" vertex="1" parent="1" style="rounded=1;arcSize=18;fillColor=#E9F8F1;strokeColor=#54B58D;strokeWidth=1.6;fontColor=#12684D;fontSize=20;fontStyle=0;fontFamily=Arial;align=center;verticalAlign=middle;whiteSpace=wrap;html=1;">
+          <mxGeometry x="110" y="995" width="450" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="e01" value="Mở đăng ký" edge="1" parent="1" source="s0" target="s1" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#346BA4;fontColor=#234F80;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=2;fontFamily=Arial;fontSize=15;labelBackgroundColor=#FFFFFF;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" value="Chạy Repair và lưu bản đăng ký" edge="1" parent="1" source="s1" target="s2" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#346BA4;fontColor=#234F80;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=2;fontFamily=Arial;fontSize=15;labelBackgroundColor=#FFFFFF;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e23" value="Chọn lịch tối ưu" edge="1" parent="1" source="s2" target="s3" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#346BA4;fontColor=#234F80;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=2;fontFamily=Arial;fontSize=15;labelBackgroundColor=#FFFFFF;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e34" value="Công bố lần 1" edge="1" parent="1" source="s3" target="s4" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#346BA4;fontColor=#234F80;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=2;fontFamily=Arial;fontSize=15;labelBackgroundColor=#FFFFFF;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e45" value="Công bố lần 2 • Tự động chốt" edge="1" parent="1" source="s4" target="s5" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#346BA4;fontColor=#234F80;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=2;fontFamily=Arial;fontSize=15;labelBackgroundColor=#FFFFFF;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e56" value="Dùng làm lịch trực ban đầu" edge="1" parent="1" source="s5" target="s6" style="exitX=0.5;exitY=1;entryX=0.5;entryY=0;strokeColor=#346BA4;fontColor=#234F80;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=2;fontFamily=Arial;fontSize=15;labelBackgroundColor=#FFFFFF;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e43" value="Thu hồi lần 1" edge="1" parent="1" source="s4" target="s3" style="exitX=1;exitY=0.35;entryX=1;entryY=0.65;dashed=1;dashPattern=5 4;strokeColor=#AE5434;fontColor=#913E24;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=2;fontFamily=Arial;fontSize=15;labelBackgroundColor=#FFFFFF;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="690" y="724" />
+              <mxPoint x="690" y="598" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e54" value="Thu hồi lần 2" edge="1" parent="1" source="s5" target="s4" style="exitX=1;exitY=0.35;entryX=1;entryY=0.65;dashed=1;dashPattern=5 4;strokeColor=#AE5434;fontColor=#913E24;edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeWidth=2;fontFamily=Arial;fontSize=15;labelBackgroundColor=#FFFFFF;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="690" y="874" />
+              <mxPoint x="690" y="748" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
