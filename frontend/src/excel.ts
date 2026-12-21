@@ -120,7 +120,7 @@ export async function readSchedule(file: File, month: string, reference: Roster)
 }
 
 const ink = "203E53",
-  navy = "17394B",
+  navy = "16488A",
   weekend = "E9F3FB";
 const fill = (color: string): ExcelJS.FillPattern => ({
   type: "pattern",
@@ -355,14 +355,7 @@ export async function writeSchedule(view: MonthView) {
     const row = sheet.getRow(n),
       person = people[n - 3];
     if (n > 2) row.height = 22;
-    const color =
-      person?.role === "OTHER"
-        ? "FFFFFF"
-        : person?.role === "ADMIN"
-          ? weekend
-          : person?.leader
-            ? "F0EBF8"
-            : "FBECEE";
+    const color = "FFFFFF";
     for (let c = 1; c <= days.length + 11; c++) {
       const cell = row.getCell(c),
         d = days[c - 3];
@@ -374,17 +367,15 @@ export async function writeSchedule(view: MonthView) {
       };
       if (d) cell.border = border;
       if (n === 2) {
-        cell.fill = fill(d?.holiday ? "FDEBEC" : rest ? weekend : navy);
-        cell.font = { color: { argb: "FF" + (d?.holiday ? "B43B44" : rest ? ink : "FFFFFF") } };
+        cell.fill = fill(d?.holiday ? "B42318" : rest ? "2C63A6" : navy);
+        cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
       } else if (d) {
         cell.fill = fill(
-          person.role === "OTHER"
-            ? color
-            : view.changed?.[d.date + ":" + person.id]
-              ? "FFF2CC"
-              : rest
-                ? weekend
-                : color,
+          view.changed?.[d.date + ":" + person.id]
+            ? "FFF2CC"
+            : rest
+              ? weekend
+              : color,
         );
         cell.font = { size: 12, color: { argb: "FF" + ink } };
         if (person.role === "OTHER" || !["year", "repair"].includes(view.kind)) cell.numFmt = "@";

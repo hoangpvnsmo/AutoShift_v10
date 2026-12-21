@@ -649,16 +649,18 @@ input[type="checkbox"] {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: #edf3f8;
-  font-weight: 500;
-  color: #4c6d83;
+  background: #16488a;
+  font-weight: 600;
+  color: #fff;
+  border-right-color: rgba(255, 255, 255, 0.22);
+  border-bottom-color: rgba(255, 255, 255, 0.22);
   height: 25px;
 }
 .schedule-table thead tr:nth-child(2) th {
   top: 25px;
   font-size: 0.73rem;
-  font-weight: 400;
-  color: #7c91a1;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
   height: 23px;
 }
 .schedule-table thead th[rowspan] {
@@ -688,7 +690,13 @@ input[type="checkbox"] {
 }
 .schedule-table thead .pin {
   z-index: 8;
-  background: #edf3f8;
+  background: #16488a;
+  color: #fff;
+  border-right-color: rgba(255, 255, 255, 0.28);
+}
+.schedule-table thead .total-col {
+  background: #123c75;
+  border-left-color: rgba(255, 255, 255, 0.35);
 }
 .schedule-table .table-subtitle {
   display: flex;
@@ -696,7 +704,7 @@ input[type="checkbox"] {
   gap: 4px;
   font-size: 0.7rem;
   font-weight: 400;
-  color: #8196a6;
+  color: rgba(255, 255, 255, 0.78);
   margin-top: 2px;
 }
 .person-name {
@@ -735,34 +743,28 @@ input[type="checkbox"] {
   font-weight: 650;
   width: 43px;
 }
-.staff-leader {
-  --staff-row-bg: #f0ebf8;
+.staff-leader,
+.staff-shift,
+.staff-admin,
+.staff-other {
+  --staff-row-bg: #fff;
 }
-.staff-shift {
-  --staff-row-bg: #fbecee;
-}
-.schedule-table .staff-other td,
-.shift-legend .staff-other {
-  background: #fff;
-}
-.staff-admin {
-  --staff-row-bg: var(--weekend-bg);
-}
-.schedule-table .day-cell,
-.shift-legend .staff-leader,
-.shift-legend .staff-shift,
-.shift-legend .staff-admin {
+.schedule-table .day-cell {
   background: var(--staff-row-bg, #fff);
 }
-/* Cuối tuần tô theo cột; ngày lễ chỉ đánh dấu ở tiêu đề ngày/thứ. */
+/* Cuối tuần tô theo cột cho toàn bộ các nhóm; ngày lễ chỉ đánh dấu ở tiêu đề ngày/thứ. */
 .schedule-table .weekend,
 .shift-legend .weekend {
   background: var(--weekend-bg);
 }
+.schedule-table thead tr th.weekend {
+  background: #2c63a6;
+  color: #fff;
+}
 .schedule-table thead tr th.holiday,
 .shift-legend .holiday {
-  background: #fdebec;
-  color: #b43b44;
+  background: #b42318;
+  color: #fff;
   font-weight: 700;
 }
 .day-cell .cell-content {
