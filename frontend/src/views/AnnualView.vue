@@ -427,7 +427,7 @@ async function inspect(month: string) {
             {{
               hasCandidate && statsView === "candidate"
                 ? `Xem trước phương án ${workflowNames[result!.workflow]} #${result!.id} (chưa áp dụng) · ưu tiên các tháng Repair đã chốt.`
-                : "Dùng bản Repair đã chốt của từng tháng, các tháng còn lại lấy từ kế hoạch năm. Công lễ là phần nằm trong công cơ bản."
+                : "Dùng bản Repair đã chốt của từng tháng, các tháng còn lại lấy từ kế hoạch năm. Công lễ là phần nằm trong công thực tế."
             }}
           </p>
         </div>
@@ -462,16 +462,16 @@ async function inspect(month: string) {
       />
       <footer class="panel-footer">
         <div>
-          <strong>Công cơ bản:</strong> Tổng công từ lịch (ca 1, 2, 3, T, LĐ, CT, ĐT, P; không tính OFF, BKĐ; đã bao gồm Công lễ).
+          <strong>Công thực tế:</strong> Tổng công từ lịch (ca 1, 2, 3, T, LĐ, CT, ĐT, P; không tính OFF, BKĐ; đã bao gồm Công lễ).
         </div>
         <div>
-          <strong>Công thực tế:</strong> Công cơ bản + thêm giờ trong ca + thêm giờ ngoài ca (8 giờ = 1 công).
+          <strong>Công thực tế + OT:</strong> Công thực tế + thêm giờ trong ca + thêm giờ ngoài ca (8 giờ = 1 công).
         </div>
         <div>
           <strong>Công chuẩn:</strong> Định mức công hành chính (số ngày T2–T6 trừ ngày lễ).
         </div>
         <div>
-          <strong>Lệch chuẩn:</strong> Công thực tế − Công chuẩn.
+          <strong>Lệch chuẩn:</strong> (Công thực tế + OT) − Công chuẩn.
         </div>
         <div>
           <strong>Lịch đã qua:</strong> Tính theo ngày lịch, không phải dữ liệu chấm công.

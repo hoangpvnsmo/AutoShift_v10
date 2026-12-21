@@ -12,7 +12,7 @@ function difference(p: Statistics) {
       <thead>
         <tr>
           <th>Điều độ viên</th>
-          <th>Công cơ bản</th>
+          <th>Công thực tế</th>
           <th>Đêm</th>
           <th>Ngày</th>
           <th>Chiều</th>
@@ -24,7 +24,7 @@ function difference(p: Statistics) {
           <th>BKĐ</th>
           <th>OT ca <small>(giờ)</small></th>
           <th>OT ngoài giờ <small>(giờ)</small></th>
-          <th>Công thực tế</th>
+          <th>Công thực tế + OT</th>
           <th v-if="!compact">Công chuẩn</th>
           <th v-if="!compact">{{ byPeriod ? "Chênh lệch" : "Lệch chuẩn" }}</th>
           <th v-if="!compact && !byPeriod">Lịch đã qua</th>

@@ -132,16 +132,16 @@ const published = computed(() => report.value?.months.map((m) => m.slice(5)).joi
             <StatisticsTable :rows="report[period]" by-period />
             <div class="panel-footer">
               <div>
-                <strong>Công cơ bản:</strong> Tổng công từ lịch (ca 1, 2, 3, T, LĐ, CT, ĐT, P; không tính OFF, BKĐ; đã bao gồm Công lễ).
+                <strong>Công thực tế:</strong> Tổng công từ lịch (ca 1, 2, 3, T, LĐ, CT, ĐT, P; không tính OFF, BKĐ; đã bao gồm Công lễ).
               </div>
               <div>
-                <strong>Công thực tế:</strong> Công cơ bản + thêm giờ trong ca + thêm giờ ngoài ca (8 giờ = 1 công).
+                <strong>Công thực tế + OT:</strong> Công thực tế + thêm giờ trong ca + thêm giờ ngoài ca (8 giờ = 1 công).
               </div>
               <div>
                 <strong>Công chuẩn:</strong> Định mức công hành chính (số ngày T2–T6 trừ ngày lễ).
               </div>
               <div>
-                <strong>Chênh lệch:</strong> Công thực tế − Công chuẩn.
+                <strong>Chênh lệch:</strong> (Công thực tế + OT) − Công chuẩn.
               </div>
             </div>
           </template>
