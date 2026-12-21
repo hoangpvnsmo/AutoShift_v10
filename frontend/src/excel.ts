@@ -280,14 +280,25 @@ function addChecks(sheet: ExcelJS.Worksheet, view: MonthView, people: MonthView[
     }
 }
 
+const scheduleKindLabels: Record<string, string> = {
+  registration: "Lịch đăng ký",
+  year: "Kế hoạch năm",
+  repair: "Lịch tối ưu",
+  proposed: "Lịch công bố",
+  official: "Lịch thực tế",
+};
+export function scheduleTitle(kind: string, month: string) {
+  const label = scheduleKindLabels[kind] || kind;
+  return `${label} · ${month.slice(5)}-${month.slice(0, 4)}`;
+}
+
 export async function writeSchedule(view: MonthView) {
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet(view.month, { views: [{ state: "frozen", xSplit: 2, ySplit: 2 }] });
   const { days, schedule } = view;
   const registered = view.kind === "registration"
     ? new Map(view.registrations.map(r => [r.day + ":" + r.employee_id, r.code])) : null;
-  const label = registered ? "Đăng ký · Tổng công theo lịch nguồn" : view.kind + " · " + view.status;
-  const title = sheet.addRow(["AutoShift · " + view.month + " · " + label]);
+  const title = sheet.addRow([scheduleTitle(view.kind, view.month)]);
   sheet.mergeCells(1, 1, 1, days.length + 8);
 
   const header = sheet.addRow([

@@ -64,9 +64,14 @@ export async function uploadFile<T>(path: string, file: File): Promise<T> {
 }
 
 export async function downloadExcel(view: import("./types").MonthView | import("./types").Report) {
-  const { writeSchedule, writeReport } = await import("./excel");
+  const { writeSchedule, writeReport, scheduleTitle } = await import("./excel");
   const bytes = "month" in view ? await writeSchedule(view) : await writeReport(view);
-  saveExcel(bytes, "month" in view ? "AutoShift-" + view.month + "-" + view.kind + ".xlsx" : "AutoShift-"+view.year+".xlsx");
+  saveExcel(
+    bytes,
+    "month" in view
+      ? scheduleTitle(view.kind, view.month).replace(" · ", " - ") + ".xlsx"
+      : `Thống kê - ${view.year}.xlsx`,
+  );
 }
 export function saveExcel(bytes:BlobPart,name:string){
   const url = URL.createObjectURL(new Blob([bytes], {
