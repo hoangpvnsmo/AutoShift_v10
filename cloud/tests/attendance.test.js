@@ -71,6 +71,7 @@ import { holidayRows } from "../../frontend/src/attendance.ts";
 import { createRequire } from "node:module";
 import worker from "../src/index.js";
 import { isolatedSite } from "./isolated-site.js";
+import { defaults } from "../src/services/catalog.js";
 import { monthVersion } from "../src/repositories/year-data.js";
 test("attendance exports balanced nights and actual double holiday duty", async () => {
   const Excel = createRequire(
@@ -222,7 +223,7 @@ test("attendance D1: claim, balance, validate, save once and preserve official",
   assert.deepEqual((await api(personnel)).order, order);
 });
 
-test("holiday hours cross months and exclude OTHER", () => {
+test("holiday hours cross months and exclude OTHER except ĐĐVQG", async (t) => {
   const dates = ["2027-04-30", "2027-05-01"];
   const months = dates.map((date, i) => ({
     days: [{ date }],
@@ -235,6 +236,78 @@ test("holiday hours cross months and exclude OTHER", () => {
   assert.deepEqual(
     holidayRows(dates, months, 6).map((p) => p.hours),
     [[6, 12]],
+  );
+  const { db, client } = await isolatedSite(t);
+  const api = await client("admin");
+  const month = "2027-03",
+    day = month + "-01",
+    schedule = Object.fromEntries(
+      Array.from({ length: 31 }, (_, i) => [
+        month + "-" + String(i + 1).padStart(2, "0"),
+        { 1: "1", 2: "2", 3: "3", 4: "OFF" },
+      ]),
+    );
+  const { insert, digest } = await monthVersion(db, month, schedule, "test");
+  await db.batch([
+    insert,
+    db
+      .prepare(
+        "INSERT INTO operation_months(month,current,proposal,applied_generation) SELECT month,id,id,0 FROM month_versions WHERE digest=?",
+      )
+      .bind(digest),
+  ]);
+  for (const [employee_id, name, job_title] of [
+    [88, "Other ĐĐVQG", "ĐĐVQG"],
+    [89, "Other KSTS", "KSTS"],
+  ]) {
+    await api(
+      "/years/2027/personnel",
+      {
+        employee_id,
+        name,
+        job_title,
+        email: "",
+        role: "OTHER",
+        effective_from: day,
+        notify_all_swaps: false,
+        leader: false,
+        can_night: false,
+        can_morning: false,
+        can_afternoon: false,
+        admin_support: false,
+        admin_holiday_support: false,
+      },
+      201,
+    );
+  }
+  await api(
+    "/operations/policy",
+    {
+      revision: 0,
+      proposed: { ...defaults, leaders: 0, headcount: 1, overlap: "warn" },
+      official: { ...defaults, leaders: 0, headcount: 1, overlap: "warn" },
+    },
+    200,
+    "PUT",
+  );
+  await api("/operations/" + month + "/official/edit", {
+    revision: (await api("/operations/" + month + "/official")).revision,
+    accept: true,
+    cells: [
+      { day, employee_id: 88, code: "1" },
+      { day, employee_id: 89, code: "1" },
+    ],
+  });
+  const att = await api("/attendance/" + month);
+  const dd = att.people.find((p) => p.id === 88);
+  const ks = att.people.find((p) => p.id === 89);
+  assert.equal(dd.shift, true);
+  assert.equal(dd.base[0], "1");
+  assert.equal(ks.shift, false);
+  assert.equal(ks.base[0], "+");
+  assert.deepEqual(
+    holidayRows([day], [att], 8).map((r) => r.id),
+    [1, 2, 3, 88],
   );
 });
 test("attendance rejects capacity shortfall instead of exceeding quota", () => {

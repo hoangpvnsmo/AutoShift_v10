@@ -101,7 +101,7 @@ export async function attendance(db, user, month, body, job) {
     .map((p) => {
       const title = directory.get(p.id)?.job_title || "";
       const shift =
-        ["SHIFT", "ADMIN"].includes(p.role) && !/KSTS|tập sự/i.test(title);
+        p.role === "OTHER" ? /ĐĐVQG/i.test(title) : !/KSTS|tập sự/i.test(title);
       const source = days.map((d) => board.schedule[d.date][p.id] ?? "OFF");
       const base = source.map((c, i) =>
         c === "P"
