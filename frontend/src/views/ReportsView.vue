@@ -139,8 +139,18 @@ const published = computed(() => report.value?.months.map((m) => m.slice(5)).joi
             <div class="inline-note">{{ periodText(report, period) }}</div>
             <StatisticsTable :rows="report[period]" by-period />
             <div class="panel-footer">
-              Q = Công cơ bản + (OT ca + OT ngoài giờ) / 480. Công lễ đã tính trong công cơ bản.
-              Chênh lệch = Tổng công Q − Công chuẩn.
+              <div>
+                <strong>Công cơ bản:</strong> Tổng công từ lịch (ca 1, 2, 3, T, CT, DT, P; không tính OFF, BKĐ; đã bao gồm Công lễ).
+              </div>
+              <div>
+                <strong>Công thực tế:</strong> Công cơ bản + thêm giờ trong ca + thêm giờ ngoài ca (8 giờ = 1 công).
+              </div>
+              <div>
+                <strong>Công chuẩn:</strong> Định mức công hành chính (số ngày T2–T6 trừ ngày lễ).
+              </div>
+              <div>
+                <strong>Chênh lệch:</strong> Công thực tế − Công chuẩn.
+              </div>
             </div>
           </template>
           <div v-else-if="!published" class="empty-state">Năm {{ state.year }} chưa có lịch thực tế.</div>

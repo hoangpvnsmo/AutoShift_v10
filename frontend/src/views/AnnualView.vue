@@ -372,7 +372,12 @@ async function inspect(month: string) {
             monthStatus(month)
           }}</span
           ><span class="muted small-text"
-            >{{ month.registration_count || 0 }} đăng ký chờ
+            >{{ month.registration_count || 0 }}
+            {{
+              month.current || month.visible_status === "committed"
+                ? "đăng ký"
+                : "đăng ký chờ"
+            }}
             <template v-if="month.repair_status === 'reopened'"
               >· Đã mở lại</template
             ></span
@@ -456,8 +461,21 @@ async function inspect(month: string) {
         :rows="hasCandidate && statsView === 'candidate' ? candidateStatistics! : statistics"
       />
       <footer class="panel-footer">
-        Q = công cơ bản + (OT ca + OT ngoài giờ của nhóm đi ca toàn phần) / 480
-        phút. “Lịch đã qua” tính theo ngày lịch, không phải dữ liệu chấm công.
+        <div>
+          <strong>Công cơ bản:</strong> Tổng công từ lịch (ca 1, 2, 3, T, CT, DT, P; không tính OFF, BKĐ; đã bao gồm Công lễ).
+        </div>
+        <div>
+          <strong>Công thực tế:</strong> Công cơ bản + thêm giờ trong ca + thêm giờ ngoài ca (8 giờ = 1 công).
+        </div>
+        <div>
+          <strong>Công chuẩn:</strong> Định mức công hành chính (số ngày T2–T6 trừ ngày lễ).
+        </div>
+        <div>
+          <strong>Lệch chuẩn:</strong> Công thực tế − Công chuẩn.
+        </div>
+        <div>
+          <strong>Lịch đã qua:</strong> Tính theo ngày lịch, không phải dữ liệu chấm công.
+        </div>
       </footer>
     </div>
     <div v-if="summary?.revisions.length" class="panel">

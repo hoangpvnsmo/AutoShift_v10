@@ -22,9 +22,9 @@ function difference(p: Statistics) {
           <th>ĐT</th>
           <th title="Nghỉ phép">P</th>
           <th>BKĐ</th>
-          <th>OT ca <small>(phút)</small></th>
-          <th>OT ngoài giờ <small>(phút)</small></th>
-          <th>Tổng công Q</th>
+          <th>OT ca <small>(giờ)</small></th>
+          <th>OT ngoài giờ <small>(giờ)</small></th>
+          <th>Công thực tế</th>
           <th v-if="!compact">Công chuẩn</th>
           <th v-if="!compact">{{ byPeriod ? "Chênh lệch" : "Lệch chuẩn" }}</th>
           <th v-if="!compact && !byPeriod">Lịch đã qua</th>
@@ -46,8 +46,8 @@ function difference(p: Statistics) {
           <td>{{ person.counts.DT || 0 }}</td>
           <td>{{ person.counts.P || 0 }}</td>
           <td>{{ person.counts.BKD || 0 }}</td>
-          <td>{{ numberText(person.shift_ot_minutes) }}</td>
-          <td>{{ numberText(person.task_ot_minutes) }}</td>
+          <td>{{ numberText(person.shift_ot_minutes / 60) }}</td>
+          <td>{{ numberText(person.task_ot_minutes / 60) }}</td>
           <td>
             <strong>{{ numberText(person.q, 3) }}</strong>
           </td>
