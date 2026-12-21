@@ -462,7 +462,7 @@ async function inspect(month: string) {
       />
       <footer class="panel-footer">
         <div>
-          <strong>Công thực tế:</strong> Tổng công từ lịch (ca 1, 2, 3, T, LĐ, CT, ĐT, P; không tính OFF, BKĐ; đã bao gồm Công lễ).
+          <strong>Công thực tế:</strong> Tổng công từ lịch (ca 1, 2, 3, T, LĐ, CT, ĐT, L, P).
         </div>
         <div>
           <strong>Công thực tế + OT:</strong> Công thực tế + thêm giờ trong ca + thêm giờ ngoài ca (8 giờ = 1 công).
