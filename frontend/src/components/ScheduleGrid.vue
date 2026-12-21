@@ -22,7 +22,7 @@ const groups = computed(() =>
     people: props.data.employees.filter((p) => p.role === role),
   })),
 );
-const totalLabels = ["Công", "Đêm", "Ngày", "Chiều", "Đi T", "Lễ"];
+const totalLabels = ["Công", "Đêm", "Ngày", "Chiều", "T", "Lễ", "BKD", "CT", "ĐT"];
 function isManager(person: Person) {
   return /\bP\.?TP\b|\bTP\b/i.test((person.job_title || "").trim());
 }
@@ -37,6 +37,9 @@ function totals(rows: Statistics[]) {
         r.counts["3"] || 0,
         r.counts.T || 0,
         r.holiday_work,
+        r.counts.BKD || 0,
+        r.counts.CT || 0,
+        r.counts.DT || 0,
       ],
     ]),
   );

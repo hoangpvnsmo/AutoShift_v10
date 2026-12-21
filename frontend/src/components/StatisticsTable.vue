@@ -16,7 +16,7 @@ function difference(p: Statistics) {
           <th>Đêm</th>
           <th>Ngày</th>
           <th>Chiều</th>
-          <th>Đi T</th>
+          <th>T</th>
           <th>Công lễ</th>
           <th>CT</th>
           <th>ĐT</th>

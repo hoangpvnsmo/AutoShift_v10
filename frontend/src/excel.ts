@@ -299,7 +299,7 @@ export async function writeSchedule(view: MonthView) {
   const registered = view.kind === "registration"
     ? new Map(view.registrations.map(r => [r.day + ":" + r.employee_id, r.code])) : null;
   const title = sheet.addRow([scheduleTitle(view.kind, view.month)]);
-  sheet.mergeCells(1, 1, 1, days.length + 8);
+  sheet.mergeCells(1, 1, 1, days.length + 11);
 
   const header = sheet.addRow([
     "ID",
@@ -309,8 +309,11 @@ export async function writeSchedule(view: MonthView) {
     "Đêm",
     "Ngày",
     "Chiều",
-    "Đi T",
+    "T",
     "Lễ",
+    "BKD",
+    "CT",
+    "ĐT",
   ]);
 
   const order = { SHIFT: 0, ADMIN: 1, OTHER: 2, INACTIVE: 3 };
@@ -329,6 +332,9 @@ export async function writeSchedule(view: MonthView) {
       ...["1", "2", "3"].map((k) => stat?.counts[k]),
       stat ? (stat.counts.T ?? 0) : undefined,
       stat?.holiday_work,
+      stat ? (stat.counts.BKD ?? 0) : undefined,
+      stat ? (stat.counts.CT ?? 0) : undefined,
+      stat ? (stat.counts.DT ?? 0) : undefined,
     ]);
   }
   title.getCell(1).font = { size: 14, color: { argb: "FF" + navy } };
@@ -344,7 +350,7 @@ export async function writeSchedule(view: MonthView) {
   };
   sheet.getColumn(1).width = 7;
   sheet.getColumn(2).width = 26;
-  for (let i = 3; i <= days.length + 8; i++) sheet.getColumn(i).width = 6;
+  for (let i = 3; i <= days.length + 11; i++) sheet.getColumn(i).width = 6;
   for (let n = 2; n <= people.length + 2; n++) {
     const row = sheet.getRow(n),
       person = people[n - 3];
@@ -357,7 +363,7 @@ export async function writeSchedule(view: MonthView) {
           : person?.leader
             ? "F0EBF8"
             : "FBECEE";
-    for (let c = 1; c <= days.length + 8; c++) {
+    for (let c = 1; c <= days.length + 11; c++) {
       const cell = row.getCell(c),
         d = days[c - 3];
       const rest = d && d.weekday > 4 && !d.holiday;
