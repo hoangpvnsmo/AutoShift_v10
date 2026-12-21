@@ -192,18 +192,17 @@ function cell(person: Person, day: string) {
                   ? `${person.name} (${person.job_title})`
                   : person.name
               "
-              ><Star
-                v-if="person.leader"
-                :size="12"
-                class="leader-star"
-                fill="currentColor"
-              />{{ person.name
-              }}<Crown
+              ><Crown
                 v-if="isManager(person)"
                 :size="12"
                 class="manager-crown"
                 fill="currentColor"
-              /></span
+              /><Star
+                v-if="person.leader"
+                :size="12"
+                class="leader-star"
+                fill="currentColor"
+              />{{ person.name }}</span
             >
           </td>
           <td
