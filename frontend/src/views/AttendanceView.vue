@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { dayText, datesInText } from "../dates";
 import DateField from "../components/DateField.vue";
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { LoaderCircle } from "lucide-vue-next";
 import { api, saveExcel } from "../api";
 import { state, fail, notify, statuses } from "../state";
 import Modal from "../components/Modal.vue";
+import MonthPicker from "../components/MonthPicker.vue";
 import { codes, labels, totals, holidayRows, type Duty, type Month, type Rows } from "../attendance";
 
 const tab = ref(0),
@@ -64,6 +65,13 @@ function load() {
   });
 }
 onMounted(load);
+watch(
+  () => state.month,
+  (next) => {
+    month.value = next;
+    if (!tab.value) void load();
+  },
+);
 function send<T>(action: string) {
   return api<T>(path(), "POST", {
     action,
@@ -178,7 +186,7 @@ const unknown = computed(() =>
         </button>
       </nav>
       <div class="panel-toolbar">
-        <input v-if="!tab" type="month" v-model="month" :disabled="busy" @change="load" />
+        <MonthPicker v-if="!tab" all-years />
         <select
           v-else
           v-model="year"
@@ -195,7 +203,7 @@ const unknown = computed(() =>
         <template v-if="!tab && data">
           <span>Chuẩn {{ quota }} công</span>
           <button class="button primary" :disabled="busy || !!task" @click="run(solve)">
-            Tự động chấm
+            Chấm công
           </button>
           <button class="button" :disabled="busy || !!task" @click="run(check)">Kiểm tra</button>
           <button class="button" :disabled="busy || !!task" @click="run(save)">Lưu</button>

@@ -289,7 +289,7 @@ async function startRepair() {
                 confirm = 'preview';
               "
             >
-              <Send :size="15" />Chọn lịch tối ưu
+              <Send :size="15" />Chốt lịch tối ưu
             </button>
           </template>
         </div>
@@ -313,7 +313,7 @@ async function startRepair() {
           class="inline-note warning-note"
           role="status"
         >
-          Đăng ký đã thay đổi. Chạy lại Repair trước khi chọn lịch tối ưu.
+          Đăng ký đã thay đổi. Chạy lại Repair trước khi chốt lịch tối ưu.
           <button v-if="job" class="button" @click="chooseView('latest')">
             Xem đăng ký mới
           </button>
@@ -327,7 +327,7 @@ async function startRepair() {
     </div>
     <Modal
       v-if="confirm"
-      :title="confirm === 'preview' ? 'Chọn lịch tối ưu' : 'Bỏ chọn lịch tối ưu'"
+      :title="confirm === 'preview' ? 'Chốt lịch tối ưu' : 'Bỏ chọn lịch tối ưu'"
       @close="confirm = null"
     >
       <p v-if="confirm === 'preview'">
