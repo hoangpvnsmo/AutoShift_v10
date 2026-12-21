@@ -1,3 +1,5 @@
+import { addChecks } from "./sheets-checks.js";
+
 // One reserved tab per month. All user data is literal text, never a formula.
 const labels = { OFF: "", DT: "ĐT", LD: "LĐ" };
 const blue = { red: 0.05, green: 0.28, blue: 0.52 };
@@ -39,7 +41,9 @@ function grid(board, stamp, title) {
       name.userEnteredFormat.horizontalAlignment = "LEFT";
       rows.push({ values: [cell(++index), name, ...days.map(d => {
         const code = schedule[d.date][p.id] ?? "OFF";
-        return cell(labels[code] ?? code, changed[d.date + ":" + p.id] ? yellow : tint(d));
+        const shift = cell(labels[code] ?? code, changed[d.date + ":" + p.id] ? yellow : tint(d));
+        shift.userEnteredFormat.numberFormat = { type: "TEXT" };
+        return shift;
       })] });
     }
   }
@@ -91,6 +95,8 @@ export function sheetRequests(month, board, stamp, sheets) {
   const rows = grid(board, stamp, title);
   const columns = new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(-2)),0)).getUTCDate()+2;
   const requests = [];
+  const checks = [];
+  addChecks(checks,sheets,month,board,rows,cell);
   const props = current?.properties.gridProperties;
   if (!current) {
     const index = sheets.filter(s => s.properties.sheetId >= 200001 && s.properties.sheetId < sheetId).length;
@@ -105,6 +111,7 @@ export function sheetRequests(month, board, stamp, sheets) {
     requests.push({ appendDimension: { sheetId, dimension: "ROWS", length: rows.length - props.rowCount } });
   }
   if (!current?.merges?.some(r => r.startColumnIndex === 2 && r.endRowIndex === 1)) requests.push(...layout(sheetId,month,columns,current));
+  requests.push(...checks);
   requests.push({ updateCells: { range: { sheetId }, rows, fields: "userEnteredValue,userEnteredFormat" } });
   if (board) {
     const line = {style:"SOLID",color:{red:0.78,green:0.83,blue:0.89}};

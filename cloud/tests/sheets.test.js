@@ -46,6 +46,8 @@ test("Sheets sends only published shifts, coalesces edits, retries and clears a 
         ...requests.find(r=>r.updateSheetProperties).updateSheetProperties.properties.gridProperties};
       sheets.push(tab);
     }
+    const rules = requests.find(r=>r.addSheet?.properties.title==="_QUY_TAC");
+    if (rules) sheets.push(rules.addSheet);
     return Response.json({});
   };
   await syncSheets(env);
@@ -55,8 +57,10 @@ test("Sheets sends only published shifts, coalesces edits, retries and clears a 
   await Promise.all([syncSheets(env),syncSheets(env)]);
   assert.equal(calls.length,1);
   assert.equal(sheets[0].properties.title,"03-2027");
+  assert.equal(sheets[1].properties.title,"_QUY_TAC");
+  assert.equal(sheets[1].properties.hidden,true);
   assert.equal(sheets[0].properties.gridProperties.frozenColumnCount,2);
-  const latest = () => calls.at(-1).find(r=>r.updateCells).updateCells;
+  const latest = () => calls.at(-1).find(r=>r.updateCells?.range.sheetId>=200001).updateCells;
   assert.equal(sheets[0].properties.gridProperties.frozenRowCount,3);
   assert.match(latest().rows[0].values[2].userEnteredValue.stringValue,/A0 THÁNG 03\/2027/);
   assert.equal(latest().rows[1].values[2].userEnteredValue.stringValue,"01");
@@ -67,14 +71,14 @@ test("Sheets sends only published shifts, coalesces edits, retries and clears a 
   assert.ok(!JSON.stringify(calls).includes("@"));
   await syncSheets(env);
   assert.equal(tokens,1);
-  await write(`official_changes_json='{"2027-03-01":{"1":"DT"},"_notes":{"2027-03-01:1":"hidden"}}'`);
-  await write(`official_changes_json='{"2027-03-01":{"1":"LD"},"_notes":{"2027-03-01:1":"hidden"}}'`);
+  await write(`official_changes_json='{"2027-03-01":{"1":"DT"},"_notes":{"2027-03-01:1":"private-note-do-not-send"}}'`);
+  await write(`official_changes_json='{"2027-03-01":{"1":"LD"},"_notes":{"2027-03-01:1":"private-note-do-not-send"}}'`);
   fail = true;
   await syncSheets(env);
   assert.equal(calls.length,2);
   assert.equal(first()[2].userEnteredValue.stringValue,"LĐ");
   assert.ok(first()[2].userEnteredFormat.backgroundColor);
-  assert.ok(!JSON.stringify(calls).includes("hidden"));
+  assert.ok(!JSON.stringify(calls).includes("private-note-do-not-send"));
   const status = (await admin("/years/2027/calendar")).sheets;
   assert.equal(status.pending,1);
   assert.equal(status.error,"Google 503");
@@ -84,7 +88,8 @@ test("Sheets sends only published shifts, coalesces edits, retries and clears a 
   await db.prepare("UPDATE web_meta SET value=json_set(value,'$.until',0) WHERE key LIKE 'sheets:%'").run();
   await syncSheets(env);
   assert.equal(calls.length,3);
-  assert.deepEqual(calls.at(-1).map(r=>Object.keys(r)[0]),["updateCells","updateBorders"]);
+  assert.deepEqual(calls.at(-1).filter(r=>!r.addConditionalFormatRule).map(r=>Object.keys(r)[0]),
+    ["updateCells","updateCells","updateBorders"]);
   assert.equal((await sheetsStatus(env,2027)).pending,0);
   await db.prepare("UPDATE employee_profiles SET name='=1+1',profile_revision=profile_revision+1 WHERE employee_id=1").run();
   await syncSheets(env);
@@ -124,7 +129,7 @@ test("Sheets sends only published shifts, coalesces edits, retries and clears a 
   await change("2027-04-01","INACTIVE").run();
   await syncSheets(env);
   await syncSheets(env);
-  for (const {updateCells:sheet} of calls.slice(-2).map(batch=>batch.find(r=>r.updateCells))) {
+  for (const {updateCells:sheet} of calls.slice(-2).map(batch=>batch.find(r=>r.updateCells?.range.sheetId>=200001))) {
     const visible = JSON.stringify(sheet.rows).includes("Sample Other");
     assert.equal(visible, sheet.range.sheetId === 202703);
     const key = sheet.range.sheetId === 202703 ? "2027-03" : "2027-04";
@@ -144,21 +149,64 @@ test("Sheets sends only published shifts, coalesces edits, retries and clears a 
 });
 
 test("Sheets keeps OTHER, literal codes and the year boundary, protects unrelated tabs", () => {
-  const board = {days:[{date:"2027-12-31",day:31,weekday:4,holiday:"Test"}],
+  const board = {checks:{rules:{partners:1}},days:[{date:"2027-12-31",day:31,weekday:4,holiday:"Test",
+    staffing:[1,2,3].map(()=>({minimum:3,leaders:1})), leader_ids:[]}],
     employees:[{id:88,name:"Test",role:"OTHER"}],schedule:{"2027-12-31":{88:"1,3"}},changed:{}};
   const requests = sheetRequests("2027-12",board,"stamp",[]);
-  const rows = requests.find(r=>r.updateCells).updateCells.rows;
-  assert.equal(rows.length,4);
+  const rows = requests.find(r=>r.updateCells?.range.sheetId>=200001).updateCells.rows;
+  assert.equal(rows.length,10);
   assert.equal(rows[3].values[1].userEnteredValue.stringValue,"Test");
   assert.equal(rows[3].values[2].userEnteredFormat.textFormat.fontSize,12);
   const old = {properties:{sheetId:202712,title:"12-2027",gridProperties:{rowCount:100}},
-    conditionalFormats: requests.filter(r=>r.addConditionalFormatRule).map(r=>r.addConditionalFormatRule.rule)};
+    conditionalFormats: requests.filter(r=>r.addConditionalFormatRule?.rule.booleanRule.condition.values[0].userEnteredValue.includes("TODAY")).map(r=>r.addConditionalFormatRule.rule)};
   const upgrade = sheetRequests("2027-12",board,"stamp",[old]);
-  assert.ok(!upgrade.some(r=>r.addSheet));
+  assert.deepEqual(upgrade.filter(r=>r.addSheet).map(r=>r.addSheet.properties.title),["_QUY_TAC"]);
   assert.equal(upgrade.filter(r=>r.mergeCells).length,4);
   assert.deepEqual(upgrade.filter(r=>r.deleteConditionalFormatRule).map(r=>r.deleteConditionalFormatRule.index),[1,0]);
   assert.equal(rows[3].values[2].userEnteredValue.stringValue,"1,3");
   assert.ok(rows[3].values[2].userEnteredFormat.backgroundColor);
   assert.throws(()=>sheetRequests("2027-12",board,"stamp",[{properties:{sheetId:202712,title:"Other"}}]));
   assert.deepEqual(sheetRequests("2027-12",null,"stamp",[]),[]);
+});
+
+test("Sheet formulas align IDs, per-day rules, double shifts and year boundary", () => {
+  const rules = {partners:1};
+  const days = [1,2].map(day=>({date:"2028-01-0"+day,day,weekday:day+4,leader_ids:[day],
+    staffing:[{exact:2,leaders:1,partners:2},{minimum:3,leaders:1},{minimum:1,leaders:0}]}));
+  const employees = [{id:2,role:"ADMIN"},{id:3,role:"OTHER"},{id:1,role:"SHIFT"}];
+  const board = {days, employees, checks:{rules}, changed:{}, schedule:{
+    "2028-01-01":{1:"1,3",2:"2",3:"1"}, "2028-01-02":{1:"1",2:"3",3:"2"},
+  }};
+  const requests = sheetRequests("2028-01",board,"stamp",[]);
+  const [meta,tab] = requests.filter(r=>r.updateCells).map(r=>r.updateCells);
+  const nums = r => meta.rows[r].values.map(v=>v.userEnteredValue?.numberValue);
+  assert.deepEqual(nums(0).slice(10),[1,2]);
+  assert.deepEqual(nums(2).slice(1),[2,-3,-1,1,1,0,2,1,1,1,0]);
+  assert.deepEqual(nums(3).slice(10),[0,1]);
+  const prev = meta.rows[1].values[10].userEnteredValue.formulaValue;
+  assert.ok(prev.includes("'12-2027'!AG4:AG") && prev.includes("MATCH(K"));
+  const formula = (r,i) => tab.rows.slice(-6)[r].values[i+2].userEnteredValue.formulaValue;
+  assert.ok(formula(0,0).includes("TRANSPOSE(_QUY_TAC!K"));
+  assert.ok(formula(1,0).includes("Chưa có lịch"));
+  assert.ok(formula(1,1).includes("C4:C5") && formula(1,1).includes("D4:D5"));
+  assert.ok(formula(5,1).includes("(3|1,3)") && formula(5,1).includes("(1|1,3)"));
+  for (const shift of [1,2,3]) {
+    const expr = formula(shift+1,0);
+    assert.ok(expr.includes("C4:C5"));
+    const re = new RegExp(expr.match(/;"([^"]+)"/)[1]);
+    const count = ["1,3","2","CT","T","LĐ","P","BKD",""].filter(code=>re.test(code)).length;
+    assert.equal(count,1);
+  }
+  const current = {properties:{sheetId:202801,title:"01-2028",gridProperties:{rowCount:100}},
+    merges:[{startColumnIndex:2,endRowIndex:1}],
+    conditionalFormats:requests.filter(r=>r.addConditionalFormatRule).map(r=>r.addConditionalFormatRule.rule)};
+  const hidden = requests.find(r=>r.addSheet?.properties.hidden).addSheet;
+  Object.assign(rules,{staffing:"off",leader:"off",overlap:"off",rest_3_1:"off"});
+  const refresh = sheetRequests("2028-01",board,"stamp",[current,hidden]);
+  assert.equal(refresh.filter(r=>r.deleteConditionalFormatRule).length,3);
+  assert.equal(refresh.filter(r=>r.addConditionalFormatRule).length,2);
+  const footer = refresh.find(r=>r.updateCells?.range.sheetId===202801).updateCells.rows.slice(-6);
+  for (const i of [0,1,5]) assert.equal(footer[i].values[2].userEnteredValue.formulaValue,'="Tắt"');
+  const recall = sheetRequests("2028-01",null,"stamp",[current,hidden]);
+  assert.deepEqual(recall.find(r=>r.updateCells?.range.sheetId===100001).updateCells.rows,[]);
 });
