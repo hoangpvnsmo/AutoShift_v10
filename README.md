@@ -119,14 +119,14 @@ Mở C:\AutoShift_v10 làm thư mục làm việc chính. Sau nghiệm thu local
 
 ## Nhập xuất Excel theo mẫu V9 và duyệt ngoại lệ vận hành
 
-1. Đối chiếu excel/{reader,writer,styles}.py, schedule_checks/excel.py, reports.py và operations/{schedules,swaps}.py của V9. Giữ mẫu lịch A3 ngang, màu cuối tuần/ngày lễ/ô đổi, sheet ẩn Quy tắc Excel dùng công thức Excel 2016, sheet Tổng hợp đăng ký ở Lịch dự kiến và báo cáo 3 sheet (Tổng hợp công, Tổng hợp CT ĐT, Chi tiết).
+1. Đối chiếu excel/{reader,writer,styles}.py, schedule_checks/excel.py, reports.py và operations/{schedules,swaps}.py của V9. Giữ mẫu lịch A3 ngang, màu cuối tuần/ngày lễ/ô đổi, sheet ẩn Quy tắc Excel dùng công thức Excel 2016, sheet Tổng hợp đăng ký ở Lịch dự kiến.
 2. Trình duyệt tải riêng gói exceljs + fflate khi bấm Nhập hoặc Xuất Excel, hoạt động độc lập cả khi máy Solver tắt. Worker kiểm tra lại toàn bộ cơ cấu ngày, nhân sự, mã ca, quyền và quy tắc vận hành trước khi lưu D1. Tệp nhập tối đa 5 MB (giải nén tối đa 30 MB); tệp gốc từ 1 MB trở xuống được lưu kèm lịch sử để Admin tải lại. Các lỗi mức Bắt buộc có thể được Admin tích duyệt ngoại lệ kèm lý do ngay trong hộp thoại kiểm tra hiện có; mỗi ngoại lệ khóa theo chữ ký SHA-256 của tháng, phiên bản quy tắc, ngày, ca, lỗi và đúng nhóm nhân sự trực/phụ trách/gối ca liên quan, tự mất hiệu lực nếu lịch hoặc quy tắc đổi làm sai lệch phạm vi đã duyệt, và được bảo toàn khi công bố, hoàn tác hoặc thu hồi công bố về lịch khớp chữ ký.
 3. Thêm frontend/src/excel.ts, cloud/src/services/review.js, cloud/src/repositories/board-edit.js và cloud/tests/excel.test.js. Cập nhật frontend/src/{api.ts,types.ts}, views/{MonthlyView,ReportsView}.vue, components/operations/{CalendarBoard,ReviewDialog,HistoryDialog}.vue, frontend/tests/planning.mjs và cloud/src/{routes/planning.js,routes/catalog.js,repositories/boards.js,repositories/publication.js,repositories/month-view.js}.
 4. Kiểm thử local đạt 61/61 trong bộ cloud test (bao gồm kiểm thử giao diện ReviewDialog/HistoryDialog), thêm 2 bài Vue UI (accountUi, policyUi), 5/5 bài test_excel_checks.py gốc của V9 chạy trực tiếp trên tệp V10 xuất ra và đối chiếu chéo hai chiều lịch + báo cáo V9/V10 đạt 0 sai lệch.
 5. Build Vue TypeScript + Vite thành công (tách riêng chunk Excel tải chậm). Wrangler deploy --dry-run đóng gói Worker đạt (238,58 KiB / gzip 54,27 KiB).
 6. Không tạo migration mới. Tận dụng operation_events (changes JSON lưu kèm exceptions, filename, file_data), operation_requests và month_records hiện có.
 7. Chưa deploy Cloudflare và chưa bật đổi ca cho nhân viên trên dữ liệu năm thật trước khi xác minh tính ổn định ID nhân sự xuyên năm. Tệp nhập trên 1 MB vẫn nhập đầy đủ lịch và nhật ký nhưng không lưu nhị phân tệp gốc trong D1.
-8. Chạy demo:solver, sau khi có lịch Công bố tạm vào Lịch dự kiến bấm Xuất Excel, mở sửa thử tạo thiếu ĐĐVPT hoặc gối ca, bấm Nhập lịch lãnh đạo, tích duyệt từng ngoại lệ kèm lý do rồi Công bố chính thức; kiểm tra Lịch sử tháng để xem lý do duyệt, tải lại tệp gốc và thử sửa thêm một ô vi phạm mới để xác nhận hệ thống yêu cầu duyệt lại. Vào Thống kê bấm Xuất Excel kiểm tra đủ 3 sheet.
+8. Chạy demo:solver, sau khi có lịch Công bố tạm vào Lịch dự kiến bấm Xuất Excel, mở sửa thử tạo thiếu ĐĐVPT hoặc gối ca, bấm Nhập lịch lãnh đạo, tích duyệt từng ngoại lệ kèm lý do rồi Công bố chính thức; kiểm tra Lịch sử tháng để xem lý do duyệt, tải lại tệp gốc và thử sửa thêm một ô vi phạm mới để xác nhận hệ thống yêu cầu duyệt lại. Trong Thống kê, kiểm tra các kỳ công, bộ lọc và nút Làm mới. Mục này chỉ hiển thị trên web, không xuất Excel.
 9. Nghiệm thu trực quan trên trình duyệt local trước khi kiểm tra môi trường Cloudflare và phê duyệt triển khai.
 
 ## Excel V9 và ngoại lệ vận hành
@@ -477,7 +477,7 @@ Kiểm tra bằng cách rê chuột vào ô đã đổi của cả hai lịch v�
 ### Giờ ca và định dạng ngày
 
 - boards.js đọc rules.shift_hours của tháng. CalendarBoard.vue và dates.ts hiển thị giờ trong popup hai lịch, ghi rõ hôm trước hoặc hôm sau, tách hai dòng khi đi ca kép. Thiếu giờ thì chỉ hiện tên ca.
-- DateField.vue giữ giá trị ISO cho API và hiển thị dd/mm/yyyy ở các form. Dùng giờ Việt Nam cho mốc thời gian. Đã cập nhật lịch, nhân sự, đăng ký, thống kê Excel, email và kiểm tra quyền xem chi tiết duyệt trong HistoryDialog. Không thay đổi D1 hoặc thuật toán.
+- DateField.vue giữ giá trị ISO cho API và hiển thị dd/mm/yyyy ở các form. Dùng giờ Việt Nam cho mốc thời gian. Đã cập nhật lịch, nhân sự, đăng ký, thống kê, email và kiểm tra quyền xem chi tiết duyệt trong HistoryDialog. Không thay đổi D1 hoặc thuật toán.
 - Kiểm thử dates, board-access, excel và mail đạt 16/16, 0 lỗi. Build frontend đạt. Nghiệm thu bằng cách mở ô ca 2 và ca kép trên hai lịch, đối chiếu cấu hình tháng, nhập 14/02/2027 trên máy dùng locale Mỹ và kiểm tra Excel. Lịch chọn ngày bật lên do trình duyệt cung cấp vẫn dùng ngôn ngữ máy.
 
 ### Sửa popup khi bấm ô lịch
@@ -594,7 +594,7 @@ Mốc cũ thiếu đầu vào hoặc chưa từng có lần 1 không thể khôi
 ## Mã LĐ · Trực lãnh đạo
 
 - Đã đối chiếu V8 tại autoshift_web/operations/codes.py, schedules.py và planning.py. V10 lưu LD, hiển thị LĐ. Cho nhập khi sửa ô theo quyền hiện có và khi nhập Excel. Không thêm lựa chọn đăng ký, đổi ca tự do hay tự động xếp LĐ.
-- Mỗi ô LĐ tính 1 công cơ bản cho toàn phần, bán phần và Khác. Bảng thống kê và Excel thống kê không có cột LĐ riêng. LĐ không cộng vào Đi T, ca 1–2–3, định biên, OT ca hoặc giờ trực lễ. Chấm công thời gian quy đổi như T theo quy tắc ngày thường và cân đối hiện có.
+- Mỗi ô LĐ tính 1 công cơ bản cho toàn phần, bán phần và Khác. Bảng thống kê không có cột LĐ riêng. LĐ không cộng vào Đi T, ca 1–2–3, định biên, OT ca hoặc giờ trực lễ. Chấm công thời gian quy đổi như T theo quy tắc ngày thường và cân đối hiện có.
 - Backend cloud/src/services/{review,operations,statistics,mail-template,shifts}.js xử lý mã, công, nhãn và lịch cuối năm. repositories/{context,solver}.js giữ LD khi kế thừa năm và chỉ quy đổi thành T trong phần lịch trước năm gửi Solver. Không đổi Python, OR-Tools hoặc CSDL.
 - Frontend frontend/src/{state.ts,types.ts,excel.ts}, components/{ScheduleGrid,ShiftLegend,ShiftSettings,StatisticsTable}.vue và views/{AttendanceView,AnnualView,ReportsView}.vue đồng bộ hiển thị, nhập và xuất.
 - Đã cập nhật cloud/tests/{catalog,attendance,excel,shifts}.test.js và frontend/tests/planning.mjs. D1 giả lập và backend 91/91, Vue 13/13, tích hợp Solver 1/1, tổng 105 PASS, 0 FAIL. Chạy lại hai bài chấm công và lịch cuối năm sau khi sửa chú thích đều đạt. Build đạt, còn cảnh báo dung lượng ExcelJS. Repair Tết còn RESIDUAL_REMAINS trên bộ thử.
@@ -607,3 +607,10 @@ Mốc cũ thiếu đầu vào hoặc chưa từng có lần 1 không thể khôi
 - `PhotoEditor.vue` tạo WebP 256 × 256. `PersonnelView.vue` và `types.ts` dùng cờ `has_photo` để chỉ tải ảnh khi cần. Trong `cloud/src`, `routes/personnel.js` kiểm tra quyền, `services/personnel.js` kiểm tra cấu trúc và giới hạn 100 KB, `repositories/personnel.js` và `personnel-edit.js` lưu cùng giao dịch hồ sơ. Nhật ký ảnh chỉ ghi thao tác và ID. Đổi riêng ảnh không kích hoạt Replan.
 - Đã rà truy vấn bảng employees và cập nhật `employee-migration.test.js`, `personnel-edit-db.test.js`. D1 local giả lập đạt 92/92 bài backend, 13/13 bài ngày tháng và kiểm thử giao diện tài khoản đạt, không có lỗi. Build đạt với cảnh báo dung lượng ExcelJS. Chrome local đã kiểm tra chọn, phóng to, lưu, xem lớn, thay, hủy xóa và xóa ảnh.
 - Khi nghiệm thu, thử mở cùng ID ở hai năm, kiểm tra ảnh dùng chung và xác nhận các tab lịch không tải ảnh. Chưa triển khai remote.
+
+### Gỡ xuất Excel trong Thống kê
+
+- V8 tách phần lập báo cáo và tạo tệp. Trên V10, giữ cách tính và API báo cáo, bỏ nút trong `ReportsView.vue`, nhánh tải báo cáo trong `api.ts` và hàm tạo 5 sheet trong `excel.ts`. Không đổi D1 hay Solver.
+- Bỏ bài kiểm tra tệp thống kê cũ trong `cloud/tests/excel.test.js`. Bổ sung kiểm tra nút, dữ liệu Chi tiết và Làm mới trong `frontend/tests/planning.mjs`.
+- Local đạt 91/91 bài ở cloud và 13/13 bài frontend, 0 lỗi. Build đạt với cảnh báo dung lượng ExcelJS. Chrome demo xác nhận ba mục Thống kê không tải gói Excel và không có nút xuất. Nhân sự và Chấm công vẫn có nút xuất.
+- Khi nghiệm thu, chuyển ba kỳ ở Tổng hợp công, đổi bộ lọc Chi tiết, bấm Làm mới rồi thử xuất một lịch tháng. Chưa triển khai remote.

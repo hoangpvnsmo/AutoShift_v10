@@ -1,4 +1,4 @@
-import { dayText, dateText, workPeriods, periodText } from "./dates.ts";
+import { dayText, dateText } from "./dates.ts";
 import ExcelJS from "exceljs";
 import { Unzip, UnzipInflate, unzipSync, zipSync } from "fflate";
 import type { MonthView, Roster } from "./types";
@@ -430,90 +430,6 @@ export async function writeSchedule(view: MonthView) {
     ),
   );
   return zipSync(files).buffer as ArrayBuffer;
-}
-
-export async function writeReport(report: import("./types").Report) {
-  const book = new ExcelJS.Workbook();
-  function add(title: string, source: string, headers: string[], rows: ExcelJS.CellValue[][]) {
-    const sheet = book.addWorksheet(title, { views: [{ state: "frozen", xSplit: 1, ySplit: 2 }] });
-    sheet.addRow([source]);
-    sheet.mergeCells(1, 1, 1, headers.length);
-    sheet.addRow(headers).eachCell((cell, i) => {
-      cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
-      cell.fill = fill("0B4EA2");
-      sheet.getColumn(i).width =
-        cell.value === "Nội dung" ? 48 : i === 1 ? 29 : Math.max(14, cell.text.length + 5);
-    });
-    sheet.addRows(rows);
-    sheet.autoFilter = { from: "A2", to: sheet.getCell(sheet.rowCount, headers.length).address };
-    return sheet;
-  }
-  for (const period of Object.keys(workPeriods) as (keyof typeof workPeriods)[]) add(
-    workPeriods[period],
-    periodText(report, period),
-    [
-      "Điều độ viên",
-      "Công cơ bản",
-      "Đêm",
-      "Ngày",
-      "Chiều",
-      "Đi T",
-      "Công lễ",
-      "CT",
-      "ĐT",
-      "P",
-      "BKĐ",
-      "OT ca (giờ)",
-      "OT ngoài giờ (giờ)",
-      "Công thực tế",
-      "Công chuẩn",
-      "Lệch chuẩn",
-    ],
-    report[period].map((r) => {
-      const quota = r.quota_complete ? r.standard_work : null;
-      return [
-        r.name,
-        r.basic_work,
-        r.counts[1] ?? 0,
-        r.counts[2] ?? 0,
-        r.counts[3] ?? 0,
-        r.counts.T ?? 0,
-        r.holiday_work,
-        r.counts.CT ?? 0,
-        r.counts.DT ?? 0,
-        r.counts.P ?? 0,
-        r.counts.BKD ?? 0,
-        +(r.shift_ot_minutes / 60).toFixed(2),
-        +(r.task_ot_minutes / 60).toFixed(2),
-        +r.q.toFixed(3),
-        quota,
-        quota == null ? null : +(r.q - quota).toFixed(3),
-      ];
-    }),
-  );
-  const scope = ["Lịch thực tế", report.period, report.group].filter(Boolean).join(" · ");
-  const metrics = Object.keys(report.metrics);
-  const rows = report.summary.map((r) => [r.name, ...metrics.map((k) => r[k])]);
-  const summary = add("Tổng hợp CT ĐT", scope, ["Điều độ viên", ...Object.values(report.metrics)], rows);
-  if (rows.length) summary.addRow(["Tổng", ...metrics.map((k) => report.totals[k])]);
-  const detail = add(
-    "Chi tiết",
-    [scope, report.code].filter(Boolean).join(" · "),
-    ["Điều độ viên", "Loại", "Từ ngày", "Đến ngày", "Số ngày", "Nội dung"],
-    report.details.map((r) => [
-      r.name,
-      r.code === "DT" ? "ĐT" : r.code,
-      new Date(r.start),
-      new Date(r.end),
-      r.days,
-      r.note || "Chưa cập nhật",
-    ]),
-  );
-  for (let r = 3; r <= detail.rowCount; r++) {
-    detail.getCell(r, 3).numFmt = "dd/mm/yyyy";
-    detail.getCell(r, 4).numFmt = "dd/mm/yyyy";
-  }
-  return book.xlsx.writeBuffer();
 }
 
 export async function writePersonnel(title: string, headers: string[], rows: ExcelJS.CellValue[][]) {

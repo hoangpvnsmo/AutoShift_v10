@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { Download, RefreshCw } from "lucide-vue-next";
-import { api, downloadExcel } from "../api";
+import { RefreshCw } from "lucide-vue-next";
+import { api } from "../api";
 import { codeText, fail, roleLabels, selectYear, state } from "../state";
 import WorkTracking from "../components/WorkTracking.vue";
 import StatisticsTable from "../components/StatisticsTable.vue";
@@ -75,14 +75,6 @@ const published = computed(() => report.value?.months.map((m) => m.slice(5)).joi
           </select>
           <button class="button push-right" :disabled="loading" @click="load">
             <RefreshCw :size="15" />Làm mới
-          </button>
-          <button
-            v-if="report && !loading"
-            class="button primary"
-            title="Xuất báo cáo Excel"
-            @click="downloadExcel(report).catch(fail)"
-          >
-            <Download :size="15" />Xuất Excel
           </button>
         </template>
       </div>

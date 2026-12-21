@@ -782,11 +782,12 @@ export async function reportPeriodsUi() {
   let requests = 0;
   const rows = q => [{ employee_id: 1, name: "Test", counts: {}, q, standard_work: 2 }];
   const imports = {
-    "../state": { state: {year: 2027, years: [{year: 2027}]}, numberText: String },
+    "../state": { state: {year: 2027, years: [{year: 2027}]}, numberText: String, codeText: String, roleLabels: {} },
     "../api": { api: async () => {
       requests++;
       return {year: 2027, today: "2027-06-15", months: ["2027-06"], proposed: ["2027-07"],
-        missing: [], people: [], past: rows(1), future: rows(3), annual: rows(4)};
+        missing: [], people: [], past: rows(1), future: rows(3), annual: rows(4),
+        details: [{employee_id: 1, name: "Test", code: "CT", start: "2027-06-01", end: "2027-06-02", days: 2, note: "Demo CT"}]};
     } },
   };
   imports["../components/StatisticsTable.vue"] = compile("components/StatisticsTable.vue", imports);
@@ -803,6 +804,15 @@ export async function reportPeriodsUi() {
     assert.ok(flatten(root).some(n => n.props.class === "surplus"));
   }
   assert.equal(requests, 1);
+  assert.doesNotMatch(text(root), /Xuất Excel/);
+  const button = label => flatten(root).find(n => n.type === "button" && text(n) === label);
+  button("Chi tiết").props.onClick();
+  await wait(0);
+  assert.match(text(root), /Demo CT/);
+  assert.doesNotMatch(text(root), /Xuất Excel/);
+  button("Làm mới").props.onClick();
+  await wait(0);
+  assert.equal(requests, 2);
   app.unmount();
 }
 

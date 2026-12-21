@@ -6,7 +6,7 @@ import { isolatedSite } from "./isolated-site.js";
 import { monthVersion } from "../src/repositories/year-data.js";
 import { defaults } from "../src/services/catalog.js";
 import { createRequire } from "node:module";
-import { writeSchedule, readSchedule, writeReport, writePersonnel } from "../../frontend/src/excel.ts";
+import { writeSchedule, readSchedule, writePersonnel } from "../../frontend/src/excel.ts";
 import { reviewUi } from "../../frontend/tests/planning.mjs";
 
 test("XLSX → preview → scoped exception → publication and recheck after edits", async (t) => {
@@ -236,40 +236,6 @@ test("Workbook rejects formula cells, wrong dates and missing IDs; accepts Excel
   person.getCell(1).value = null;
   await assert.rejects(read(), /Thiếu dòng/);
 });
-test("Reports export three work periods and two V9 activity sheets with literal names, notes and filtered totals", async () => {
-  const report = {
-    year: 2027,
-    period: "2027",
-    today: "2027-06-15", missing: [], months: [], proposed: [],
-    past: [], future: [], annual: [{name:"Test",counts:{LD:1,T:2},basic_work:3,
-      shift_ot_minutes:0,task_ot_minutes:0,holiday_work:0,q:3}],
-    metrics: { total: "Tổng" },
-    summary: [{ name: "=1", total: 2 }],
-    totals: { total: 2 },
-    details: [{ name: "Test", code: "DT", start: "2027-01-01", end: "2027-01-02", days: 2, note: "=1+1" }],
-  };
-  const book = new Workbook();
-  await book.xlsx.load(await writeReport(report));
-  assert.deepEqual(
-    book.worksheets.map((s) => s.name),
-    ["Thực tế", "Tương lai", "Tổng năm", "Tổng hợp CT ĐT", "Chi tiết"],
-  );
-  assert.match(book.worksheets[0].getCell("A1").value, /14\/06\/2027/);
-  assert.match(book.worksheets[1].getCell("A1").value, /15\/06\/2027/);
-  for (const sheet of book.worksheets.slice(0, 3)) {
-    assert.ok(!sheet.getRow(2).values.includes("LĐ"));
-    assert.equal(sheet.getCell("G2").value, "Công lễ");
-  }
-  assert.equal(book.worksheets[2].getCell("B3").value, 3);
-  assert.equal(book.worksheets[2].getCell("G3").value, 0);
-  assert.equal(book.worksheets[2].getCell("F3").value, 2);
-  assert.equal(book.worksheets[3].getCell("B4").value, 2);
-  assert.equal(book.worksheets[3].getCell("A3").value, "=1");
-  assert.equal(book.worksheets[3].autoFilter, "A2:B3");
-  assert.equal(book.worksheets[4].getCell("C3").numFmt, "dd/mm/yyyy");
-  assert.equal(book.worksheets[4].getCell("F3").value, "=1+1");
-});
-
 test("Personnel export writes selected columns and literal cell values", async () => {
   const buf = await writePersonnel(
     "Danh sách nhân sự · Tháng 03/2027 · 2 người",

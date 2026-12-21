@@ -63,16 +63,11 @@ export async function uploadFile<T>(path: string, file: File): Promise<T> {
   return readResponse<T>(response, path);
 }
 
-export async function downloadExcel(view: import("./types").MonthView | import("./types").Report) {
-  const { writeSchedule, writeReport, scheduleTitle } = await import("./excel");
-  const bytes = "month" in view ? await writeSchedule(view) : await writeReport(view);
-  saveExcel(
-    bytes,
-    "month" in view
-      ? scheduleTitle(view.kind, view.month).replace(" · ", " - ") + ".xlsx"
-      : `Thống kê - ${view.year}.xlsx`,
-  );
+export async function downloadExcel(view: import("./types").MonthView) {
+  const { writeSchedule, scheduleTitle } = await import("./excel");
+  saveExcel(await writeSchedule(view), scheduleTitle(view.kind, view.month).replace(" · ", " - ") + ".xlsx");
 }
+
 export function saveExcel(bytes:BlobPart,name:string){
   const url = URL.createObjectURL(new Blob([bytes], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
