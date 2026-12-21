@@ -98,7 +98,7 @@ export async function publication(db, user, month, action, body) {
           previous: op.proposal, epoch: op.epoch, imported: op.imported,
         }), now,user.id,month,digest),
       db.prepare(`UPDATE operation_months SET revision=revision+1,epoch=epoch+1,
-        active_stage_id=v.id,is_open=0,deadline=NULL,${pointer}
+        active_stage_id=v.id,is_open=0,open_from=NULL,deadline=NULL,${pointer}
         FROM schedule_stages v WHERE operation_months.month=?2 AND v.month=?2
           AND v.stage=?3 AND v.recalled_at IS NULL`).bind(delta,month,stage),
       db.prepare(`INSERT INTO operation_events(month,channel,epoch,action,actor,stamp,after_id,changes,stage_id)

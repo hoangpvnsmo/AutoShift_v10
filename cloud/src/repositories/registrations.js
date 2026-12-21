@@ -12,23 +12,60 @@ function validDate(day) {
 }
 export async function saveWindows(db, user, body) {
   check(user.role === "admin", "Chỉ quản trị viên được mở đăng ký.", 403);
-  fields(body, ["months", "opened", "deadline"]);
-  const { months, opened: enable, deadline } = body;
-  check(
-    Array.isArray(months) &&
-      months.length > 0 &&
-      months.length <= 12 &&
-      typeof enable === "boolean",
-  );
-  check(
-    deadline === null ||
-      (validDate(deadline) &&
-        (!enable || deadline >= vietnamToday())),
-    "Hạn đăng ký không hợp lệ.",
-  );
+  let entries;
+  if (Object.hasOwn(body ?? {}, "entries")) {
+    fields(body, ["entries"]);
+    check(
+      Array.isArray(body.entries) &&
+        body.entries.length > 0 &&
+        body.entries.length <= 12,
+    );
+    const seen = new Set();
+    entries = body.entries.map((item) => {
+      fields(item, ["month", "opened", "open_from", "deadline"]);
+      const { month, opened: enable, open_from = null, deadline = null } = item;
+      check(
+        typeof month === "string" &&
+          /^\d{4}-(0[1-9]|1[0-2])$/.test(month) &&
+          !seen.has(month) &&
+          typeof enable === "boolean",
+      );
+      seen.add(month);
+      check(
+        open_from === null || validDate(open_from),
+        "Ngày mở không hợp lệ.",
+      );
+      check(
+        deadline === null || validDate(deadline),
+        "Ngày đóng không hợp lệ.",
+      );
+      check(
+        !open_from || !deadline || open_from <= deadline,
+        "Ngày mở phải trước hoặc bằng ngày đóng.",
+      );
+      return { month, enable, open_from, deadline };
+    });
+  } else {
+    fields(body, ["months", "opened", "deadline"]);
+    const { months, opened: enable, deadline } = body;
+    check(
+      Array.isArray(months) &&
+        months.length > 0 &&
+        months.length <= 12 &&
+        typeof enable === "boolean",
+    );
+    check(
+      deadline === null ||
+        (validDate(deadline) && (!enable || deadline >= vietnamToday())),
+      "Hạn đăng ký không hợp lệ.",
+    );
+    entries = [...new Set(months)].sort().map((month) => {
+      check(typeof month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(month));
+      return { month, enable, open_from: null, deadline: enable ? deadline : null };
+    });
+  }
   const writes = [];
-  for (const month of [...new Set(months)].sort()) {
-    check(typeof month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(month));
+  for (const { month, enable, open_from, deadline } of entries) {
     writes.push(
       db
         .prepare(
@@ -41,15 +78,15 @@ export async function saveWindows(db, user, body) {
         .bind(month, Number(month.slice(0, 4)), Number(enable)),
       db
         .prepare(
-          `INSERT INTO operation_months(month,revision,is_open,deadline) VALUES(?,1,?,?)
-      ON CONFLICT(month) DO UPDATE SET revision=revision+1,is_open=excluded.is_open,deadline=excluded.deadline`,
+          `INSERT INTO operation_months(month,revision,is_open,open_from,deadline) VALUES(?,1,?,?,?)
+      ON CONFLICT(month) DO UPDATE SET revision=revision+1,is_open=excluded.is_open,open_from=excluded.open_from,deadline=excluded.deadline`,
         )
-        .bind(month, Number(enable), enable ? deadline : null),
+        .bind(month, Number(enable), open_from, deadline),
       audit(
         db,
         user,
         enable ? "Mở đăng ký" : "Đóng đăng ký",
-        deadline ?? "",
+        [open_from, deadline].filter(Boolean).join(" → "),
         month,
       ),
     );
@@ -135,7 +172,7 @@ export async function registerDays(db, user, month, body) {
   const [snapshot, existing, days] = await db.batch([
     db
       .prepare(
-        `SELECT y.generation,y.context_json,o.current,(SELECT stage FROM schedule_stages WHERE id=o.active_stage_id) AS phase,o.is_open,o.deadline,COALESCE(o.revision,0) AS revision,
+        `SELECT y.generation,y.context_json,o.current,(SELECT stage FROM schedule_stages WHERE id=o.active_stage_id) AS phase,o.is_open,o.open_from,o.deadline,COALESCE(o.revision,0) AS revision,
       v.schedule_json FROM years y LEFT JOIN operation_months o ON o.month=?1
       LEFT JOIN revision_months r ON r.revision_id=y.current_revision_id AND r.month=?1
       LEFT JOIN month_states s ON s.month=?1

@@ -450,8 +450,11 @@ function confirmReview(accept: boolean, approval: Approval) {
                   : admin
                     ? "Đã đóng · chỉ quản lý được đăng ký"
                     : "Đã đóng đăng ký"
-              }}
-              {{ board.deadline ? " · Hạn " + dayText(board.deadline) : "" }} ·
+              }}{{
+                board.open_from && board.today < board.open_from
+                  ? " · Mở từ " + dayText(board.open_from)
+                  : ""
+              }}{{ board.deadline ? " · Hạn " + dayText(board.deadline) : "" }} ·
               {{ board.registrations.length }} ô</span
             >
             <button

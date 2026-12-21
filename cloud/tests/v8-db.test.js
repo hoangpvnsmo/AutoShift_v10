@@ -264,6 +264,53 @@ async function exerciseRoutes(db) {
   await route(registration, "POST", request, employee, 409);
   await route(windows, "PUT", selection);
   await route(
+    windows,
+    "PUT",
+    {
+      entries: [
+        {
+          month: "2096-04",
+          opened: true,
+          open_from: "2096-03-25",
+          deadline: "2096-03-20",
+        },
+      ],
+    },
+    admin,
+    400,
+  );
+  await route(windows, "PUT", {
+    entries: [
+      {
+        month: "2096-04",
+        opened: true,
+        open_from: "2095-12-01",
+        deadline: "2096-03-20",
+      },
+    ],
+  });
+  const aprilIdx = (await route("/operations/index")).months.find(
+    (m) => m.month === "2096-04",
+  );
+  assert.equal(aprilIdx.open_from, "2095-12-01");
+  assert.equal(aprilIdx.deadline, "2096-03-20");
+  assert.equal(aprilIdx.opened, false);
+  await route(windows, "PUT", {
+    entries: [
+      {
+        month: "2096-04",
+        opened: true,
+        open_from: "2020-01-01",
+        deadline: "2096-03-20",
+      },
+    ],
+  });
+  assert.equal(
+    (await route("/operations/index")).months.find((m) => m.month === "2096-04")
+      .opened,
+    true,
+  );
+  await route(
     registration,
     "POST",
     { ...request, employee_id: 2 },

@@ -13,7 +13,7 @@ import {
 export async function operationIndex(db) {
   const [periods, events] = await db.batch([
     db.prepare(
-      "SELECT month,current IS NOT NULL AS live,EXISTS(SELECT 1 FROM schedule_stages WHERE id=active_stage_id AND stage='PUBLISH_1') AS locked,is_open,deadline,revision FROM operation_months ORDER BY month DESC",
+      "SELECT month,current IS NOT NULL AS live,EXISTS(SELECT 1 FROM schedule_stages WHERE id=active_stage_id AND stage='PUBLISH_1') AS locked,is_open,open_from,deadline,revision FROM operation_months ORDER BY month DESC",
     ),
     db.prepare("SELECT max(id) AS stamp FROM events"),
   ]);
@@ -69,7 +69,7 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
       ),
       sql(
         `SELECT m.month,m.current,m.proposal,m.source_job,m.active_stage_id,
-      (SELECT stage FROM schedule_stages WHERE id=m.active_stage_id) AS stage,m.revision,m.epoch,m.is_open,m.deadline,m.imported,m.applied_generation,
+      (SELECT stage FROM schedule_stages WHERE id=m.active_stage_id) AS stage,m.revision,m.epoch,m.is_open,m.open_from,m.deadline,m.imported,m.applied_generation,
       m.other_proposed,m.other_official,m.official_changes_json,m.proposal_changes_json,c.schedule_json AS official,p.schedule_json AS proposed
       FROM operation_months m LEFT JOIN month_versions c ON c.id=m.current AND c.month=m.month
       LEFT JOIN month_versions p ON p.id=m.proposal AND p.month=m.month WHERE m.month IN (?,?,?)`,
@@ -153,6 +153,7 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
     revision: info.revision ?? 0,
     epoch: info.epoch ?? 0,
     opened: opened(info, date),
+    open_from: info.open_from ?? null,
     deadline: info.deadline ?? null,
     published: Boolean(info.current),
     temporary: Boolean(info.proposal),

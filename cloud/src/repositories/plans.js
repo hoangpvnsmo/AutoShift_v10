@@ -248,7 +248,7 @@ export async function monthAction(db, user, month, body) {
     db
       .prepare(
         `UPDATE operation_months SET revision=revision+1,proposal=?,proposal_baseline=?,proposal_changes_json=?,
-      is_open=0,deadline=NULL,applied_generation=?,rollback_json=?,source_job=?,imported=?,other_proposed=?,
+      is_open=0,open_from=NULL,deadline=NULL,applied_generation=?,rollback_json=?,source_job=?,imported=?,other_proposed=?,
       active_stage_id=(SELECT id FROM schedule_stages WHERE job_id=? AND stage='REPAIR') WHERE month=?`,
       )
       .bind(

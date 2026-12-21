@@ -292,7 +292,8 @@ export interface Board extends MonthView {
   published: boolean;
   opened: boolean;
   stale: boolean;
-  deadline?: string;
+  open_from?: string | null;
+  deadline?: string | null;
   history: OpEvent[];
   today: string;
 }
@@ -305,6 +306,8 @@ export interface Index {
     live: boolean;
     locked: boolean;
     opened: boolean;
+    is_open?: number;
+    open_from?: string | null;
     deadline: string | null;
     revision: number;
   }[];

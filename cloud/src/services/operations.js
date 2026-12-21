@@ -3,7 +3,12 @@ import { check } from "./catalog.js";
 export const duties = { 1: ["1"], 2: ["2"], 3: ["3"], "1,3": ["1", "3"] };
 export const shiftDay = (day, n) => new Date(Date.parse(day) + 86400000 * n).toISOString().slice(0, 10);
 export const opened = (row, today) =>
-  Boolean(row.is_open && !row.current && (!row.deadline || row.deadline >= today));
+  Boolean(
+    row.is_open &&
+      !row.current &&
+      (!row.open_from || row.open_from <= today) &&
+      (!row.deadline || row.deadline >= today),
+  );
 
 export function liveRoster(base, delta, registrations) {
   const { _notes, _abroad, ...patch } = delta;
