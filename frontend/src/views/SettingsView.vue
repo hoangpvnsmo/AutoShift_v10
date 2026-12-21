@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { dayText } from "../dates";
+import { dayText, dateText } from "../dates";
 import DateField from "../components/DateField.vue";
 import { computed, ref, watch } from "vue";
 import { ArrowDown, ArrowUp, CirclePlus, Save, Trash2 } from "lucide-vue-next";
@@ -15,6 +15,7 @@ const labels = ref<Record<string, string>>({});
 const workflow = ref<Workflow>("repair");
 const managed=ref(false);
 const calendar = ref<CalendarConfig | null>(null);
+const sheets = computed(() => calendar.value?.sheets);
 const goal = ref("");
 const holidayDay = ref(`${state.year}-01-01`);
 const holidayName = ref("");
@@ -353,6 +354,15 @@ async function saveCalendar() {
       @saved="calendar.generation=$event; state.refresh++" />
     <AccountSettings v-if="admin" :key="state.year" />
     <MailSettings v-if="admin" />
+    <div v-if="admin && sheets" class="inline-note">
+      <a v-if="sheets.id" :href="'https://docs.google.com/spreadsheets/d/' + sheets.id"
+        target="_blank" rel="noopener noreferrer">Google Sheets · {{ state.year }}</a>
+      <span v-else>Google Sheets</span>
+      <strong v-if="sheets.error" class="error-message"> · Lỗi đồng bộ{{ sheets.error.startsWith("Google ") ? " " + sheets.error : "" }}. Kiểm tra cấu hình và quyền truy cập.</strong>
+      <span v-if="sheets.pending"> · {{ sheets.pending }} tháng chờ đồng bộ</span>
+      <span v-if="sheets.last"> · Lần ghi thành công gần nhất {{ dateText(sheets.last) }}</span>
+      <span v-else-if="!sheets.pending && !sheets.error"> · Chưa có lịch thực tế</span>
+    </div>
   </section>
 </template>
 <style scoped>

@@ -1,4 +1,5 @@
 import { interruptStaleJobs } from "./repositories/solver.js";
+import { syncSheets } from "./services/sheets.js";
 import { deliverMail } from "./services/mail.js";
 import { authenticate } from "./auth/access.js";
 import { checkDatabase } from "./database/health.js";
@@ -20,7 +21,11 @@ function json(data, status = 200) {
 
 export default {
   async scheduled(_event, env) {
-    await Promise.all([deliverMail(env, 10), interruptStaleJobs(env.DB)]);
+    await Promise.all([
+      deliverMail(env, 10),
+      interruptStaleJobs(env.DB),
+      syncSheets(env).catch(() => console.error("Google Sheets sync unavailable")),
+    ]);
   },
   async fetch(request, env, ctx) {
     try {

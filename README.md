@@ -614,3 +614,23 @@ Mốc cũ thiếu đầu vào hoặc chưa từng có lần 1 không thể khôi
 - Bỏ bài kiểm tra tệp thống kê cũ trong `cloud/tests/excel.test.js`. Bổ sung kiểm tra nút, dữ liệu Chi tiết và Làm mới trong `frontend/tests/planning.mjs`.
 - Local đạt 91/91 bài ở cloud và 13/13 bài frontend, 0 lỗi. Build đạt với cảnh báo dung lượng ExcelJS. Chrome demo xác nhận ba mục Thống kê không tải gói Excel và không có nút xuất. Nhân sự và Chấm công vẫn có nút xuất.
 - Khi nghiệm thu, chuyển ba kỳ ở Tổng hợp công, đổi bộ lọc Chi tiết, bấm Làm mới rồi thử xuất một lịch tháng. Chưa triển khai remote.
+
+### Dự phòng Lịch thực tế trên Google Sheets
+
+D1 là nguồn chính. Worker chỉ ghi bản xem một chiều của Lịch thực tế sau công bố lần 2. V8 xuất lịch tháng theo yêu cầu. V10 dùng lại `readBoard(db, month, "official")` để lấy lịch sau sửa, kể cả nhóm Khác. Không chuyển ảnh, email, nội dung CT/ĐT, lịch sử hay người thực hiện.
+
+#### Bật đồng bộ
+
+1. Bật Google Sheets API. Tạo Service Account riêng, không cần cấp vai trò quản trị dự án. Tạo một bảng tính trống **dùng chung cho tất cả các năm** ở tài khoản Google được phép lưu lịch. Chia sẻ đúng file cho email Service Account với quyền Editor. Chỉ cấp Viewer cho anh em, không chia sẻ công khai.
+2. Trong Cloudflare Worker, thêm hai biến dạng Secret cho môi trường cần dùng. Không ghi vào Git, log hay chat. `SHEETS_SERVICE_ACCOUNT` nhận toàn bộ JSON khóa của Service Account, giữ nguyên các ký tự xuống dòng đã mã hóa trong private_key. `SHEETS_FILE_ID` chỉ nhận ID nằm giữa `/d/` và `/edit` trong URL, không kèm dấu ngoặc hoặc năm. Biến cũ `SHEETS_FILES` không còn được đọc. Chỉ cấp quyền xem cho người được phép xem lịch của tất cả các năm. Không sử dụng khóa Gmail.
+3. Thiếu một trong hai Secret thì Worker không gửi dữ liệu. Khi bật, cả các tháng đã công bố trước đó cũng được đồng bộ. Mỗi phút xử lý tối đa một tháng, ưu tiên thu hồi rồi tháng hiện tại. Nếu nhiều tháng chờ hoặc Google gặp lỗi, độ trễ có thể hơn một phút. Mở lại Cấu hình theo năm để xem lần ghi thành công, lỗi và số tháng chờ.
+4. Ghim link **trực tiếp từ Google** cho cả nhóm trước khi web gặp sự cố. Kiểm tra mốc giờ Việt Nam ở đầu từng trang trước khi dùng. Khi mất kết nối, file chỉ phản ánh lần cập nhật thành công gần nhất. Nếu vừa thu hồi mà đồng bộ lỗi, cần báo ngay cho nhóm qua kênh khác.
+
+Worker tạo tab theo tháng và năm (12-2027, 01-2028…) khi có lịch thực tế, đặt múi giờ Việt Nam và tính lại mỗi phút cho quy tắc hôm nay. Tab mặc định của Google được giữ lại. Không nhập riêng, đổi tên hoặc xóa tab do Worker quản lý. Mỗi lần cập nhật sẽ ghi lại nội dung và định dạng vùng lịch tháng, xóa dòng thừa. Thu hồi thay lịch bằng thông báo. Nếu file bị sửa hoặc xóa thủ công, có thể trỏ toàn bộ lịch sang một file trống mới để tạo lại, rồi thu hồi quyền chia sẻ file cũ. Thay cấu hình không tự xóa file cũ.
+
+#### Bảo trì và kiểm thử
+
+- `cloud/src/index.js` dùng cron hiện có. `services/sheets.js` kiểm tra revision, generation, phiên bản hồ sơ và thay đổi nhân sự đã áp dụng, xác thực Google, giữ lượt ghi và xử lý thử lại. `web_meta` lưu trạng thái theo file và tháng, không thêm migration. Đổi hồ sơ có thể làm đồng bộ lại nhiều tháng của năm liên quan. Mỗi tab lấy đúng danh sách và nhóm từ Lịch thực tế tháng đó. Thay đổi còn chờ Replan chưa thay thế ca trên lịch. Nhóm Khác theo trạng thái đầu tháng như trên web. Sửa tên dùng chung có thể cập nhật cả các năm cũ. Không gọi Google khi phiên bản đã khớp.
+- `services/sheets-grid.js` tạo lệnh ghi theo lô, chỉ gửi tên và mã ca dưới dạng văn bản. `routes/catalog.js`, `frontend/src/types.ts` và `views/SettingsView.vue` hiển thị trạng thái cho admin. Không thay đổi cách ghi lịch, Gmail hoặc Solver.
+- `cloud/tests/sheets.test.js` dùng D1 local và Google giả lập. Bộ cloud đạt 93/93, frontend 13/13, 0 lỗi. Build đạt với cảnh báo dung lượng ExcelJS. Wrangler dry-run đạt. Chrome local hiển thị đúng link và trạng thái khi chưa có lịch.
+- Nghiệm thu trên file thử bằng dữ liệu giả trước khi dùng thật. Đối chiếu cùng tháng ở hai năm, thêm người nhóm Khác rồi ngừng từ tháng sau. Kiểm tra ca kép, ngày lễ, đổi ca, thu hồi và công bố lại. Thử rút quyền ghi rồi cấp lại để kiểm tra đồng bộ bù. Đo CPU cron trên Cloudflare khi có cả lịch và email. Chưa xác minh Google thật, giới hạn CPU hoặc giao diện bảng tính trên điện thoại.

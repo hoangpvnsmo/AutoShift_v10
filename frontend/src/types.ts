@@ -210,6 +210,7 @@ export interface WorkflowConfig {
   limits: Record<string, [number, number] | null>;
 }
 export interface CalendarConfig {
+  sheets?: { id?: string; last?: string; pending?: number; error?: string };
   generation?: number;
   holidays: { day: string; name: string }[];
   core_days: string[];

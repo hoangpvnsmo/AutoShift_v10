@@ -1,4 +1,5 @@
 import { shiftSettings } from "../repositories/shifts.js";
+import { sheetsStatus } from "../services/sheets.js";
 import { manageMail } from "../services/mail.js";
 import { workEvents } from "../repositories/work-events.js";
 import { findActiveUser, displayNames } from "../auth/users.js";
@@ -355,7 +356,9 @@ export async function catalogRoute(request, db, email, writeUser, json, env = { 
           url.searchParams.get("editor") === "true",
         ),
       );
-    return json(await yearRoute(db, user, Number(year[1]), part, body, url));
+    const result = await yearRoute(db, user, Number(year[1]), part, body, url);
+    if (read && part === "calendar") result.sheets = await sheetsStatus(env, year[1]);
+    return json(result);
   } catch (error) {
     if (error instanceof CatalogError) return json({ detail: error.message }, error.status);
     if (error.message.includes("stale_personnel_edit")) return json({ detail: conflict }, 409);
