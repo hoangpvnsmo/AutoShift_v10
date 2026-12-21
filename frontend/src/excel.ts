@@ -381,7 +381,7 @@ export async function writeSchedule(view: MonthView) {
         );
         const code = registered?.get(d.date + ":" + person.id) ?? schedule[d.date]?.[person.id];
         const special = ["LD", "P", "CT", "DT", "BKD"].includes(code ?? "");
-        cell.font = { size: 12, bold: special, color: { argb: "FF" + (special ? navy : ink) } };
+        cell.font = { size: 12, bold: special, color: { argb: "FF" + (special ? "6D28D9" : ink) } };
         if (person.role === "OTHER" || !["year", "repair"].includes(view.kind)) cell.numFmt = "@";
       } else if (c === 2) cell.fill = fill(color);
     }
