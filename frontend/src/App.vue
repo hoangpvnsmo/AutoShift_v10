@@ -59,19 +59,19 @@ const views = {
   history: defineAsyncComponent(() => import("./views/HistoryView.vue")),
 };
 const navigation = [
-  { id: "schedule" as Page, label: "Lịch thực tế", icon: CalendarDays },
-  { id: "publication" as Page, label: "Lịch công bố", icon: Send },
-  { id: "proposed" as Page, label: "Lịch đăng ký", icon: CalendarClock },
-  {
-    id: "monthly" as Page,
-    label: "Kế hoạch tháng",
-    icon: ClipboardList,
-  },
   {
     id: "annual" as Page,
     label: "Kế hoạch năm",
     icon: CalendarRange,
   },
+  {
+    id: "monthly" as Page,
+    label: "Kế hoạch tháng",
+    icon: ClipboardList,
+  },
+  { id: "proposed" as Page, label: "Lịch đăng ký", icon: CalendarClock },
+  { id: "publication" as Page, label: "Lịch công bố", icon: Send },
+  { id: "schedule" as Page, label: "Lịch thực tế", icon: CalendarDays },
   { id: "personnel" as Page, label: "Nhân sự", icon: Users },
   {
     id: "settings" as Page,

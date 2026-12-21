@@ -2,7 +2,7 @@
 import { dayText } from "../dates";
 import { computed } from "vue";
 import { Star } from "lucide-vue-next";
-import { codeText, notify, roleLabels } from "../state";
+import { codeText, notify } from "../state";
 import type { CheckRow, MonthView, Person, Statistics } from "../types";
 const props = defineProps<{
   data: MonthView;
@@ -17,21 +17,22 @@ const emit = defineEmits<{
   cell: [person: Person, day: string, code: string | undefined, anchor: DOMRect];
 }>();
 const groups = computed(() =>
-  (["SHIFT", "ADMIN", "OTHER"] as const).map(role => ({
-    name: roleLabels[role].toUpperCase(),
-    people: props.data.employees.filter(p => p.role === role),
+  (["SHIFT", "ADMIN", "OTHER"] as const).map((role) => ({
+    role,
+    people: props.data.employees.filter((p) => p.role === role),
   })),
 );
-const totalLabels = ["Công", "Đêm", "Ngày", "Chiều", "Lễ"];
+const totalLabels = ["Công", "Đêm", "Ngày", "Chiều", "Đi T", "Lễ"];
 function totals(rows: Statistics[]) {
   return new Map(
     rows.map((r) => [
       r.employee_id,
       [
         r.basic_work,
-        r.counts["1"],
-        r.counts["2"],
-        r.counts["3"],
+        r.counts["1"] || 0,
+        r.counts["2"] || 0,
+        r.counts["3"] || 0,
+        r.counts.T || 0,
         r.holiday_work,
       ],
     ]),
@@ -164,13 +165,9 @@ function cell(person: Person, day: string) {
           </th>
         </tr>
       </thead>
-      <tbody v-for="group in groups" :key="group.name">
+      <tbody v-for="group in groups" :key="group.role">
         <tr v-if="group.people.length" class="group-row">
-          <td :colspan="data.days.length + 2 + totalLabels.length">
-            <div class="group-label">
-              {{ group.name }} <span>· {{ group.people.length }} người</span>
-            </div>
-          </td>
+          <td :colspan="data.days.length + 2 + totalLabels.length" aria-hidden="true"></td>
         </tr>
         <tr
           v-for="person in group.people"

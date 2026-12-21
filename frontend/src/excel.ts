@@ -288,7 +288,7 @@ export async function writeSchedule(view: MonthView) {
     ? new Map(view.registrations.map(r => [r.day + ":" + r.employee_id, r.code])) : null;
   const label = registered ? "Đăng ký · Tổng công theo lịch nguồn" : view.kind + " · " + view.status;
   const title = sheet.addRow(["AutoShift · " + view.month + " · " + label]);
-  sheet.mergeCells(1, 1, 1, days.length + 7);
+  sheet.mergeCells(1, 1, 1, days.length + 8);
 
   const header = sheet.addRow([
     "ID",
@@ -298,6 +298,7 @@ export async function writeSchedule(view: MonthView) {
     "Đêm",
     "Ngày",
     "Chiều",
+    "Đi T",
     "Lễ",
   ]);
 
@@ -314,6 +315,7 @@ export async function writeSchedule(view: MonthView) {
       }),
       stat?.basic_work,
       ...["1", "2", "3"].map((k) => stat?.counts[k]),
+      stat ? (stat.counts.T ?? 0) : undefined,
       stat?.holiday_work,
     ]);
   }
@@ -330,7 +332,7 @@ export async function writeSchedule(view: MonthView) {
   };
   sheet.getColumn(1).width = 7;
   sheet.getColumn(2).width = 26;
-  for (let i = 3; i <= days.length + 7; i++) sheet.getColumn(i).width = 6;
+  for (let i = 3; i <= days.length + 8; i++) sheet.getColumn(i).width = 6;
   for (let n = 2; n <= people.length + 2; n++) {
     const row = sheet.getRow(n),
       person = people[n - 3];
@@ -343,7 +345,7 @@ export async function writeSchedule(view: MonthView) {
           : person?.leader
             ? "F0EBF8"
             : "FBECEE";
-    for (let c = 1; c <= days.length + 7; c++) {
+    for (let c = 1; c <= days.length + 8; c++) {
       const cell = row.getCell(c),
         d = days[c - 3];
       const rest = d && d.weekday > 4 && !d.holiday;
@@ -443,6 +445,7 @@ export async function writeReport(report: import("./types").Report) {
       "Đêm",
       "Ngày",
       "Chiều",
+      "Đi T",
       "Công lễ",
       "CT",
       "ĐT",
@@ -462,6 +465,7 @@ export async function writeReport(report: import("./types").Report) {
         r.counts[1] ?? 0,
         r.counts[2] ?? 0,
         r.counts[3] ?? 0,
+        r.counts.T ?? 0,
         r.holiday_work,
         r.counts.CT ?? 0,
         r.counts.DT ?? 0,

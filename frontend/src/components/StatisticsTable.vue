@@ -16,6 +16,7 @@ function difference(p: Statistics) {
           <th>Đêm</th>
           <th>Ngày</th>
           <th>Chiều</th>
+          <th>Đi T</th>
           <th>Công lễ</th>
           <th>CT</th>
           <th>ĐT</th>
@@ -39,6 +40,7 @@ function difference(p: Statistics) {
           <td>{{ person.counts["1"] || 0 }}</td>
           <td>{{ person.counts["2"] || 0 }}</td>
           <td>{{ person.counts["3"] || 0 }}</td>
+          <td>{{ person.counts.T || 0 }}</td>
           <td class="holiday-number">{{ person.holiday_work }}</td>
           <td>{{ person.counts.CT || 0 }}</td>
           <td>{{ person.counts.DT || 0 }}</td>
