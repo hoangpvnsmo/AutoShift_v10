@@ -14,7 +14,12 @@ export function workPeriods(data, today) {
   return { today, missing: [...missing], past: totals("past"), future: totals("future"), annual: totals("annual") };
 }
 
-export function annualTotals({ ctx, names, staff, schedule, row }, today, window) {
+export function annualTotals(
+  { ctx, names, staff, schedule, row },
+  today,
+  window,
+  operational = Boolean(window),
+) {
   if (row.current_revision_id === null) return [];
   const invalid = "Lịch không khớp với dữ liệu nhân sự của năm.";
   check(Object.keys(schedule).length === ctx.days.length, invalid, 409);
@@ -44,8 +49,8 @@ export function annualTotals({ ctx, names, staff, schedule, row }, today, window
       const role = staff[day][id]?.role;
       check(
         ["SHIFT", "ADMIN", "OTHER"].includes(role) &&
-          (codes.includes(code) || ((window || role === "OTHER") && code === "1,3")) &&
-          (window || role !== "SHIFT" || code !== "T"),
+          (codes.includes(code) || ((operational || role === "OTHER") && code === "1,3")) &&
+          (operational || role !== "SHIFT" || code !== "T"),
         invalid,
         409,
       );
@@ -59,6 +64,7 @@ export function annualTotals({ ctx, names, staff, schedule, row }, today, window
           past_work: 0,
           future_work: 0,
           shift_ot_minutes: 0,
+          monthly_shift_ot: {},
           task_ot_minutes: 0,
           quota_complete: !window || window.period === "future" || !window.missing.size,
           counts: Object.fromEntries(codes.map((c) => [c, 0])),
@@ -85,7 +91,11 @@ export function annualTotals({ ctx, names, staff, schedule, row }, today, window
       for (const part of duties[code] ?? [code]) {
         item.counts[part]++;
         if (Object.hasOwn(shiftMinutes, part)) {
-          if (role === "SHIFT") item.shift_ot_minutes += shiftMinutes[part];
+          if (role === "SHIFT") {
+            item.shift_ot_minutes += shiftMinutes[part];
+            item.monthly_shift_ot[month] =
+              (item.monthly_shift_ot[month] ?? 0) + shiftMinutes[part];
+          }
           if (Object.hasOwn(ctx.holidays, day)) item.holiday_work++;
         }
         if (part !== "OFF" && part !== "BKD") {
@@ -96,8 +106,9 @@ export function annualTotals({ ctx, names, staff, schedule, row }, today, window
       }
     }
   }
-  return Array.from(totals.values(), ({ lastMonth, ...item }) => ({
+  return Array.from(totals.values(), ({ lastMonth, monthly_shift_ot, ...item }) => ({
     ...item,
+    ...(operational && !window ? { monthly_shift_ot } : {}),
     q: item.basic_work + (item.shift_ot_minutes + item.task_ot_minutes) / 480,
   }));
 }

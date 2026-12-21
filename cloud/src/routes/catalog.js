@@ -124,9 +124,11 @@ async function yearRoute(db, user, year, part, body, url) {
       (jobId === null || (Number.isSafeInteger(jobId) && jobId > 0)),
     "Chọn loại thống kê hợp lệ.",
   );
+  const live = part === "overtime-statistics";
   const data = await readYearData(db, year, {
     schedule,
     report: part === "reports",
+    live,
     annual: view === "year",
     jobId,
   });
@@ -135,13 +137,14 @@ async function yearRoute(db, user, year, part, body, url) {
   if (schedule) {
     const today = vietnamToday();
     if (part === "reports") return buildReport(data, workPeriods(data, today), url.searchParams);
-    const totals = annualTotals(data, today);
+    const totals = annualTotals(data, today, undefined, live);
     return part === "statistics"
       ? totals
-      : totals.map(({ employee_id, name, shift_ot_minutes }) => ({
+      : totals.map(({ employee_id, name, shift_ot_minutes, monthly_shift_ot }) => ({
           employee_id,
           name,
           shift_ot_minutes,
+          monthly_shift_ot,
         }));
   }
   if (part === "calendar") {

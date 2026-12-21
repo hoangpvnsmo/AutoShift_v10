@@ -5,7 +5,7 @@ import { otherAt, showOther } from "./other.js";
 export async function readYearData(
   db,
   year,
-  { schedule = false, annual = false, report = false, jobId = null } = {},
+  { schedule = false, annual = false, report = false, live = false, jobId = null } = {},
 ) {
   const query = (sql) => db.prepare(sql).bind(year);
   const statements = [
@@ -50,7 +50,7 @@ export async function readYearData(
       ELSE COALESCE(s.published_id,r.version_id) END AND v.month=r.month
     WHERE y.year=?3 ORDER BY r.month`,
         )
-        .bind(Number(report), Number(annual), year, jobId),
+        .bind(Number(report || live), Number(annual), year, jobId),
     );
   }
   if (report)

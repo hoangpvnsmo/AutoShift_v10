@@ -166,6 +166,22 @@ async function exerciseRoutes(db) {
     45,
   );
   assert.equal((await route(base + "/statistics"))[0].shift_ot_minutes, 30);
+  // Overtime statistics follows Lịch thực tế (including operational 1,3 and T for SHIFT).
+  assert.equal((await route(base + "/overtime-statistics"))[0].shift_ot_minutes, 75);
+  const savedOfficialChanges = await db
+    .prepare("SELECT official_changes_json FROM operation_months WHERE month='2096-02'")
+    .first("official_changes_json");
+  await db
+    .prepare("UPDATE operation_months SET official_changes_json=? WHERE month='2096-02'")
+    .bind(JSON.stringify({ "2096-02-27": { 1: "1,3" }, "2096-02-28": { 1: "T" } }))
+    .run();
+  const liveOt = await route(base + "/overtime-statistics");
+  assert.equal(liveOt[0].shift_ot_minutes, 105);
+  assert.equal(liveOt[0].monthly_shift_ot["2096-02"], 105);
+  await db
+    .prepare("UPDATE operation_months SET official_changes_json=? WHERE month='2096-02'")
+    .bind(savedOfficialChanges)
+    .run();
   const marchSchedule = JSON.parse(
     await db
       .prepare("SELECT schedule_json FROM month_versions WHERE month='2096-03' LIMIT 1")

@@ -9,13 +9,19 @@ import type { ExtraTask, PersonnelData, Person, Statistics } from "../types";
 import Modal from "../components/Modal.vue";
 
 const tasks = ref<ExtraTask[]>([]);
-type ShiftOT = Pick<Statistics, "employee_id" | "name" | "shift_ot_minutes">;
+type ShiftOT = Pick<Statistics, "employee_id" | "name" | "shift_ot_minutes"> & {
+  monthly_shift_ot?: Record<string, number>;
+};
 const stats = ref<ShiftOT[]>([]);
 const people = ref<Person[]>([]);
 const dialog = ref(false);
 const busy = ref(false);
 const loading = ref(false);
 const month = ref("");
+const summaryScope = ref<"year" | "month">("year");
+const summaryMonth = ref(
+  state.month.startsWith(state.year + "-") ? state.month : `${state.year}-01`,
+);
 const employee = ref(0);
 const onlyExtra = ref(false);
 const form = reactive({ employee_id: 0, day: "", hours: "1", description: "" });
@@ -43,6 +49,9 @@ watch(
   () => state.year,
   () => {
     month.value = "";
+    summaryMonth.value = state.month.startsWith(state.year + "-")
+      ? state.month
+      : `${state.year}-01`;
     employee.value = 0;
     tasks.value = [];
     stats.value = [];
@@ -68,18 +77,22 @@ const total = computed(() =>
 
 // The planner excludes part-time tasks. The overtime report includes both groups.
 const annual = computed(() => {
+  const byMonth = summaryScope.value === "month";
   const rows = new Map(
     stats.value.map((s) => [
       s.employee_id,
       {
         id: s.employee_id,
         name: s.name,
-        shift: s.shift_ot_minutes,
+        shift: byMonth
+          ? (s.monthly_shift_ot?.[summaryMonth.value] ?? 0)
+          : s.shift_ot_minutes,
         extra: 0,
       },
     ]),
   );
   for (const t of tasks.value) {
+    if (byMonth && !t.day.startsWith(summaryMonth.value)) continue;
     const row = rows.get(t.employee_id) ?? {
       id: t.employee_id,
       name: t.employee_name || "#" + t.employee_id,
@@ -310,7 +323,46 @@ async function status(id: number, action: "confirmed" | "cancelled") {
     </div>
     <div class="panel">
       <div class="panel-toolbar">
-        <h2>Thống kê cả năm {{ state.year }}</h2>
+        <h2>
+          {{
+            summaryScope === "year"
+              ? `Thống kê cả năm ${state.year}`
+              : `Thống kê tháng ${summaryMonth.slice(5)}/${state.year}`
+          }}
+        </h2>
+        <div class="periods" role="group" aria-label="Phạm vi thống kê thêm giờ">
+          <button
+            type="button"
+            class="button"
+            :class="{ primary: summaryScope === 'year' }"
+            :aria-pressed="summaryScope === 'year'"
+            @click="summaryScope = 'year'"
+          >
+            Cả năm
+          </button>
+          <button
+            type="button"
+            class="button"
+            :class="{ primary: summaryScope === 'month' }"
+            :aria-pressed="summaryScope === 'month'"
+            @click="summaryScope = 'month'"
+          >
+            Theo tháng
+          </button>
+        </div>
+        <select
+          v-if="summaryScope === 'month'"
+          v-model="summaryMonth"
+          aria-label="Tháng thống kê thêm giờ"
+        >
+          <option
+            v-for="m in 12"
+            :key="m"
+            :value="`${state.year}-${String(m).padStart(2, '0')}`"
+          >
+            Tháng {{ String(m).padStart(2, "0") }}/{{ state.year }}
+          </option>
+        </select>
         <label class="checkbox-line push-right"
           ><input type="checkbox" v-model="onlyExtra" />Chỉ hiện người có giờ
           làm thêm ngoài ca</label
