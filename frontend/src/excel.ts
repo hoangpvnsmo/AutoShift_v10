@@ -303,7 +303,7 @@ export async function writeSchedule(view: MonthView) {
 
   const header = sheet.addRow([
     "ID",
-    "Điều độ viên",
+    "Họ và tên",
     ...days.map((d) => d.day + "\n" + ["T2", "T3", "T4", "T5", "T6", "T7", "CN"][d.weekday]),
     "Công",
     "Đêm",
@@ -398,7 +398,7 @@ export async function writeSchedule(view: MonthView) {
         r.employee_id,
         people.find((p) => p.id === r.employee_id)?.name,
         dayText(r.day),
-        r.code === "DT" ? "ĐT" : r.code === "BKD" ? "BKĐ" : r.code,
+        r.code === "DT" ? "ĐT" : r.code === "LD" ? "LĐ" : r.code,
         r.note,
         r.updated_by,
         dateText(r.updated_at),

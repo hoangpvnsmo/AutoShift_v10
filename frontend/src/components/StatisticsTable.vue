@@ -11,7 +11,7 @@ function difference(p: Statistics) {
     <table class="data-table statistics-table">
       <thead>
         <tr>
-          <th>Điều độ viên</th>
+          <th>Họ và tên</th>
           <th>Công thực tế</th>
           <th>Đêm</th>
           <th>Ngày</th>
@@ -21,7 +21,7 @@ function difference(p: Statistics) {
           <th>CT</th>
           <th>ĐT</th>
           <th title="Nghỉ phép">P</th>
-          <th>BKĐ</th>
+          <th>BKD</th>
           <th>OT ca <small>(giờ)</small></th>
           <th>OT ngoài giờ <small>(giờ)</small></th>
           <th>Công thực tế + OT</th>

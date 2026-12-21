@@ -176,7 +176,7 @@ export const codeLabels: Record<string, string> = {
   BKD: "Bất khả dụng",
   OFF: "Nghỉ",
 };
-const displayedCodes: Record<string, string> = { OFF: "", DT: "ĐT", BKD: "BKĐ", LD: "LĐ" };
+const displayedCodes: Record<string, string> = { OFF: "", DT: "ĐT", LD: "LĐ" };
 export function codeText(code?: string | null) {
   return code ? displayedCodes[code] ?? code : "";
 }

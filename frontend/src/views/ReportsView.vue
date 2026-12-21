@@ -155,7 +155,7 @@ const published = computed(() => report.value?.months.map((m) => m.slice(5)).joi
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Điều độ viên</th>
+                    <th>Họ và tên</th>
                     <th>Loại</th>
                     <th>Từ ngày</th>
                     <th>Đến ngày</th>

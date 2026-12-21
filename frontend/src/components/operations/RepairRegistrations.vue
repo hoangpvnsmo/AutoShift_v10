@@ -79,7 +79,7 @@ watch(
       <table class="data-table registration-table">
         <thead>
           <tr>
-            <th>Điều độ viên</th>
+            <th>Họ và tên</th>
             <th>Ngày</th>
             <th>Loại</th>
             <th>Nội dung</th>

@@ -125,7 +125,7 @@ function cell(person: Person, day: string) {
         <tr>
           <th class="pin id-col" rowspan="2">ID</th>
           <th class="pin name-col" rowspan="2">
-            Điều độ viên
+            Họ và tên
             <span class="table-subtitle"><Star :size="10" /> Phụ trách</span>
           </th>
           <th

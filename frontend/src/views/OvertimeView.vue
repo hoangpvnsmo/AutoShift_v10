@@ -256,7 +256,7 @@ async function status(id: number, action: "confirmed" | "cancelled") {
           <thead>
             <tr>
               <th>Ngày</th>
-              <th>Điều độ viên</th>
+              <th>Họ và tên</th>
               <th>Nội dung</th>
               <th>Thời lượng</th>
               <th>Trạng thái</th>
@@ -372,7 +372,7 @@ async function status(id: number, action: "confirmed" | "cancelled") {
         <table class="data-table">
           <thead>
             <tr>
-              <th>Điều độ viên</th>
+              <th>Họ và tên</th>
               <th>OT từ ca (giờ)</th>
               <th>OT ngoài giờ (giờ)</th>
               <th>Tổng OT (giờ)</th>
