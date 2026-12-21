@@ -220,6 +220,7 @@ function cell(person: Person, day: string) {
                   !!data.changed?.[day.date + ':' + person.id],
                 'cell-picked': selected?.includes(day.date + ':' + person.id),
                 weekend: day.weekday > 4 && !day.holiday,
+                holiday: !!day.holiday,
               },
             ]"
           >

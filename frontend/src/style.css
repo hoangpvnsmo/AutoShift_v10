@@ -752,20 +752,27 @@ input[type="checkbox"] {
 .schedule-table .day-cell {
   background: var(--staff-row-bg, #fff);
 }
-/* Cuối tuần tô theo cột cho toàn bộ các nhóm; ngày lễ chỉ đánh dấu ở tiêu đề ngày/thứ. */
+/* Cuối tuần và ngày lễ tô dọc theo cột cho toàn bộ các nhóm. */
 .schedule-table .weekend,
 .shift-legend .weekend {
   background: var(--weekend-bg);
+}
+.schedule-table td.holiday {
+  background: #fdebec;
 }
 .schedule-table thead tr th.weekend {
   background: #2c63a6;
   color: #fff;
 }
-.schedule-table thead tr th.holiday,
-.shift-legend .holiday {
+.schedule-table thead tr th.holiday {
   background: #b42318;
   color: #fff;
   font-weight: 700;
+}
+.shift-legend .holiday {
+  background: #fdebec;
+  color: #b43b44;
+  font-weight: 600;
 }
 .day-cell .cell-content {
   width: 100%;

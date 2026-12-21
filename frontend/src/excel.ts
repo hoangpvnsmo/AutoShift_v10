@@ -373,9 +373,11 @@ export async function writeSchedule(view: MonthView) {
         cell.fill = fill(
           view.changed?.[d.date + ":" + person.id]
             ? "FFF2CC"
-            : rest
-              ? weekend
-              : color,
+            : d.holiday
+              ? "FDEBEC"
+              : rest
+                ? weekend
+                : color,
         );
         cell.font = { size: 12, color: { argb: "FF" + ink } };
         if (person.role === "OTHER" || !["year", "repair"].includes(view.kind)) cell.numFmt = "@";
