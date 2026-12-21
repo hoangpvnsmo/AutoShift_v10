@@ -712,6 +712,10 @@ input[type="checkbox"] {
   color: #af873e;
   flex-shrink: 0;
 }
+.manager-crown {
+  color: #0b4ea2;
+  flex-shrink: 0;
+}
 .schedule-table .group-row td {
   height: 25px;
   text-align: left;

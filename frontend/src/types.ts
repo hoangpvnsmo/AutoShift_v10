@@ -17,7 +17,7 @@ export type Workflow =
   | "replan"
   | "repair"
   | "tet_repair";
-export type Code = "1" | "2" | "3" | "1,3" | "T" | "CT" | "DT" | "P" | "BKD" | "OFF";
+export type Code = "1" | "2" | "3" | "1,3" | "T" | "LD" | "CT" | "DT" | "P" | "BKD" | "OFF";
 export type Roster = Record<string, Record<string, Code>>;
 export interface User {
   access_email?: string;

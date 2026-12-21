@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { dayText } from "../dates";
 import { computed } from "vue";
-import { Star } from "lucide-vue-next";
+import { Star, Crown } from "lucide-vue-next";
 import { codeText, notify } from "../state";
 import type { CheckRow, MonthView, Person, Statistics } from "../types";
 const props = defineProps<{
@@ -23,6 +23,9 @@ const groups = computed(() =>
   })),
 );
 const totalLabels = ["Công", "Đêm", "Ngày", "Chiều", "Đi T", "Lễ"];
+function isManager(person: Person) {
+  return /\bP\.?TP\b|\bTP\b/i.test((person.job_title || "").trim());
+}
 function totals(rows: Statistics[]) {
   return new Map(
     rows.map((r) => [
@@ -182,13 +185,25 @@ function cell(person: Person, day: string) {
         >
           <td class="pin id-col">{{ person.id }}</td>
           <td class="pin name-col">
-            <span class="person-name" :title="person.name"
+            <span
+              class="person-name"
+              :title="
+                person.job_title
+                  ? `${person.name} (${person.job_title})`
+                  : person.name
+              "
               ><Star
                 v-if="person.leader"
                 :size="12"
                 class="leader-star"
                 fill="currentColor"
-              />{{ person.name }}</span
+              />{{ person.name
+              }}<Crown
+                v-if="isManager(person)"
+                :size="12"
+                class="manager-crown"
+                fill="currentColor"
+              /></span
             >
           </td>
           <td
@@ -210,7 +225,7 @@ function cell(person: Person, day: string) {
               :is="interactive(person, day.date) ? 'button' : 'div'"
               class="cell-content"
               :class="{ 'is-changed': cell(person, day.date).changed }"
-              :aria-label="`${person.name}, ${dayText(day.date)}, ${cell(person, day.date).changed ? 'từ ' + (cell(person, day.date).old || 'trống') + ' sang ' : ''}${cell(person, day.date).next ?? 'hủy đăng ký'}`"
+              :aria-label="`${person.name}, ${dayText(day.date)}, ${cell(person, day.date).changed ? 'từ ' + (codeText(cell(person, day.date).old) || 'trống') + ' sang ' : ''}${cell(person, day.date).cancel ? 'hủy đăng ký' : (codeText(cell(person, day.date).next) || 'OFF')}`"
               :title="hints?.[day.date + ':' + person.id]"
               @click="
                 interactive(person, day.date) &&

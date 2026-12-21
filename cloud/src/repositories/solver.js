@@ -214,6 +214,14 @@ export async function interruptStaleJobs(db) {
   ]);
 }
 
+// Only the outgoing copy uses the solver's office-day code. Keep LD in the calendar.
+function solverContext(context) {
+  for (const cells of Object.values(context.boundary ?? {}))
+    for (const [id, code] of Object.entries(cells))
+      if (code === "LD") cells[id] = "T";
+  return context;
+}
+
 export async function claim(db) {
   const job = await db
     .prepare(
@@ -226,7 +234,11 @@ export async function claim(db) {
   const { year, month, id, workflow } = job;
   try {
     if (workflow === "attendance") return {job:{id,workflow,data:JSON.parse(job.request_json)}};
-    if (workflow === "snapshot") return { job: await snapshotInput(db, job) };
+    if (workflow === "snapshot") {
+      const input = await snapshotInput(db, job);
+      solverContext(input.data.context);
+      return { job: input };
+    }
     const [years, days, versions, pending, registrations, operation] =
       await db.batch([
         db
@@ -303,7 +315,7 @@ export async function claim(db) {
         month,
         generation: job.source_generation,
         request: JSON.parse(job.request_json),
-        context,
+        context: solverContext(context),
         reference,
         changes,
         personnel: pending.results,

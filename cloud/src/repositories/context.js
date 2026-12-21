@@ -1,4 +1,4 @@
-import { configureMonth, monthRows, historyDates } from "../services/shifts.js";
+import { configureMonth, monthRows, historyDates, historyCodes } from "../services/shifts.js";
 import { liveRoster } from "../services/operations.js";
 import { makeDraftContext } from "../services/years.js";
 import { otherAt } from "./other.js";
@@ -242,7 +242,7 @@ export async function createDraftYear(db, year, actor) {
     const {live}=liveRoster(JSON.parse(published.schedule_json),JSON.parse(published.official_changes_json),[]);
     const dates=historyDates({...context,boundary_months:{[december]:prior.months[december]}});
     const days=await db.prepare("SELECT day,staff_json FROM year_context_days WHERE year=? AND day>=?").bind(previous,dates[0]).all();
-    if(dates.every(d=>live[d] && Object.values(live[d]).every(c=>["1","2","3","OFF","T","CT","DT","BKD"].includes(c)))){
+    if(dates.every(d=>live[d] && Object.values(live[d]).every(c=>historyCodes.includes(c)))){
       context.boundary_months[december]=prior.months[december];
       for(const d of days.results){
         context.boundary[d.day]=live[d.day];

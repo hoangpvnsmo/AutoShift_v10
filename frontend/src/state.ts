@@ -169,20 +169,16 @@ export const codeLabels: Record<string, string> = {
   "3": "Chiều",
   "1,3": "Đêm + Chiều",
   T: "Hành chính",
+  LD: "Trực lãnh đạo",
   P: "Nghỉ phép",
   CT: "Công tác",
   DT: "Đào tạo",
   BKD: "Bất khả dụng",
   OFF: "Nghỉ",
 };
+const displayedCodes: Record<string, string> = { OFF: "", DT: "ĐT", BKD: "BKĐ", LD: "LĐ" };
 export function codeText(code?: string | null) {
-  return !code || code === "OFF"
-    ? ""
-    : code === "DT"
-      ? "ĐT"
-      : code === "BKD"
-        ? "BKĐ"
-        : code;
+  return code ? displayedCodes[code] ?? code : "";
 }
 export { dateText } from "./dates";
 export function numberText(value: number | null | undefined, digits = 2) {

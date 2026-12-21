@@ -127,6 +127,8 @@ test("Fresh year → shifts → history → Annual and inherited leap-year quota
   for (const [day, people] of Object.entries(history))
     for (const id in people)
       people[id] = day.endsWith("31") && Number(id) <= 9 ? String(1 + ((Number(id) - 1) % 3)) : "OFF";
+  const priorDay = Object.keys(history).sort()[0];
+  history[priorDay][1] = "LD";
   await api(url, { ...body, generation, history }, 200, "PUT");
   await rename("Test renamed", 1);
   const renamed = await api(url);
@@ -173,6 +175,8 @@ test("Fresh year → shifts → history → Annual and inherited leap-year quota
   if (!process.env.TEST_SHIFT_SOLVER) {
     const { job } = await (await client("solver"))("/solver/claim", {});
     assert.equal(job.context.demands["2027-03-15"][2].exact_staff, 3);
+    assert.equal(job.context.boundary[priorDay][1],"T");
+    assert.equal((await readYearContext(db, year)).context.boundary[priorDay][1],"LD");
     await api("/jobs/" + annual + "/cancel", {});
     return;
   }

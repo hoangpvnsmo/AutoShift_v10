@@ -14,6 +14,6 @@ import { roleLabels } from "../state";
     <span class="staff-other">{{ roleLabels.OTHER }}</span>
     <span class="weekend">Cuối tuần</span>
     <span class="holiday">Lễ (ngày/thứ)</span>
-    <span class="muted">P · Nghỉ phép / Trống = OFF</span>
+    <span class="muted">LĐ · Trực lãnh đạo / P · Nghỉ phép / Trống = OFF</span>
   </div>
 </template>

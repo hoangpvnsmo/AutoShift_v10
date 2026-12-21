@@ -108,7 +108,7 @@ export async function readSchedule(file: File, month: string, reference: Roster)
           ? "1,3"
           : text.trim().toUpperCase().replaceAll("Đ", "D").replace("1, 3", "1,3") || "OFF";
       requireValid(
-        ["1", "2", "3", "1,3", "OFF", "T", "DT", "CT", "P", "BKD"].includes(code),
+        ["1", "2", "3", "1,3", "OFF", "T", "DT", "CT", "LD", "P", "BKD"].includes(code),
         "Mã ca không hợp lệ hoặc có công thức tại " + cell.address,
       );
       if (Object.hasOwn(reference[date], id)) schedule[date][id] = code as Roster[string][number];
@@ -311,6 +311,7 @@ export async function writeSchedule(view: MonthView) {
       p.name,
       ...days.map((d) => {
         const v = registered?.get(d.date + ":" + p.id) ?? schedule[d.date]?.[p.id];
+        if (v === "LD") return "LĐ";
         return !v || v === "OFF" ? null : /^[123]$/.test(v) ? Number(v) : v;
       }),
       stat?.basic_work,

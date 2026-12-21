@@ -140,7 +140,7 @@ const published = computed(() => report.value?.months.map((m) => m.slice(5)).joi
             <StatisticsTable :rows="report[period]" by-period />
             <div class="panel-footer">
               <div>
-                <strong>Công cơ bản:</strong> Tổng công từ lịch (ca 1, 2, 3, T, CT, DT, P; không tính OFF, BKĐ; đã bao gồm Công lễ).
+                <strong>Công cơ bản:</strong> Tổng công từ lịch (ca 1, 2, 3, T, LĐ, CT, ĐT, P; không tính OFF, BKĐ; đã bao gồm Công lễ).
               </div>
               <div>
                 <strong>Công thực tế:</strong> Công cơ bản + thêm giờ trong ca + thêm giờ ngoài ca (8 giờ = 1 công).

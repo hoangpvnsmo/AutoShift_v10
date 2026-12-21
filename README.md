@@ -590,3 +590,12 @@ Mốc cũ thiếu đầu vào hoặc chưa từng có lần 1 không thể khôi
 - Backend npm.cmd test -- --test-concurrency=3 đạt 90/90, 0 FAIL. Đã sửa hồi quy chọn nhầm nguồn ở API V8 cũ và chạy lại nguyên bộ.
 - npm.cmd run test:solver đạt 1/1, 0 FAIL. Annual SEED_READY, Year Balance, Replan và hai lần Repair VALIDATED, Repair Tết RESIDUAL_REMAINS. JSON kế hoạch xuất và nhập lại đạt.
 - Frontend node --test tests/dates.test.mjs đạt 13/13, 0 FAIL, bao gồm kiểm tra chuyển ba mục kế hoạch và xuất đúng nguồn. npm.cmd run test:accounts đạt. npm.cmd run build đạt, cảnh báo ExcelJS 936,76 kB sau minify. git diff --check đạt.
+
+## Mã LĐ · Trực lãnh đạo
+
+- Đã đối chiếu V8 tại autoshift_web/operations/codes.py, schedules.py và planning.py. V10 lưu LD, hiển thị LĐ. Cho nhập khi sửa ô theo quyền hiện có và khi nhập Excel. Không thêm lựa chọn đăng ký, đổi ca tự do hay tự động xếp LĐ.
+- Mỗi ô LĐ tính 1 công cơ bản cho toàn phần, bán phần và Khác. Bảng thống kê và Excel thống kê không có cột LĐ riêng. LĐ không cộng vào Đi T, ca 1–2–3, định biên, OT ca hoặc giờ trực lễ. Chấm công thời gian quy đổi như T theo quy tắc ngày thường và cân đối hiện có.
+- Backend cloud/src/services/{review,operations,statistics,mail-template,shifts}.js xử lý mã, công, nhãn và lịch cuối năm. repositories/{context,solver}.js giữ LD khi kế thừa năm và chỉ quy đổi thành T trong phần lịch trước năm gửi Solver. Không đổi Python, OR-Tools hoặc CSDL.
+- Frontend frontend/src/{state.ts,types.ts,excel.ts}, components/{ScheduleGrid,ShiftLegend,ShiftSettings,StatisticsTable}.vue và views/{AttendanceView,AnnualView,ReportsView}.vue đồng bộ hiển thị, nhập và xuất.
+- Đã cập nhật cloud/tests/{catalog,attendance,excel,shifts}.test.js và frontend/tests/planning.mjs. D1 giả lập và backend 91/91, Vue 13/13, tích hợp Solver 1/1, tổng 105 PASS, 0 FAIL. Chạy lại hai bài chấm công và lịch cuối năm sau khi sửa chú thích đều đạt. Build đạt, còn cảnh báo dung lượng ExcelJS. Repair Tết còn RESIDUAL_REMAINS trên bộ thử.
+- Nghiệm thu local bằng cách thay một ô T thành LĐ, kiểm tra công không đổi và số Đi T giảm 1. Xuất Excel, nhập lại cả LĐ và LD, công bố hai lần và đối chiếu Lịch thực tế. Thử ngày lễ, kiểm tra không cộng giờ lễ. Chưa nghiệm thu thủ công trên web và Excel desktop. Chưa triển khai remote.

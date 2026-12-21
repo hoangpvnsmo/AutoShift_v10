@@ -4,7 +4,7 @@ import DateField from "../components/DateField.vue";
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import { LoaderCircle } from "lucide-vue-next";
 import { api, saveExcel } from "../api";
-import { state, fail, notify, statuses } from "../state";
+import { state, fail, notify, statuses, codeText } from "../state";
 import Modal from "../components/Modal.vue";
 import MonthPicker from "../components/MonthPicker.vue";
 import { codes, labels, totals, holidayRows, type Duty, type Month, type Rows } from "../attendance";
@@ -165,7 +165,7 @@ async function download() {
 }
 const unknown = computed(() =>
   data.value?.people.some((p) =>
-    p.source.some((c) => !["", "OFF", "BKD", "T", "CT", "DT", "NB", "P", "1", "2", "3", "1,3"].includes(c)),
+    p.source.some((c) => !["", "OFF", "BKD", "T", "CT", "DT", "LD", "NB", "P", "1", "2", "3", "1,3"].includes(c)),
   ),
 );
 </script>
@@ -274,7 +274,7 @@ const unknown = computed(() =>
               <td>{{ p.name }}</td>
               <td
                 v-for="(d, i) in data.days"
-                :title="p.name + ' · ' + dayText(d.date) + ' · Lịch gốc: ' + p.source[i]"
+                :title="p.name + ' · ' + dayText(d.date) + ' · Lịch gốc: ' + (codeText(p.source[i]) || 'OFF')"
                 :class="{
                   week: d.weekday >= 5,
                   holiday: holidays.includes(d.date),

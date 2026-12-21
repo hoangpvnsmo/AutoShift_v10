@@ -10,7 +10,7 @@ import {
   defaults,
 } from "../src/services/catalog.js";
 import { validateCell } from "../src/repositories/registrations.js";
-import { liveRoster, boardChecks } from "../src/services/operations.js";
+import { liveRoster, boardChecks, monthlyTotals } from "../src/services/operations.js";
 import { buildReport } from "../src/services/reports.js";
 
 test("V8 workflow definitions validate and reject invalid orders and fractional workers", () => {
@@ -227,4 +227,22 @@ test("Work periods split official duties, holidays, confirmed OT and manual quot
   assert.deepEqual(partial.past,[]);
   assert.equal(partial.annual[0].quota_complete,false);
   assert.deepEqual(partial.annual,[{...partial.future[0],quota_complete:false}]);
+});
+
+test("Leadership duty counts once for every role, without shift OT or holiday duty", () => {
+  const day = "2027-01-01", month = "2027-01";
+  const schedule = { [day]: { 1:"LD", 2:"LD", 3:"LD" } };
+  const holidays = { [day]:true };
+  const data = {
+    row:{current_revision_id:1}, names:{}, published:[{month}], schedule,
+    staff:{[day]:{1:{role:"SHIFT"},2:{role:"ADMIN"},3:{role:"OTHER"}}},
+    ctx:{days:[day],holidays,standard_work:{[month]:{1:1,2:1}},
+      months:{[month]:{standard_work:1}},overtime_entries:[]},
+  };
+  const totals = workPeriods(data,"2027-01-02");
+  assert.equal(totals.past.length,3);
+  for (const row of [...monthlyTotals(schedule,[{id:1},{id:2},{id:3}],holidays), ...totals.past, ...totals.annual]) {
+    assert.deepEqual([row.basic_work,row.counts.LD,row.counts.T ?? 0,row.holiday_work],[1,1,0,0]);
+    assert.equal(row.shift_ot_minutes ?? 0,0);
+  }
 });

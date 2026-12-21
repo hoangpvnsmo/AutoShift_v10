@@ -109,6 +109,8 @@ export function historyDates(ctx) {
   );
 }
 
+export const historyCodes = ["1", "2", "3", "OFF", "T", "CT", "DT", "LD", "BKD"];
+
 export function setHistory(ctx, history) {
   const dates = historyDates(ctx);
   fields(history, dates);
@@ -119,7 +121,7 @@ export function setHistory(ctx, history) {
   for (const d of dates) {
     fields(history[d], Object.keys(staff));
     check(
-      Object.values(history[d]).every((c) => ["1", "2", "3", "OFF", "T", "CT", "DT", "BKD"].includes(c)),
+      Object.values(history[d]).every((c) => historyCodes.includes(c)),
       "Thiếu hoặc sai mã ca cuối năm trước.",
     );
     ctx.boundary_staff[d] = staff;

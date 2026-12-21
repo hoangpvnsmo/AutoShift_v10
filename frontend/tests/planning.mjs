@@ -481,13 +481,13 @@ export async function attendanceUi(month) {
   const component = compile("views/AttendanceView.vue", {
     "../api": { api: async () => month },
     "../attendance": compile("attendance.ts", {}),
-    "../state": { state: { month: "2027-03", year: 2027, years: [{ year: 2027 }] }, fail: assert.fail },
+    "../state": { state: { month: "2027-03", year: 2027, years: [{ year: 2027 }] }, fail: assert.fail, codeText: String },
   }).default;
   const root = node("root");
   const app = renderer.createApp(component);
   app.mount(root);
   await wait(0);
-  assert.ok(text(root).includes("Tự động chấm"));
+  assert.ok(flatten(root).some((n) => n.type === "button" && text(n) === "Chấm công"));
   assert.equal(flatten(root).filter((n) => n.type === "select").length, month.people.length * 31);
   const click = async (label) => {
     flatten(root)
@@ -595,7 +595,7 @@ export async function shiftSettingsUi(view) {
   setupDocument();
   let saved;
   const component = compile("components/ShiftSettings.vue", {
-    "../state": { notify() {}, fail: assert.fail },
+    "../state": { notify() {}, fail: assert.fail, codeText: String },
     "../api": { async api(path, method, body) {
       assert.equal(path, "/years/2027/shifts");
       if (method==="PUT") {
@@ -636,6 +636,8 @@ export async function shiftSettingsUi(view) {
     assert.deepEqual(dates.map(d=>saved.history[d][first.id]),["1","2","OFF","DT","BKD"]);
     assert.deepEqual(dates.map(d=>saved.history[d][second.id]),["CT","T","3","OFF","OFF"]);
     assert.equal(saved.history[dates[0]][third.id],"");
+    assert.equal(await paste(third,dates[0],"LĐ"),false);
+    assert.equal(saved.history[dates[0]][third.id],"LD");
     assert.equal(await paste(first,dates[1]," "+second.name.toLowerCase()+" \tĐT\t1\n"+first.name+"\t3\t2"),false);
     assert.equal(saved.history[dates[1]][second.id],"DT");
     assert.equal(saved.history[dates[1]][first.id],"3");

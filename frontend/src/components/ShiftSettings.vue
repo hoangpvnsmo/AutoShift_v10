@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { api } from "../api";
-import { fail, notify } from "../state";
+import { fail, notify, codeText } from "../state";
 
 type Shift = {
   hours: { start: string; end: string; start_day_offset: number; end_day_offset: number };
@@ -55,7 +55,7 @@ const pending = computed(() =>
 const optional = (n: number | null | "") => (n === "" ? null : n);
 
 const showHistory = ref(false);
-const historyCodes = ["1", "2", "3", "OFF", "T", "CT", "DT", "BKD"];
+const historyCodes = ["1", "2", "3", "OFF", "T", "CT", "DT", "LD", "BKD"];
 const normalize = (s: string) => s.normalize("NFC").trim().replace(/\s+/g, " ").toUpperCase();
 const shiftCode = (s: string) => normalize(s).replaceAll("Đ", "D") || "OFF";
 
@@ -369,8 +369,8 @@ async function save(cancel = false) {
                     :aria-label="p.name + ' ' + d"
                   >
                     <option value="">—</option>
-                    <option v-for="code in historyCodes" :key="code">
-                      {{ code }}
+                    <option v-for="code in historyCodes" :key="code" :value="code">
+                      {{ codeText(code) || "OFF" }}
                     </option>
                   </select>
                 </td>

@@ -2,7 +2,7 @@ import { check } from "./catalog.js";
 import { duties, shiftDay } from "./operations.js";
 
 export const validCode = (code) =>
-  ["1", "2", "3", "1,3", "T", "OFF", "CT", "DT", "P", "BKD"].includes(code);
+  ["1", "2", "3", "1,3", "T", "OFF", "CT", "DT", "LD", "P", "BKD"].includes(code);
 
 // A grant covers one rule and the exact assignments involved, never an entire month.
 async function fingerprint(issue, board, schedule, checks) {

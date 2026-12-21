@@ -3,7 +3,7 @@ import { duties } from "./operations.js";
 import { check } from "./catalog.js";
 
 const shiftMinutes = { 1: 45, 2: 30, 3: 30 };
-const codes = ["1", "2", "3", "BKD", "CT", "DT", "P", "OFF", "T"];
+const codes = ["1", "2", "3", "BKD", "CT", "DT", "LD", "P", "OFF", "T"];
 
 export function workPeriods(data, today) {
   const { days } = data.ctx;

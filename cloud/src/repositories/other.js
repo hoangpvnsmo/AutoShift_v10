@@ -10,9 +10,15 @@ export const otherRole = otherAt("?");
 export function showOther(view, profiles, raw, holidays = {}, staff) {
   const saved = JSON.parse(raw ?? "{}");
   const known = new Set(view.employees.map(p => p.id));
-  for (const { employee_id: id, name, is_other } of profiles) {
+  for (const { employee_id: id, name, job_title, is_other } of profiles) {
     if (!is_other || known.has(id)) continue;
-    view.employees.push({ id, name, role: "OTHER", leader: false });
+    view.employees.push({
+      id,
+      name,
+      ...(job_title ? { job_title } : {}),
+      role: "OTHER",
+      leader: false,
+    });
     for (const [day, cells] of Object.entries(view.schedule)) {
       const entry = saved[day + ":" + id];
       const weekday = new Date(day).getUTCDay();

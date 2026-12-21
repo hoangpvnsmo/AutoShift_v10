@@ -120,6 +120,7 @@ test("attendance D1: claim, balance, validate, save once and preserve official",
       ),
     ]),
   );
+  schedule["2027-03-01"][10] = "LD";
   const { insert, digest } = await monthVersion(db, month, schedule, "test");
   await db.batch([
     insert,
@@ -130,6 +131,10 @@ test("attendance D1: claim, balance, validate, save once and preserve official",
       .bind(digest),
   ]);
   const m = await api(path);
+  const leader = m.people.find(p=>p.id===10);
+  assert.equal(leader.source[0],"LD");
+  assert.equal(leader.base[0],"+");
+  assert.ok(!holidayRows(["2027-03-01"],[m],8).some(p=>p.id===10));
   const body = {
     revision: 0,
     stamp: m.stamp,

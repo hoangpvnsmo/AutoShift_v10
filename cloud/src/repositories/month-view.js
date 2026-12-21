@@ -35,7 +35,7 @@ export async function monthView(db, month, query) {
         )
         .bind(month),
       db
-        .prepare(`SELECT employee_id,name, ${otherRole} AS is_other FROM employee_profiles WHERE year=?`)
+        .prepare(`SELECT employee_id,name,job_title, ${otherRole} AS is_other FROM employee_profiles WHERE year=?`)
         .bind(month + "-01", year),
       db
         .prepare(
@@ -139,7 +139,11 @@ export async function monthView(db, month, query) {
     Object.assign(ctx, JSON.parse(job.result_context_patch));
   ctx.days = days.results.map((r) => r.day);
   const names = { ...ctx.employees };
-  for (const p of directory) names[p.employee_id] = p.name;
+  const titles = {};
+  for (const p of directory) {
+    names[p.employee_id] = p.name;
+    if (p.job_title != null) titles[p.employee_id] = p.job_title;
+  }
   const people = {};
   // Match the source version, including Repair snapshots and January boundaries.
   const prior = shiftDay(month + "-01", -1);
@@ -161,7 +165,12 @@ export async function monthView(db, month, query) {
   const inputs = ctx.days.map((day) => {
     for (const [id, p] of Object.entries(ctx.staff[day])) {
       if (!people[id] && p.role !== "INACTIVE")
-        people[id] = { ...p, id: Number(id), name: names[id] ?? id };
+        people[id] = {
+          ...p,
+          id: Number(id),
+          name: names[id] ?? id,
+          ...(titles[id] ? { job_title: titles[id] } : {}),
+        };
     }
     if (!vid && !ctx.demands[day][1])
       return {

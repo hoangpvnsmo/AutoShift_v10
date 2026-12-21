@@ -6,6 +6,7 @@ const labels = {
   OFF: "Nghỉ",
   DT: "Đào tạo",
   CT: "Công tác",
+  LD: "Trực lãnh đạo",
   P: "Nghỉ phép",
   BKD: "Bất khả dụng",
 };

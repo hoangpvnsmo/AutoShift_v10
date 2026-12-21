@@ -83,7 +83,7 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
         screen === "final" ? "official" : channel,
       ),
       sql(
-        `SELECT employee_id,name, ${otherRole} AS is_other FROM employee_profiles WHERE year=?`,
+        `SELECT employee_id,name,job_title, ${otherRole} AS is_other FROM employee_profiles WHERE year=?`,
         start,
         year,
       ),
@@ -214,12 +214,22 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
   }
   const people = {};
   const names = { ...ctx.employees };
+  const titles = {};
   const directory = locked ? profileSnapshot.profiles ?? profiles.results : profiles.results;
-  for (const p of directory) names[p.employee_id] = p.name;
+  for (const p of directory) {
+    names[p.employee_id] = p.name;
+    if (p.job_title != null) titles[p.employee_id] = p.job_title;
+  }
   const days = daily.results.map((d) => {
     const staff = JSON.parse(d.staff_json);
     for (const id of Object.keys(live[d.day])) {
-      if (staff[id]) people[id] = { ...staff[id], id: Number(id), name: names[id] ?? id };
+      if (staff[id])
+        people[id] = {
+          ...staff[id],
+          id: Number(id),
+          name: names[id] ?? id,
+          ...(titles[id] ? { job_title: titles[id] } : {}),
+        };
     }
     return dayInputs(d.day, staff, JSON.parse(d.demands_json), ctx.holidays, rules);
   });

@@ -241,7 +241,8 @@ test("Reports export three work periods and two V9 activity sheets with literal 
     year: 2027,
     period: "2027",
     today: "2027-06-15", missing: [], months: [], proposed: [],
-    past: [], future: [], annual: [],
+    past: [], future: [], annual: [{name:"Test",counts:{LD:1,T:2},basic_work:3,
+      shift_ot_minutes:0,task_ot_minutes:0,holiday_work:0,q:3}],
     metrics: { total: "Tổng" },
     summary: [{ name: "=1", total: 2 }],
     totals: { total: 2 },
@@ -255,6 +256,13 @@ test("Reports export three work periods and two V9 activity sheets with literal 
   );
   assert.match(book.worksheets[0].getCell("A1").value, /14\/06\/2027/);
   assert.match(book.worksheets[1].getCell("A1").value, /15\/06\/2027/);
+  for (const sheet of book.worksheets.slice(0, 3)) {
+    assert.ok(!sheet.getRow(2).values.includes("LĐ"));
+    assert.equal(sheet.getCell("G2").value, "Công lễ");
+  }
+  assert.equal(book.worksheets[2].getCell("B3").value, 3);
+  assert.equal(book.worksheets[2].getCell("G3").value, 0);
+  assert.equal(book.worksheets[2].getCell("F3").value, 2);
   assert.equal(book.worksheets[3].getCell("B4").value, 2);
   assert.equal(book.worksheets[3].getCell("A3").value, "=1");
   assert.equal(book.worksheets[3].autoFilter, "A2:B3");
@@ -417,6 +425,7 @@ test("OTHER calendar survives Excel, publication and edits outside shift version
     403,
   );
   board.schedule[day][88] = "CT";
+  board.schedule["2027-03-08"][88] = "LD";
   board.schedule["2027-03-02"][88] = "P";
   board.schedule["2027-03-03"][88] = "OFF";
   board.schedule["2027-03-02"][4] = "P";
@@ -425,15 +434,18 @@ test("OTHER calendar survives Excel, publication and edits outside shift version
   await book.xlsx.load(await xlsx.arrayBuffer());
   const sheet = book.getWorksheet(month);
   assert.equal(sheet.getCell("A7").value, 88);
+  assert.equal(sheet.getCell("J7").value, "LĐ");
   assert.equal(sheet.getCell("C7").fill.fgColor.argb, "FFFFFFFF");
   assert.match(sheet.getCell("C10").formula, /C[$]3:C[$]6/);
   const schedule = await readSchedule(xlsx, month, board.schedule);
   assert.deepEqual(schedule, board.schedule);
   // Simulate editing the actual workbook, including a decimal-comma double.
   for (const [i, value] of [1, 2, 3, 1.3].entries()) sheet.getCell(7, 6 + i).value = value;
+  sheet.getCell("J7").value = " ld ";
   const editedFile = new File([await book.xlsx.writeBuffer()], "edited.xlsx");
   const edited = await readSchedule(editedFile, month, board.schedule);
   assert.equal(edited["2027-03-07"][88], "1,3");
+  assert.equal(edited["2027-03-08"][88], "LD");
   const payload = { revision, month, schedule: edited, accept: true };
   assert.deepEqual((await api(path + "/import", { ...payload, preview: true })).checks, original.checks);
   await api(path + "/import", payload);
@@ -453,6 +465,9 @@ test("OTHER calendar survives Excel, publication and edits outside shift version
   const exported = new File([await writeSchedule(live)], "official.xlsx");
   assert.deepEqual(await readSchedule(exported, month, live.schedule), edited);
   assert.equal(live.statistics.at(-1).counts.P, 1);
+  assert.equal(live.statistics.at(-1).counts.LD, 1);
+  for (const view of ["first","second","final"])
+    assert.equal((await api(path + "/proposed?view=" + view)).schedule["2027-03-08"][88], "LD");
   assert.equal(live.statistics.find((p) => p.employee_id === 4).basic_work, 1);
   await api(path + "/official/edit", {
     revision: live.revision,
