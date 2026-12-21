@@ -58,7 +58,7 @@ onMounted(() => update());
           type="checkbox"
           v-model="form.enabled"
           :disabled="!saved.configured && !form.enabled"
-        />Gửi khi đổi ca trên lịch chính thức</label
+        />Gửi khi đổi ca trên lịch thực tế</label
       >
     </div>
     <div class="mail-body">
@@ -74,7 +74,7 @@ onMounted(() => update());
             type="checkbox"
             :checked="!!form.link"
             @change="form.link = form.link ? '' : origin"
-          />Kèm đường dẫn lịch chính thức</label
+          />Kèm đường dẫn lịch thực tế</label
         >
       </div>
       <p v-if="!saved.configured" class="form-hint">

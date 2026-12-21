@@ -13,7 +13,7 @@ import {
 export async function operationIndex(db) {
   const [periods, events] = await db.batch([
     db.prepare(
-      "SELECT month,current IS NOT NULL AS live,is_open,deadline,revision FROM operation_months ORDER BY month DESC",
+      "SELECT month,current IS NOT NULL AS live,EXISTS(SELECT 1 FROM schedule_stages WHERE id=active_stage_id AND stage='PUBLISH_1') AS locked,is_open,deadline,revision FROM operation_months ORDER BY month DESC",
     ),
     db.prepare("SELECT max(id) AS stamp FROM events"),
   ]);
@@ -49,25 +49,27 @@ function changedCells(base, live, events) {
   return changed;
 }
 
-export async function readBoard(db, month, channel, checkChannel = channel, includeOther = true) {
+export async function readBoard(db, month, channel, checkChannel = channel, includeOther = true, screen = "", archiveId = null) {
   const proposed = channel === "proposed";
   const year = Number(month.slice(0, 4));
   const start = month + "-01";
   const before = shiftDay(start, -1);
   const after = new Date(Date.UTC(year, Number(month.slice(5)), 1)).toISOString().slice(0, 10);
   const sql = (text, ...args) => db.prepare(text).bind(...args);
-  const [years, periods, events, profiles, daily, registration, archived, policies, priorYears] =
+  const [years, periods, events, profiles, daily, registration, archived, policies, priorYears, versions] =
     await db.batch([
       sql(
-        `SELECT y.demo,y.context_json,r.version_id,v.schedule_json,s.request_generation
+        `SELECT y.demo,y.context_json,COALESCE(CASE WHEN ?3 THEN s.published_id END,r.version_id) AS version_id,v.schedule_json,s.request_generation
       FROM years y LEFT JOIN revision_months r ON r.revision_id=y.current_revision_id AND r.month=?1
-      LEFT JOIN month_versions v ON v.id=r.version_id AND v.month=r.month
-      LEFT JOIN month_states s ON s.month=?1 WHERE y.year=?2`,
+      LEFT JOIN month_states s ON s.month=?1
+      LEFT JOIN month_versions v ON v.id=COALESCE(CASE WHEN ?3 THEN s.published_id END,r.version_id) AND v.month=r.month WHERE y.year=?2`,
         month,
         year,
+        Number(screen === "registration"),
       ),
       sql(
-        `SELECT m.month,m.current,m.proposal,m.revision,m.epoch,m.is_open,m.deadline,m.imported,m.applied_generation,
+        `SELECT m.month,m.current,m.proposal,m.source_job,m.active_stage_id,
+      (SELECT stage FROM schedule_stages WHERE id=m.active_stage_id) AS stage,m.revision,m.epoch,m.is_open,m.deadline,m.imported,m.applied_generation,
       m.other_proposed,m.other_official,m.official_changes_json,m.proposal_changes_json,c.schedule_json AS official,p.schedule_json AS proposed
       FROM operation_months m LEFT JOIN month_versions c ON c.id=m.current AND c.month=m.month
       LEFT JOIN month_versions p ON p.id=m.proposal AND p.month=m.month WHERE m.month IN (?,?,?)`,
@@ -76,9 +78,9 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
         after.slice(0, 7),
       ),
       sql(
-        "SELECT id,epoch,action,actor,stamp,changes,filename FROM operation_events WHERE month=? AND channel=? ORDER BY id DESC",
+        "SELECT id,stage_id,epoch,action,actor,stamp,changes,filename FROM operation_events WHERE month=? AND channel=? ORDER BY id DESC",
         month,
-        channel,
+        screen === "final" ? "official" : channel,
       ),
       sql(
         `SELECT employee_id,name, ${otherRole} AS is_other FROM employee_profiles WHERE year=?`,
@@ -98,12 +100,30 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
       ),
       db.prepare("SELECT value FROM web_meta WHERE key='operating_policy'"),
       sql("SELECT 1 FROM years WHERE year=?", Number(before.slice(0, 4))),
+      ...(archiveId ? [sql(`WITH RECURSIVE chain(id) AS (
+        SELECT id FROM schedule_stages WHERE month=?1 AND id=?2 AND recalled_at IS NOT NULL
+        UNION SELECT s.source_id FROM schedule_stages s JOIN chain c ON c.id=s.id WHERE s.month=?1
+      ) SELECT s.*,v.schedule_json FROM chain c JOIN schedule_stages s ON s.id=c.id
+        JOIN month_versions v ON v.id=s.version_id AND v.month=s.month WHERE s.month=?1`,month,archiveId)]
+      : screen && screen !== "registration" ? [sql(`SELECT s.*,v.schedule_json FROM operation_months o
+        JOIN schedule_stages s ON s.month=o.month JOIN month_versions v ON v.id=s.version_id
+        WHERE o.month=? AND s.recalled_at IS NULL AND
+          (s.stage IN ('PUBLISH_1','PUBLISH_2') OR (s.job_id=o.source_job AND s.stage IN ('REGISTRATION','REPAIR')))`,month)] : []),
     ]);
   const yearRow = years.results[0];
   check(yearRow, "Không tìm thấy năm.", 404);
   const policy = JSON.parse(policies.results[0]?.value ?? "{}");
   const info = periods.results.find((p) => p.month === month) ?? {};
-  const history = events.results.map((e) => ({
+  const phase = info.current ? "final" : info.stage === "PUBLISH_1" ? "swap" : info.proposal ? "review" : "registration";
+  const stages = Object.fromEntries((versions?.results ?? []).map(s => [s.stage,s]));
+  const {REGISTRATION: input, REPAIR: repair, PUBLISH_1: first, PUBLISH_2: last} = stages;
+  const frozen = screen === "optimized" ? repair : screen === "first" ? first : last;
+  if (archiveId) check(frozen?.id === archiveId, "Sai mốc lịch đã thu hồi.", 404);
+  const working = !archiveId && ((screen === "first" && phase === "review") || (screen === "second" && phase === "swap"));
+  const register = screen === "registration";
+  const locked = screen && !working && !register;
+  const saved = locked ? JSON.parse(frozen?.metadata_json ?? "{}") : {};
+  let history = events.results.map((e) => ({
     ...e,
     ...eventData(e.changes),
   }));
@@ -116,8 +136,20 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
       })),
     );
   const date = today();
-  const version_id = proposed ? (info.proposal ?? yearRow.version_id) : (info.current ?? null);
+  const version_id = register ? yearRow.version_id : locked ? frozen?.version_id :
+    proposed ? (info.proposal ?? yearRow.version_id) : (info.current ?? null);
+  if (screen) {
+    const source = screen === "first" ? repair : screen === "second" ? first : null;
+    if (locked && frozen?.created_at && screen !== "actual")
+      history = history.filter(e => e.stamp <= frozen.created_at);
+    history = register || screen === "optimized" ? [] : history.filter(e =>
+      screen === "actual" ? e.stage_id === last.id :
+      screen === "final" ? e.stage_id === last?.id && e.action === "Công bố chính thức"
+        : (e.stage_id === (source?.id ?? null) && e.action !== "Thu hồi lần 1") || (e.stage_id === frozen?.id && e.action.startsWith("Công bố")));
+  }
   const meta = {
+    phase,
+    archiveId,
     revision: info.revision ?? 0,
     epoch: info.epoch ?? 0,
     opened: opened(info, date),
@@ -132,7 +164,7 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
     month,
     version_id,
   };
-  if (!version_id) return { ...meta, schedule: {} };
+  if (!version_id) return { ...meta, version_id:null, history:[], schedule: {} };
   const ctx = JSON.parse(yearRow.context_json);
   function adjacent(day) {
     const other = periods.results.find((p) => p.month === day.slice(0, 7));
@@ -150,8 +182,8 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
     );
     return liveRoster(JSON.parse(other[active]), delta, []).live[day];
   }
-  const fallback = proposed && !info.proposal;
-  const base = JSON.parse(fallback ? yearRow.schedule_json : info[channel]);
+  const fallback = register || (!locked && proposed && !info.proposal);
+  const base = JSON.parse(locked ? frozen.schedule_json : fallback ? yearRow.schedule_json : info[channel]);
   check(
     base &&
       daily.results.length === (Date.parse(after) - Date.parse(start)) / 86400000 &&
@@ -160,7 +192,11 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
     "Lịch tháng không đầy đủ.",
     409,
   );
-  const delta = JSON.parse((proposed ? info.proposal_changes_json : info.official_changes_json) ?? "{}");
+  const profileSnapshot = JSON.parse(input?.metadata_json ?? "{}");
+  const delta = screen === "actual" ? saved.at_recall.changes
+    : register ? {}
+    : locked ? { _notes: saved.notes, _abroad: saved.abroad }
+    : JSON.parse((proposed ? info.proposal_changes_json : info.official_changes_json) ?? "{}");
   const {
     live,
     notes,
@@ -168,7 +204,7 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
   } = liveRoster(
     base,
     fallback ? { _notes: delta._notes, _abroad: delta._abroad } : delta,
-    registration.results,
+    locked ? (screen === "optimized" ? profileSnapshot.registrations ?? [] : []) : registration.results,
   );
   const rules = { ...defaults, ...policy[checkChannel] };
   if(adjacent(after)){
@@ -178,7 +214,8 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
   }
   const people = {};
   const names = { ...ctx.employees };
-  for (const p of profiles.results) names[p.employee_id] = p.name;
+  const directory = locked ? profileSnapshot.profiles ?? profiles.results : profiles.results;
+  for (const p of directory) names[p.employee_id] = p.name;
   const days = daily.results.map((d) => {
     const staff = JSON.parse(d.staff_json);
     for (const id of Object.keys(live[d.day])) {
@@ -191,8 +228,9 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
     split = { 1: "3", 3: "1" };
   const checks = boardChecks(days, live, rules, adjacent(before), adjacent(after), names);
   const latest = history[0];
-  if (latest?.epoch === meta.epoch && latest.exceptions?.length)
-    await reviewChecks({ ...meta, days }, live, checks, { preview: true }, null, latest.exceptions);
+  const grants = locked ? saved.exceptions : latest?.epoch === meta.epoch ? latest.exceptions : [];
+  if (grants?.length)
+    await reviewChecks({ ...meta, days }, live, checks, { preview: true }, null, grants);
   const view = {
     ...meta,
     kind: channel,
@@ -213,13 +251,23 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
     changed: changedCells(base, live, history),
     notes,
     abroad,
-    registrations: proposed ? registration.results : [],
+    registrations: proposed && (!screen || register) ? registration.results : [],
     days,
     employees,
     checks,
   };
-  if (includeOther)
-    showOther(view, profiles.results, proposed ? info.other_proposed : info.other_official, ctx.holidays);
+  if (includeOther) {
+    const other = screen === "actual" ? JSON.stringify(saved.at_recall.other) : locked ? JSON.stringify(saved.other ?? profileSnapshot.other ?? {}) :
+      register ? "{}" : proposed ? info.other_proposed : info.other_official;
+    showOther(view, directory, other, ctx.holidays);
+    const prior = screen === "actual" ? last : screen === "first" ? repair : screen === "second" ? first : null;
+    if (prior) {
+      const previous = { employees: [], schedule: JSON.parse(prior.schedule_json) };
+      showOther(previous, directory, JSON.stringify(JSON.parse(prior.metadata_json).other ?? profileSnapshot.other ?? {}), ctx.holidays);
+      view.before = previous.schedule;
+      view.changed = changedCells(previous.schedule, live, history);
+    }
+  }
   view.statistics = monthlyTotals(live, employees, ctx.holidays);
   return view;
 }

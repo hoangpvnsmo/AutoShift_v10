@@ -138,13 +138,15 @@ export async function monthAction(db, user, month, body) {
   };
   const st = states.results[0];
   check(
-    st && !op.current && op.revision === body.revision,
+    st && !op.current && op.revision === body.revision &&
+      !(op.active_stage_id && await db.prepare("SELECT 1 FROM schedule_stages WHERE id=? AND stage='PUBLISH_1'")
+        .bind(op.active_stage_id).first()),
     "Lịch đã đổi hoặc đã công bố chính thức.",
     409,
   );
   const source = await readYearContext(db, year);
   const undo = JSON.parse(op.rollback_json ?? "null");
-  const action = preview ? "Công bố tạm" : "Thu hồi công bố tạm";
+  const action = preview ? "Chọn lịch tối ưu" : "Bỏ chọn lịch tối ưu";
   let condition = `COALESCE((SELECT revision FROM operation_months WHERE month=?),0)=?
     AND NOT EXISTS(SELECT 1 FROM operation_months WHERE month=? AND current IS NOT NULL)`;
   const args = [month, op.revision, month];
@@ -185,6 +187,7 @@ export async function monthAction(db, user, month, body) {
       previous: st.published_id,
       proposal: op.proposal ?? null,
       proposal_changes_json: op.proposal_changes_json,
+      other_proposed: op.other_proposed,
       proposal_baseline: op.proposal_baseline ?? null,
       imported: op.imported,
       applied_generation: op.applied_generation ?? null,
@@ -245,7 +248,8 @@ export async function monthAction(db, user, month, body) {
     db
       .prepare(
         `UPDATE operation_months SET revision=revision+1,proposal=?,proposal_baseline=?,proposal_changes_json=?,
-      is_open=0,deadline=NULL,applied_generation=?,rollback_json=?,source_job=?,imported=? WHERE month=?`,
+      is_open=0,deadline=NULL,applied_generation=?,rollback_json=?,source_job=?,imported=?,other_proposed=?,
+      active_stage_id=(SELECT id FROM schedule_stages WHERE job_id=? AND stage='REPAIR') WHERE month=?`,
       )
       .bind(
         proposal,
@@ -255,12 +259,14 @@ export async function monthAction(db, user, month, body) {
         rollback,
         sourceJob,
         imported,
+        (preview ? op.other_proposed : undo.other_proposed) ?? "{}",
+        sourceJob,
         month,
       ),
     db
       .prepare(
-        `INSERT INTO operation_events(month,channel,epoch,action,actor,stamp,before_id,after_id,changes)
-      VALUES(?,'proposed',?,?,?,?,?,?,'[]')`,
+        `INSERT INTO operation_events(month,channel,epoch,action,actor,stamp,before_id,after_id,changes,stage_id)
+      VALUES(?,'proposed',?,?,?,?,?,?,'[]',CASE WHEN ? THEN (SELECT active_stage_id FROM operation_months WHERE month=?) ELSE ? END)`,
       )
       .bind(
         month,
@@ -270,6 +276,7 @@ export async function monthAction(db, user, month, body) {
         new Date().toISOString(),
         op.proposal ?? null,
         proposal,
+        Number(preview), month, op.active_stage_id ?? null,
       ),
     audit(db, user, action, "proposed", month),
   );

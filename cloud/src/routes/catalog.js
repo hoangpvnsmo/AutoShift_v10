@@ -307,7 +307,28 @@ export async function catalogRoute(request, db, email, writeUser, json, env = { 
     if (windows) return json(await saveWindows(db, user, body));
     if (registration) return json(await registerDays(db, user, registration[1], body));
     if (board) {
-      const result = await readBoard(db, board[1], board[2]);
+      const screen = url.searchParams.get("view") ?? "";
+      check(!screen || (board[2] === "proposed" && ["registration","optimized","first","second","final"].includes(screen)));
+      const archiveId = url.searchParams.has("stage_id") ? Number(url.searchParams.get("stage_id")) : null;
+      const archiveStage = screen === "first" ? "PUBLISH_1" :
+        board[2] === "official" || ["second","final"].includes(screen) ? "PUBLISH_2" : null;
+      if (archiveId !== null) {
+        check(user.role === "admin", "Chỉ quản lý được xem bản thu hồi.",403);
+        check(archiveStage && Number.isSafeInteger(archiveId) && archiveId > 0);
+      }
+      const result = await readBoard(db, board[1], board[2], board[2], true,
+        archiveId && !screen ? "actual" : screen, archiveId);
+      if (archiveStage && user.role === "admin")
+        result.archives = (await db.prepare(`SELECT id,recalled_at FROM schedule_stages
+          WHERE month=? AND stage=? AND recalled_at IS NOT NULL ORDER BY id DESC`)
+          .bind(board[1],archiveStage).all()).results;
+      if (user.role !== "admin" && board[2] === "proposed") {
+        check(screen && !(screen === "first" && result.phase === "review"), "Bản lãnh đạo đang chỉnh sửa.",403);
+        if (result.checks) {
+          delete result.checks.previous;
+          delete result.checks.following;
+        }
+      }
       if (user.role !== "admin")
         for (const event of result.history) {
           delete event.exceptions;

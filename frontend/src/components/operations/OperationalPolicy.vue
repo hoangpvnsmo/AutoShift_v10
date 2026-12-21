@@ -5,7 +5,7 @@ import { notify, fail } from "../../state";
 import type { Policy, OpRules } from "../../types";
 defineProps<{managed?: boolean}>();
 const policy = ref<Policy>();
-const channels = { proposed: "Lịch dự kiến", official: "Lịch chính thức" };
+const channels = { proposed: "Lịch công bố", official: "Lịch thực tế" };
 const different = ref(false);
 let labels: Record<string, string>;
 let defaults: OpRules;
@@ -69,7 +69,7 @@ function reset() {
     <div class="op-pad">
       <p v-if="managed" class="form-hint">Định biên và gối ca lấy theo Cấu hình ca trực từng tháng.</p>
       <p v-else-if="different" class="inline-note">
-        Định biên hai lịch đang khác nhau. Các số bên dưới lấy từ lịch chính thức.
+        Định biên hai lịch đang khác nhau. Các số bên dưới lấy từ lịch thực tế.
         Khi lưu, các số này sẽ áp dụng cho cả hai lịch.
       </p>
       <div class="table-scroll">

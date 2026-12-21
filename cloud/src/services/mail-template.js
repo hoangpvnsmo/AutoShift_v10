@@ -32,14 +32,14 @@ export function renderSwap(event, link) {
     subject:
       "[NSMO] " +
       event.action +
-      " · Lịch trực chính thức " +
+      " · Lịch trực thực tế " +
       event.month +
       " · #" +
       event.event_id,
     body: [
       "Kính gửi anh/chị,",
       "",
-      "Lịch trực chính thức đã thay đổi như sau.",
+      "Lịch trực thực tế đã thay đổi như sau.",
       "",
       ...lines,
       "",
@@ -47,8 +47,8 @@ export function renderSwap(event, link) {
       "Thời gian: " + stamp,
       "",
       url
-        ? "Xem lịch chính thức: " + url
-        : "Vui lòng xem Lịch chính thức trên AutoShift.",
+        ? "Xem lịch thực tế: " + url
+        : "Vui lòng xem Lịch thực tế trên AutoShift.",
       "NSMO · Thông báo tự động",
     ].join("\r\n"),
   };
@@ -78,11 +78,11 @@ function swapHtml(rows, event, stamp, url) {
       style="max-width:620px;background:white;color:#253650;font:15px/1.6 Arial,sans-serif">
       <tr><td style="padding:22px">
         <h1 style="font-size:21px;color:#c62b24;margin:0;border-bottom:1px solid #dde5ed;padding-bottom:10px">THÔNG TIN ĐỔI LỊCH CA</h1>
-        <p>Lịch trực chính thức tháng <b>${escapeHtml(event.month.split("-").reverse().join("/"))}</b><br>
+        <p>Lịch trực thực tế tháng <b>${escapeHtml(event.month.split("-").reverse().join("/"))}</b><br>
         Người thực hiện &nbsp; ${escapeHtml(event.actor || "Chưa xác định")}<br>
         Thời gian &nbsp; ${escapeHtml(stamp)}</p>
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${cards}</table>
-        ${url ? `<p><a style="color:#084fab;font-weight:bold" href="${escapeHtml(url)}">Xem lịch trực chính thức</a></p>` : ""}
+        ${url ? `<p><a style="color:#084fab;font-weight:bold" href="${escapeHtml(url)}">Xem lịch trực thực tế</a></p>` : ""}
         <div style="color:#52647c;font-size:13px;margin-top:16px">NSMO · Thông báo tự động từ AutoShift</div>
       </td></tr>
     </table></body></html>`;

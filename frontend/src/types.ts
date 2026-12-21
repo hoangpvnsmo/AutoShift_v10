@@ -1,5 +1,6 @@
 export type Page =
   | "schedule"
+  | "publication"
   | "proposed"
   | "account"
   | "monthly"
@@ -56,6 +57,7 @@ export interface Registration {
 }
 export interface MonthState {
   operation_revision: number;
+  first_published: boolean;
   can_withdraw: boolean;
   current: number | null;
   source_job: number | null;
@@ -95,6 +97,7 @@ export interface MonthView {
   checks?: Checks;
   draft_ready: boolean;
   repair_job_id?: number | null;
+  registration_snapshot?: boolean;
   registrations_changed?: boolean;
   year: number;
   month: string;
@@ -274,6 +277,8 @@ export interface OpEvent {
   exceptions?: { day: string; shift: number; message: string; actor: string; reason: string; stamp: string }[];
 }
 export interface Board extends MonthView {
+  archives?: { id: number; recalled_at: string }[];
+  archiveId?: number | null;
   shift_hours?: import("./dates").ShiftHours;
   swappable: string[];
   alternatives: Record<string, Record<string, string>>;
@@ -281,6 +286,7 @@ export interface Board extends MonthView {
   abroad?: Record<string, boolean | null>;
   revision: number;
   epoch: number;
+  phase: "registration" | "review" | "swap" | "final";
   temporary: boolean;
   imported: boolean;
   published: boolean;
@@ -297,6 +303,7 @@ export interface Index {
   months: {
     month: string;
     live: boolean;
+    locked: boolean;
     opened: boolean;
     deadline: string | null;
     revision: number;

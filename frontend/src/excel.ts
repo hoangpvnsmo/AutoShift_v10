@@ -284,7 +284,10 @@ export async function writeSchedule(view: MonthView) {
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet(view.month, { views: [{ state: "frozen", xSplit: 2, ySplit: 2 }] });
   const { days, schedule } = view;
-  const title = sheet.addRow(["AutoShift · " + view.month + " · " + view.kind + " · " + view.status]);
+  const registered = view.kind === "registration"
+    ? new Map(view.registrations.map(r => [r.day + ":" + r.employee_id, r.code])) : null;
+  const label = registered ? "Đăng ký · Tổng công theo lịch nguồn" : view.kind + " · " + view.status;
+  const title = sheet.addRow(["AutoShift · " + view.month + " · " + label]);
   sheet.mergeCells(1, 1, 1, days.length + 7);
 
   const header = sheet.addRow([
@@ -306,7 +309,7 @@ export async function writeSchedule(view: MonthView) {
       p.id,
       p.name,
       ...days.map((d) => {
-        const v = schedule[d.date]?.[p.id];
+        const v = registered?.get(d.date + ":" + p.id) ?? schedule[d.date]?.[p.id];
         return !v || v === "OFF" ? null : /^[123]$/.test(v) ? Number(v) : v;
       }),
       stat?.basic_work,
@@ -364,16 +367,16 @@ export async function writeSchedule(view: MonthView) {
                 : color,
         );
         cell.font = { size: 12, color: { argb: "FF" + ink } };
-        if (person.role === "OTHER" || ["official", "proposed"].includes(view.kind)) cell.numFmt = "@";
+        if (person.role === "OTHER" || !["year", "repair"].includes(view.kind)) cell.numFmt = "@";
       } else if (c === 2) cell.fill = fill(color);
     }
   }
-  addChecks(
+  if (!registered) addChecks(
     sheet,
     view,
     people.filter((p) => p.role === "SHIFT" || p.role === "ADMIN"),
   );
-  if (view.kind === "proposed") {
+  if (registered || view.kind === "proposed") {
     const reg = book.addWorksheet("Tổng hợp đăng ký");
     reg.addRow(["ID", "Nhân viên", "Ngày", "Loại", "Nội dung", "Người đăng ký", "Cập nhật"]);
     for (const r of view.registrations)
@@ -472,7 +475,7 @@ export async function writeReport(report: import("./types").Report) {
       ];
     }),
   );
-  const scope = ["Lịch chính thức", report.period, report.group].filter(Boolean).join(" · ");
+  const scope = ["Lịch thực tế", report.period, report.group].filter(Boolean).join(" · ");
   const metrics = Object.keys(report.metrics);
   const rows = report.summary.map((r) => [r.name, ...metrics.map((k) => r[k])]);
   const summary = add("Tổng hợp CT ĐT", scope, ["Điều độ viên", ...Object.values(report.metrics)], rows);

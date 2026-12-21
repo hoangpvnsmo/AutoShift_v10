@@ -31,7 +31,7 @@ export async function monthView(db, month, query) {
       db.prepare("SELECT * FROM month_states WHERE month=?").bind(month),
       db
         .prepare(
-          "SELECT other_proposed,other_official,revision,current,source_job,rollback_json IS NOT NULL AS undo FROM operation_months WHERE month=?",
+          "SELECT (SELECT stage FROM schedule_stages WHERE id=active_stage_id) AS stage,other_proposed,other_official,revision,current,source_job,rollback_json IS NOT NULL AS undo FROM operation_months WHERE month=?",
         )
         .bind(month),
       db
@@ -45,7 +45,9 @@ export async function monthView(db, month, query) {
       db
         .prepare(
           `SELECT id,workflow,month,status,result_id,applied,source_generation,request_generation,
-      source_months_json,result_context_patch FROM jobs WHERE year=? AND
+      source_months_json,result_context_patch,
+      (SELECT metadata_json FROM schedule_stages WHERE job_id=jobs.id AND stage='REGISTRATION') AS snapshot
+      FROM jobs WHERE year=? AND
       (id=? OR id=(SELECT draft_job_id FROM month_states WHERE month=?))`,
         )
         .bind(year, selected, month),
@@ -63,7 +65,8 @@ export async function monthView(db, month, query) {
     operation_revision: op?.revision ?? 0,
     current: op?.current ?? null,
     source_job: op?.source_job ?? null,
-    can_withdraw: Boolean(op?.undo),
+    first_published: op?.stage === "PUBLISH_1",
+    can_withdraw: Boolean(op?.undo && op.stage !== "PUBLISH_1"),
   };
   const draft = jobs.results.find((j) => j.id === state.draft_job_id);
   const ready = Boolean(
@@ -74,7 +77,7 @@ export async function monthView(db, month, query) {
   );
   const job = selected
     ? jobs.results.find((j) => j.id === selected)
-    : view === "repair" || (view === "planning" && ready && !draft.applied)
+    : view === "repair" || (view === "planning" && (ready || draft?.applied))
       ? draft
       : null;
   if (selected)
@@ -84,16 +87,21 @@ export async function monthView(db, month, query) {
       "Không có phương án cho tháng này.",
     );
   const repair = job && isRepair(job.workflow);
-  let vid = state.visible_id ?? state.published_id ?? row.version_id;
+  const snapshot = repair && job.snapshot ? JSON.parse(job.snapshot) : null;
+  const directory = snapshot?.profiles ?? profiles.results;
+  let vid = view === "planning" ? state.published_id ?? row.version_id : state.visible_id ?? state.published_id ?? row.version_id;
   let kind = state.visible_kind,
     status = state.visible_status;
   let oldId = null;
   if (view === "year") {
-    vid = row.version_id;
+    vid = snapshot?.revision_id
+      ? await db.prepare("SELECT version_id FROM revision_months WHERE revision_id=? AND month=?")
+        .bind(snapshot.revision_id, month).first("version_id")
+      : row.version_id;
     kind = "year";
     status = "planned";
   }
-  if (job) {
+  if (job && view !== "year") {
     vid = repair
       ? job.result_id
       : await db
@@ -131,7 +139,7 @@ export async function monthView(db, month, query) {
     Object.assign(ctx, JSON.parse(job.result_context_patch));
   ctx.days = days.results.map((r) => r.day);
   const names = { ...ctx.employees };
-  for (const p of profiles.results) names[p.employee_id] = p.name;
+  for (const p of directory) names[p.employee_id] = p.name;
   const people = {};
   // Match the source version, including Repair snapshots and January boundaries.
   const prior = shiftDay(month + "-01", -1);
@@ -207,8 +215,8 @@ export async function monthView(db, month, query) {
     }
   }
   const employees = Object.values(people);
-  showOther({ employees, schedule, before }, profiles.results,
-    op?.current ? op.other_official : op?.other_proposed, ctx.holidays, ctx.staff);
+  const other = view === "year" ? "{}" : snapshot ? JSON.stringify(snapshot.other) : op?.current ? op.other_official : op?.other_proposed;
+  showOther({ employees, schedule, before }, directory, other, ctx.holidays, ctx.staff);
   return {
     year,
     month,
@@ -221,7 +229,8 @@ export async function monthView(db, month, query) {
     employees,
     schedule,
     before,
-    registrations: registrations.results,
+    registrations: snapshot?.registrations ?? registrations.results,
+    registration_snapshot: Boolean(snapshot),
     statistics: stats(schedule),
     before_statistics: repair ? stats(before) : [],
     statistics_warning: warning,

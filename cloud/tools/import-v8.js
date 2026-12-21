@@ -94,7 +94,7 @@ export async function importV8(source, db) {
         .map((c) => c.name)
         .filter(
           (c) =>
-            !["heartbeat_at", "actor_user_id", "input_status", "profile_revision", "display_order", "other_proposed", "other_official", "abroad"].includes(c),
+            !["active_stage_id", "stage_id", "heartbeat_at", "actor_user_id", "input_status", "profile_revision", "display_order", "other_proposed", "other_official", "abroad"].includes(c),
         );
       const columns = fields.join(",");
       const sql =
@@ -161,6 +161,14 @@ export async function importV8(source, db) {
       }
     }
     requireValid(counts.years > 0, "No years");
+    // A fresh import runs after migrations, so legacy publication pointers need mapping here too.
+    writes.push(
+      db.prepare(`INSERT INTO schedule_stages(month,stage,version_id,metadata_json)
+        SELECT month,'PUBLISH_2',coalesce(baseline,current),'{"legacy":true}' FROM operation_months
+        WHERE current IS NOT NULL`),
+      db.prepare(`UPDATE operation_months SET active_stage_id=(SELECT id FROM schedule_stages
+        WHERE month=operation_months.month AND stage='PUBLISH_2') WHERE current IS NOT NULL`),
+    );
     // Some older V8 years have names only in the solver context.
     writes.push(db.prepare(`INSERT INTO employees(employee_id,name)
       SELECT DISTINCT CAST(j.key AS INTEGER),j.value FROM years y,json_each(y.context_json,'$.employees') j

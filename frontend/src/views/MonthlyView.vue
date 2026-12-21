@@ -24,15 +24,23 @@ const results = computed(() =>
     (j) => j.month === state.month && j.status === "succeeded" && j.result_id,
   ),
 );
-const source = computed(() => !job.value);
+const panel = ref<"year" | "registration" | "repair">(state.resultJobId ? "repair" : "registration");
+const locked = computed(() => data.value?.state.current || data.value?.state.first_published);
+const displayed = computed(() => {
+  const row = data.value;
+  if (!row || panel.value === "repair") return row;
+  if (panel.value === "year") return { ...row, registrations: [] };
+  return { ...row, kind: "registration", schedule: row.before,
+    statistics: job.value ? row.before_statistics ?? [] : row.statistics };
+});
 
 let seq = 0;
 const syncFailed = ref(false);
-async function load(background = false) {
+async function load(background = false, selected?: number) {
   const n = ++seq;
-  const params = new URLSearchParams({ view: mode.value });
+  const params = new URLSearchParams({ view: panel.value === "year" ? "year" : mode.value });
   // Keep an open comparison intact even when a colleague edits a registration.
-  const requested = background ? job.value?.id : state.resultJobId;
+  const requested = selected ?? (background ? job.value?.id : state.resultJobId);
   if (requested && mode.value !== "latest")
     params.set("job_id", String(requested));
   try {
@@ -50,6 +58,8 @@ async function load(background = false) {
         true,
       );
     }
+    if (!background && !selected && mode.value === "planning" && panel.value !== "year")
+      panel.value = detail ? "repair" : "registration";
     data.value = row;
     job.value = detail;
     syncFailed.value = false;
@@ -62,20 +72,34 @@ async function load(background = false) {
     }
   }
 }
+function showPanel(next: typeof panel.value) {
+  const reload = panel.value === "year" || next === "year";
+  panel.value = next;
+  if (next === "repair" && !job.value) chooseView("repair");
+  else if (reload) {
+    data.value = undefined;
+    void load(false, job.value?.id);
+  }
+}
 function chooseView(next: "latest" | "repair") {
+  panel.value = next === "latest" ? "registration" : "repair";
   state.resultJobId = null;
   mode.value = next;
 }
 watch(
   () => state.month,
   () => {
+    panel.value = "registration";
     mode.value = "planning";
   },
 );
 watch(
   () => state.resultJobId,
   (id) => {
-    if (id) mode.value = "repair";
+    if (id) {
+      if (!data.value) panel.value = "repair";
+      mode.value = "repair";
+    }
   },
 );
 watch(
@@ -133,12 +157,12 @@ async function act() {
     });
     notify(
       action === "preview"
-        ? "Đã công bố tạm ở Lịch dự kiến."
+        ? "Đã chuyển lịch tối ưu sang Lịch công bố."
         : "Đã thu hồi và khôi phục nguồn tính toán.",
     );
     chooseView("latest");
     state.refresh++;
-    if (action === "preview") navigate("proposed");
+    if (action === "preview") navigate("publication");
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -185,7 +209,7 @@ async function startRepair() {
             syncFailed ||
             running ||
             !data?.version_id ||
-            !!data.state.current
+            !!locked
           "
         >
           Repair Tết
@@ -201,29 +225,21 @@ async function startRepair() {
             syncFailed ||
             running ||
             !data?.version_id ||
-            !!data.state.current
+            !!locked
           "
         >
           <Play :size="15" />Chạy repair
         </button>
       </div>
-      <template v-if="data">
+      <template v-if="data && displayed">
         <div class="panel-toolbar">
-          <button
-            :class="['button', { primary: source }]"
-            @click="chooseView('latest')"
-          >
-            Lịch nguồn
-          </button>
-          <button
-            :class="['button', { primary: !source }]"
-            @click="chooseView('repair')"
-            :disabled="!data.state.draft_job_id"
-          >
-            Kết quả Repair
-          </button>
+          <button :class="['button', { primary: panel === 'year' }]" @click="showPanel('year')">Kế hoạch năm gốc</button>
+          <button :class="['button', { primary: panel === 'registration' }]" @click="showPanel('registration')">Lịch đăng ký</button>
+          <button :class="['button', { primary: panel === 'repair' }]" :disabled="!data.state.draft_job_id && !job"
+            @click="showPanel('repair')">Lịch tối ưu</button>
+          <button v-if="job && panel === 'registration'" class="button" @click="chooseView('latest')">Đăng ký hiện tại</button>
           <select
-            v-if="!source && results.length"
+            v-if="job && results.length"
             aria-label="Chọn phương án Repair"
             :value="job?.id"
             @change="
@@ -239,21 +255,21 @@ async function startRepair() {
           <button
             class="button"
             :disabled="!data.version_id"
-            @click="downloadExcel(data).catch(fail)"
+            @click="downloadExcel(displayed).catch(fail)"
           >
             Xuất Excel
           </button>
           <span
-            v-if="job || data.registrations.length"
+            v-if="panel !== 'year' && (job || data.registrations.length)"
             class="muted repair-key"
           >
             {{
-              job
+              panel === "repair"
                 ? "Trên · trước Repair / Dưới · sau Repair"
                 : "Trên · lịch nguồn / Dưới · đăng ký"
             }}
           </span>
-          <template v-if="!data.state.current">
+          <template v-if="!locked">
             <button
               v-if="data.state.can_withdraw"
               class="button danger push-right"
@@ -262,10 +278,10 @@ async function startRepair() {
                 confirm = 'withdraw';
               "
             >
-              <RotateCcw :size="15" />Thu hồi công bố tạm
+              <RotateCcw :size="15" />Bỏ chọn lịch tối ưu
             </button>
             <button
-              v-if="job && !job.applied"
+              v-if="panel === 'repair' && job && !job.applied"
               :disabled="data.registrations_changed || syncFailed"
               class="button primary"
               @click="
@@ -273,12 +289,12 @@ async function startRepair() {
                 confirm = 'preview';
               "
             >
-              <Send :size="15" />Công bố tạm
+              <Send :size="15" />Chọn lịch tối ưu
             </button>
           </template>
         </div>
-        <div v-if="data.state.current" class="inline-note">
-          Tháng đã công bố chính thức. Thu hồi tại Lịch dự kiến nếu cần lập lại.
+        <div v-if="locked" class="inline-note">
+          Tháng đã công bố. Thu hồi tại Lịch công bố nếu cần lập lại.
         </div>
         <div v-else-if="data.state.published_id" class="inline-note">
           Đã chọn Repair
@@ -297,29 +313,29 @@ async function startRepair() {
           class="inline-note warning-note"
           role="status"
         >
-          Đăng ký đã thay đổi. Chạy lại Repair trước khi công bố tạm.
+          Đăng ký đã thay đổi. Chạy lại Repair trước khi chọn lịch tối ưu.
           <button v-if="job" class="button" @click="chooseView('latest')">
             Xem đăng ký mới
           </button>
         </div>
-        <ObjectiveReport v-if="job?.report" :report="job.report" />
+        <ObjectiveReport v-if="panel === 'repair' && job?.report" :report="job.report" />
         <div v-if="data.statistics_warning" class="inline-note warning-note">
           {{ data.statistics_warning }}
         </div>
-        <RepairRegistrations :data="data" :result="!!job" />
+        <RepairRegistrations :data="displayed" :result="panel === 'repair'" />
       </template>
     </div>
     <Modal
       v-if="confirm"
-      :title="confirm === 'preview' ? 'Công bố tạm' : 'Thu hồi công bố tạm'"
+      :title="confirm === 'preview' ? 'Chọn lịch tối ưu' : 'Bỏ chọn lịch tối ưu'"
       @close="confirm = null"
     >
       <p v-if="confirm === 'preview'">
         Dùng phương án #{{ job?.id }} làm nguồn tính toán, đóng đăng ký và
-        chuyển bản sao sang Lịch dự kiến?
+        mở bản lãnh đạo ở Lịch công bố?
       </p>
       <p v-else>
-        Khôi phục lịch tính toán trước lần công bố tạm. Các thay đổi dự kiến và
+        Khôi phục lịch tính toán trước lần chọn lịch tối ưu. Các thay đổi dự kiến và
         file lãnh đạo vẫn còn trong lịch sử.
       </p>
       <p class="error-message" v-if="error">{{ error }}</p>

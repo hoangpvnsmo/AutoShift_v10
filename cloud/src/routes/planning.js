@@ -21,7 +21,7 @@ export async function planningRoute(request, env, identity, writeUser, json, onO
   const edit = path.match(
     /^\/api\/operations\/(\d{4}-(?:0[1-9]|1[0-2]))\/(import|(?:official|proposed)\/edit)$/,
   );
-  const publish = path.match(/^\/api\/operations\/(\d{4}-(?:0[1-9]|1[0-2]))\/(publish|recall)$/);
+  const publish = path.match(/^\/api\/operations\/(\d{4}-(?:0[1-9]|1[0-2]))\/(publish-first|publish|recall-first|recall)$/);
   const snapshot = path.match(/^\/api\/years\/(\d{4})\/snapshot(\/verify)?$/);
   if (!time && !start && !job && !month && !next && !solver && !publish && !edit && !file && !snapshot) return null;
   const db = env.DB;

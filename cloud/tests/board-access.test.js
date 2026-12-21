@@ -1,3 +1,4 @@
+import { publishFirst } from "./isolated-site.js";
 import { displayNames } from "../src/auth/users.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -38,7 +39,7 @@ test("Official employee edits require a linked account and respect checks withou
     db.prepare("INSERT INTO operation_requests(month,channel,revision,actor,stamp,changes,waiting) VALUES(?,'proposed',0,'test','test','[]','[2]')").bind(month),
   ]);
   await admin(path + "/publish", {
-    revision: (await admin(path + "/proposed")).revision,
+    revision: await publishFirst(admin, path, (await admin(path + "/proposed")).revision),
     accept: true,
   });
   const pairs = [
@@ -98,15 +99,44 @@ test("Official employee edits require a linked account and respect checks withou
   assert.equal(after.changed[day + ":2"].actor, linked.name);
   assert.equal((await db.prepare("SELECT actor FROM operation_events ORDER BY id DESC LIMIT 1").first()).actor, "linked");
   const revision = updated.revision;
+  const screen = name => employee(path + "/proposed?view=" + name);
+  const final = await screen("final");
+  assert.equal(final.version_id,initial.version_id);
+  assert.deepEqual(final.schedule,initial.schedule);
+  assert.deepEqual(final.changed,{});
+  assert.equal((await screen("second")).version_id,final.version_id);
   assert.ok(!Object.hasOwn(updated, "pending"));
   assert.ok(!Object.hasOwn(updated, "confirm"));
   assert.equal((await db.prepare("SELECT count(*) AS n FROM operation_requests").first()).n, 1);
+  await admin(path + "/recall", { revision, keep:false });
+  const archived = (await board()).archives[0].id;
+  const archivedPath = path + "/official?stage_id=" + archived;
+  await employee(archivedPath,undefined,403);
+  assert.deepEqual((await admin(archivedPath)).schedule,updated.schedule);
+  assert.deepEqual((await admin(path + "/proposed?view=final&stage_id=" + archived)).schedule,initial.schedule);
+  await admin(path + "/proposed?view=first&stage_id=" + archived,undefined,404);
+  const free = await screen("second");
+  assert.equal(free.phase,"swap");
+  assert.deepEqual(free.schedule,initial.schedule);
+  assert.equal((await screen("final")).version_id,null);
+  await employee(path + "/proposed/edit", {revision:free.revision,cells},403);
+  await admin(path + "/import", {revision:free.revision,month,schedule},409);
+  await employee(path + "/proposed/edit", {revision:free.revision,pairs,accept:true});
+  const swapped = await screen("second");
+  assert.equal(swapped.schedule[day][2],"3");
+  assert.equal(swapped.changed[day+":2"].old,"2");
+  assert.deepEqual((await screen("first")).schedule,initial.schedule);
+  await admin(path + "/publish",{revision:swapped.revision,accept:true});
+  assert.deepEqual((await screen("second")).schedule,swapped.schedule);
+  assert.deepEqual((await screen("final")).schedule,swapped.schedule);
+  assert.deepEqual((await screen("final")).changed,{});
+  assert.deepEqual((await board()).schedule,swapped.schedule);
   await db
     .prepare("UPDATE users SET role='viewer' WHERE username='linked'")
     .run();
   await (
     await client("employee")
-  )(edit, { revision, pairs }, 403);
+  )(edit, { revision:(await board()).revision, pairs }, 403);
 });
 
 test("Response names resolve account IDs and hide unknown IDs", async () => {

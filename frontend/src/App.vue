@@ -12,6 +12,7 @@ import {
   ClipboardCheck,
   CalendarDays,
   CalendarClock,
+  Send,
   UserRound,
   CalendarRange,
   CheckCircle2,
@@ -43,6 +44,7 @@ const views = {
   schedule: defineAsyncComponent(
     () => import("./views/OfficialScheduleView.vue"),
   ),
+  publication: defineAsyncComponent(() => import("./components/operations/CalendarBoard.vue")),
   proposed: defineAsyncComponent(
     () => import("./views/ProposedScheduleView.vue"),
   ),
@@ -57,8 +59,9 @@ const views = {
   history: defineAsyncComponent(() => import("./views/HistoryView.vue")),
 };
 const navigation = [
-  { id: "schedule" as Page, label: "Lịch chính thức", icon: CalendarDays },
-  { id: "proposed" as Page, label: "Lịch dự kiến", icon: CalendarClock },
+  { id: "schedule" as Page, label: "Lịch thực tế", icon: CalendarDays },
+  { id: "publication" as Page, label: "Lịch công bố", icon: Send },
+  { id: "proposed" as Page, label: "Lịch đăng ký", icon: CalendarClock },
   {
     id: "monthly" as Page,
     label: "Kế hoạch tháng",

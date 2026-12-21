@@ -12,10 +12,14 @@ const months = Array.from(
   { length: 12 },
   (_, n) => state.year + "-" + String(n + 1).padStart(2, "0"),
 );
-const selected = ref<string[]>(item(state.month)?.live ? [] : [state.month]),
+const selected = ref<string[]>(blocked(state.month) ? [] : [state.month]),
   deadline = ref(""),
   error = ref(""),
   busy = ref(false);
+function blocked(month: string) {
+  const row = item(month);
+  return !!(row?.live || row?.locked);
+}
 function item(month: string) {
   return props.index.months.find((m) => m.month === month);
 }
@@ -43,12 +47,12 @@ async function save(opened: boolean) {
         <label v-for="month in months" :key="month" class="checkbox-line"
           ><input
             type="checkbox"
-            :disabled="item(month)?.live"
+            :disabled="blocked(month)"
             v-model="selected"
             :value="month"
           />{{ month }} ·
           {{
-            item(month)?.live
+            blocked(month)
               ? "Đã công bố"
               : item(month)?.opened
                 ? "Đang mở"

@@ -1,3 +1,4 @@
+import { publishFirst } from "./isolated-site.js";
 import test from "node:test";
 import { showOther } from "../src/repositories/other.js";
 import assert from "node:assert/strict";
@@ -57,6 +58,10 @@ test("XLSX → preview → scoped exception → publication and recheck after ed
   const file = async (b) => new File([await writeSchedule(b)], "roster.xlsx");
   const read = (f) => readSchedule(f, month, board.schedule);
   const original = await file(board);
+  const registration = await file({ ...board, kind:"registration",
+    registrations:[{ day:first, employee_id:4, code:"BKD", note:"", updated_at:"", updated_by:"Test" }] });
+  assert.equal((await read(registration))[first][4],"BKD");
+  assert.equal(board.schedule[first][4],"OFF");
   assert.deepEqual(await read(original), schedule);
   await assert.rejects(readSchedule(original, "2027-04", schedule));
   await assert.rejects(read(new File(["bad"], "test.xlsx")));
@@ -100,7 +105,10 @@ test("XLSX → preview → scoped exception → publication and recheck after ed
   assert.deepEqual(Buffer.from(await download.arrayBuffer()), Buffer.from(await source.arrayBuffer()));
   await employee(path + "/files/" + pending.history[0].id, undefined, 403, "GET");
   assert.equal(pending.history[0].exceptions[0].reason, approved.reason);
-  const publish = { revision: pending.revision, preview: true };
+  const publish = { revision: await publishFirst(api, path, pending.revision), preview: true };
+  const leadership = await api(path + "/proposed?view=first");
+  assert.deepEqual(leadership.schedule, imported);
+  assert.ok(leadership.checks.issues.some(i => i.approved));
   const checks = await api(path + "/publish", publish);
   assert.ok(checks.issues.some((i) => i.approved));
   await api(path + "/publish", { ...publish, preview: false, accept: true });
@@ -430,7 +438,7 @@ test("OTHER calendar survives Excel, publication and edits outside shift version
   assert.deepEqual((await api(path + "/import", { ...payload, preview: true })).checks, original.checks);
   await api(path + "/import", payload);
   const proposal = await api(path + "/proposed");
-  await api(path + "/publish", { revision: proposal.revision, accept: true });
+  await api(path + "/publish", { revision: await publishFirst(api, path, proposal.revision), accept: true });
   const live = await api(path + "/official");
   assert.equal(live.schedule[day][88], "CT");
   assert.equal(live.schedule["2027-03-02"][88], "P");

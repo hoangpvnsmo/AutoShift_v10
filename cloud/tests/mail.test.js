@@ -1,3 +1,4 @@
+import { publishFirst } from "./isolated-site.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { isolatedSite } from "./isolated-site.js";
@@ -138,7 +139,7 @@ test("Gmail: official swaps, permission, snapshots, lease, retries and pause", a
   await swap("proposed");
   const { revision, changed } = await admin(path + "/proposed");
   assert.equal(changed[month + "-15:2"].actor, "Test");
-  await admin(path + "/publish", { revision, accept: true });
+  await admin(path + "/publish", { revision: await publishFirst(admin, path, revision), accept: true });
   await swap("official", true);
   assert.deepEqual(await history(), []);
   await swap("official");

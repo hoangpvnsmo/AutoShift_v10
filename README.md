@@ -548,3 +548,45 @@ V8 đánh dấu gián đoạn khi API khởi động lại. V10 dùng tín hiệ
 - Kết quả local 89/89 backend, 12/12 Vue, 10/10 Python, 1/1 tích hợp Worker và OR-Tools. Annual SEED_READY, Year Balance, Replan và Repair VALIDATED, Repair Tết RESIDUAL_REMAINS. JSON khôi phục đạt. Build đạt, còn cảnh báo gói lớn hơn 500 kB.
 - Nghiệm thu local bằng bài test Solver heartbeat trong attendance.test.js. Bài test chỉnh mốc giả lập, gọi trực tiếp scheduled, kiểm tra probe, trạng thái sau 10 và 15 phút, nhật ký, kết quả muộn, nhận việc kế tiếp và kế hoạch truy vấn hai index. Chưa thử cron thật trên Cloudflare.
 - Khi được phép triển khai, chờ hàng đợi trống, áp dụng migration trước Worker, kiểm tra cron mỗi phút và mở lại Solver mới. Không cần migration nếu chỉ xem mã nguồn.
+
+## Mốc lịch — nghiệm thu phần 1 trên local
+
+Đã đối chiếu autoshift_web/operations/planning.py và deltas.py của V8 với luồng đăng ký, Repair, công bố và thu hồi V10. Dữ liệu đăng ký trực tiếp thay đổi khi người dùng sửa hoặc hủy, nên không thể dùng danh sách mới nhất để giải thích một kết quả cũ.
+
+- cloud/migrations/0016_schedule_stages.sql thêm schedule_stages, operation_months.active_stage_id và operation_events.stage_id. Mỗi mốc tham chiếu month_versions. Mỗi tháng có tối đa một bản cuối chưa thu hồi. Migration chỉ ánh xạ kết quả Repair thành công và bản chính thức đang có, đánh dấu legacy. Không dựng lại lịch lãnh đạo hoặc danh sách đăng ký chưa lưu. cloud/tools/import-v8.js loại các cột mới khỏi truy vấn nguồn V8.
+- cloud/src/repositories/solver.js lưu tạm đầu vào trong jobs.request_json ở Worker khi nhận Repair hoặc Repair Tết. Không gửi phần ghi chú và hồ sơ bổ sung này sang Python. Khi kiểm định đạt và dữ liệu còn hợp lệ, cùng giao dịch lưu kết quả sẽ chốt REGISTRATION và REPAIR. Không đổi thuật toán. month-view.js chọn đăng ký và hồ sơ theo lần chạy. frontend/src/types.ts và frontend/src/components/operations/RepairRegistrations.vue phân biệt bản đã lưu với đăng ký hiện tại.
+- Trong cloud/src/repositories, plans.js cập nhật mốc khi công bố tạm và thu hồi. board-edit.js gắn sự kiện với mốc đang dùng. publication.js lưu bản cuối theo quy trình một lần hiện tại (PUBLISH_2 có cờ single_step), ghi chú, nước ngoài, nhóm Khác, vi phạm và phần thay đổi lúc thu hồi. Không tạo PUBLISH_1 giả.
+- cloud/tests/v8-db.test.js thử nâng cấp dữ liệu cũ. cloud/tests/solver-pipeline.js thử hai lần Repair cùng tháng, đăng ký thay đổi, tác vụ lỗi, công bố, sửa nhóm Khác và thu hồi. Backend npm.cmd test 90 PASS, 0 FAIL. npm.cmd run test:solver 1 PASS, 0 FAIL. Frontend node --test tests/dates.test.mjs 12 PASS, 0 FAIL. Build đạt, Vite cảnh báo gói vượt 500 kB. Repair Tết còn RESIDUAL_REMAINS trên dữ liệu thử.
+- Nghiệm thu trên D1 thử đã áp dụng 0016. Chạy Repair khi một người đăng ký BKĐ, đổi đăng ký sang ĐT rồi chạy lại. Trong Kế hoạch tháng mở từng kết quả theo mã lần chạy. Bản trước vẫn phải ghi BKĐ, bản sau ghi ĐT. Thử công bố, sửa ô rồi thu hồi và kiểm tra lịch sử. Không chạy migration khi có tác vụ đang xử lý.
+- Giới hạn của phần 1: chưa mở giao diện hai lần công bố hoặc quyền đổi ca mới. File JSON lịch năm vẫn chỉ khôi phục lịch nền và ngữ cảnh, chưa phải bản sao lưu các mốc nghiệp vụ. Không dùng file này thay bản sao lưu D1. Chưa triển khai remote. Sau nghiệm thu sẽ tiếp tục Kế hoạch tháng và Lịch đăng ký.
+
+## Mốc lịch — giai đoạn 2 đến 4 trên V10 local
+
+Phần này thay thế mô tả công bố một bước ở giai đoạn 1. Giữ nguyên Solver V8 và cách tính công. Đã đối chiếu luồng đăng ký, ghi thay đổi theo ô và thu hồi với planning.py và deltas.py của V8.
+
+### Cách sử dụng và nghiệm thu
+
+1. Trong Lịch đăng ký, mở một tháng thử, đăng ký BKĐ và một ngày CT nước ngoài. Chạy Repair tại Kế hoạch tháng. Ba mục cho phép xem lịch năm gốc, đăng ký tại thời điểm chạy và kết quả tối ưu theo từng mã tác vụ. Đổi CT thành ĐT rồi so sánh với Đăng ký hiện tại. Tệp Excel đăng ký hiển thị mã đã đăng ký và trang chi tiết, tổng công vẫn theo lịch nguồn.
+2. Chọn lịch tối ưu hợp lệ. Mở Lịch công bố → Lịch công bố lần 1, sửa ô hoặc nhập Excel bằng tài khoản quản lý. Đối chiếu với Lịch tối ưu. Bản tối ưu giữ nguyên. Nhân viên chưa đọc được bản lãnh đạo đang sửa.
+3. Công bố lần 1 để khóa bản lãnh đạo và mở Lịch công bố lần 2. Nhân viên có liên kết nhân sự trong lịch được đổi ca kể cả giữa hai người khác từ hôm nay, theo quy tắc vận hành. Không sửa ô tùy ý ở bước này. Kiểm tra lịch lần 1 chưa đổi và không gửi thư cho lần đổi tự do.
+4. Công bố lần 2 tự chuyển sang Lịch chính thức. Lần 2 đánh dấu khác biệt với lần 1. Lịch chính thức xem cùng phiên bản, không tô thay đổi. Thử sửa ô và đổi ca ở Lịch thực tế, kiểm tra bản chốt vẫn nguyên. Chấm công, CT–ĐT, thông báo đổi ca và phần thực tế của thống kê đọc kênh official. Dự báo dùng lịch thực tế nếu đã chốt, kế đến lịch đang đổi sau lần 1, Repair đã chọn, rồi lịch năm. Giữ cách đọc dự kiến cũ cho dữ liệu chưa có mốc.
+5. Thu hồi lần 2 ở Lịch chính thức để trở lại bước đổi tự do. Thu hồi lần 1 ở mục lần 2 để trở về bản lãnh đạo. Thử cả giữ thay đổi và khôi phục lúc công bố. Quản lý có thể chọn bản đã thu hồi theo thời gian ở từng mục, kể cả Lịch thực tế. Các bản này chỉ để xem và xuất Excel.
+
+### Dữ liệu và mã nguồn
+
+- Migration cloud/migrations/0016_schedule_stages.sql dùng chung cho cả bốn giai đoạn. Một bảng schedule_stages liên kết REGISTRATION → REPAIR → PUBLISH_1 → PUBLISH_2. month_versions lưu nội dung theo tháng và hàm băm. operation_months.active_stage_id trỏ tới mốc hiện hành. operation_events.stage_id và channel phân biệt chỉnh sửa bản lãnh đạo, đổi tự do và trực thực tế. Lịch thực tế dùng phần thay đổi trên bản chốt. Không nhân đôi nội dung lần 2 cho tab chính thức.
+- Trong cloud/src/repositories, solver.js và month-view.js giữ đầu vào theo lần chạy. plans.js, registrations.js, board-edit.js, publication.js và boards.js xử lý chọn bản, khóa, quyền đổi ca, lịch sử và thu hồi. year-data.js chọn nguồn dự báo. routes/catalog.js và routes/planning.js kiểm soát đọc, ghi. services/mail-template.js đổi tên lịch trong thư. cloud/tools/import-v8.js ánh xạ bản chính thức khi nhập V8 vào D1 mới.
+- Trong frontend/src, App.vue, state.ts, types.ts và views/ProposedScheduleView.vue tách điều hướng. views/MonthlyView.vue và components/operations/{CalendarBoard,RepairRegistrations,WindowsDialog}.vue dùng lại bảng lịch và hộp thoại. excel.ts xuất theo mục đang xem. dates.ts, views/{ReportsView,AttendanceView}.vue, components/{EventManager,MailSettings,WorkTracking}.vue và components/operations/OperationalPolicy.vue đồng bộ tên lịch.
+- Kiểm thử tại cloud/tests/{isolated-site,board-access.test,excel.test,mail.test,work-events.test,solver-pipeline,v8-db.test}.js và frontend/tests/{planning,dates.test}.mjs.
+
+### Sao lưu và giới hạn
+
+JSON kiểm định năm vẫn chỉ dùng cho kế hoạch và ngữ cảnh. Muốn chuyển cả lịch sử cần sao lưu CSDL. Đã kiểm tra riêng với dữ liệu giả lập, xuất D1 local bằng Wrangler thành hai tệp SQL với --no-data và --no-schema. Nạp cấu trúc trước rồi dữ liệu vào D1 local trống. PRAGMA foreign_key_check trả 0 lỗi, đủ 4 mốc và tệp nhị phân mẫu của sự kiện. Thử nhập tệp gộp vào SQLite gặp lỗi tham chiếu bảng chưa tạo. Chưa kiểm tra phục hồi toàn bộ dữ liệu thật. Không dùng tệp thử để thay dữ liệu vận hành.
+
+Mốc cũ thiếu đầu vào hoặc chưa từng có lần 1 không thể khôi phục chính xác từ lịch cuối. Cảnh báo và chỉ tiêu trên lịch cũ được tính lại theo cấu hình đang có. Chưa nghiệm thu trực quan trên trình duyệt và Excel desktop. Trước khi triển khai cần sao lưu, đợi hàng đợi trống, áp dụng 0016 trước Worker và kiểm tra lại một tháng cũ. Chưa thao tác remote.
+
+### Kết quả cuối trên local
+
+- Backend npm.cmd test -- --test-concurrency=3 đạt 90/90, 0 FAIL. Đã sửa hồi quy chọn nhầm nguồn ở API V8 cũ và chạy lại nguyên bộ.
+- npm.cmd run test:solver đạt 1/1, 0 FAIL. Annual SEED_READY, Year Balance, Replan và hai lần Repair VALIDATED, Repair Tết RESIDUAL_REMAINS. JSON kế hoạch xuất và nhập lại đạt.
+- Frontend node --test tests/dates.test.mjs đạt 13/13, 0 FAIL, bao gồm kiểm tra chuyển ba mục kế hoạch và xuất đúng nguồn. npm.cmd run test:accounts đạt. npm.cmd run build đạt, cảnh báo ExcelJS 936,76 kB sau minify. git diff --check đạt.

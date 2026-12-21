@@ -1,3 +1,4 @@
+import { publishFirst } from "./isolated-site.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -193,6 +194,14 @@ test(
       revision:(await api(path)).state.operation_revision,
     });
     const repair = await run("repair", { month });
+    const stages = () => db.prepare(`SELECT id,stage,source_id,version_id,recalled_at
+      FROM schedule_stages WHERE month=? ORDER BY id`).bind(month).all().then(r => r.results);
+    const [input, output] = await stages();
+    assert.equal(input.stage,"REGISTRATION");
+    assert.equal(input.version_id,before.version_id);
+    assert.equal(output.source_id,input.id);
+    assert.equal(output.version_id,repair.preview.version_id);
+    assert.equal(repair.preview.registration_snapshot,true);
     assert.equal(repair.preview.schedule[day][88], "T");
     assert.equal(repair.preview.schedule[day][id], "BKD");
     assert.equal((await api(path)).schedule[day][id], "OFF");
@@ -208,17 +217,33 @@ test(
       {},
     );
     const ops = "/operations/" + month;
+    const screen = name => api(ops + "/proposed?view=" + name);
+    assert.deepEqual((await screen("optimized")).schedule,repair.preview.schedule);
+    assert.equal((await screen("registration")).registrations.find(r => r.employee_id === id).code,"BKD");
+    assert.equal((await api(path + "?view=year&job_id=" + repair.id)).schedule[day][id],"OFF");
+    await employee(ops + "/proposed?view=first",undefined,403);
     const publish = {
       revision: (await api(path)).state.operation_revision,
       preview: true,
       accept: false,
     };
     await employee(ops + "/publish", publish, 403);
+    await api(ops + "/publish", publish, 409);
+    publish.revision = await publishFirst(api, ops, publish.revision);
+    await api("/jobs", { workflow: "repair", month, year }, 409);
+    await api(path + "/registrations", {day, employee_id:id, code:"DELETE", revision:publish.revision},409);
+    assert.equal((await screen("first")).abroad[day + ":" + abroadId],true);
+    const firstStage = (await stages()).at(-1);
+    assert.equal(firstStage.source_id,output.id);
     const checks = await api(ops + "/publish", publish);
     assert.ok(!checks.issues.some((i) => i.level === "block"));
     assert.deepEqual((await api(ops + "/official")).schedule, {});
     await api(ops + "/publish", { ...publish, preview: false, accept: true });
     const official = await api(ops + "/official");
+    const published = (await stages()).at(-1);
+    assert.equal(published.stage,"PUBLISH_2");
+    assert.equal(published.source_id,firstStage.id);
+    assert.equal(published.version_id,official.version_id);
     assert.equal(official.schedule[day][id], "BKD");
     assert.equal(official.schedule[day][abroadId],"CT");
     assert.equal(official.abroad[day+":"+abroadId],true);
@@ -228,6 +253,11 @@ test(
       revision: official.revision, accept: true, cells: [{day,employee_id:88,code:"1,3"}],
     });
     const training = await api(ops + "/official");
+    assert.equal((await screen("final")).schedule[day][88],"T");
+    assert.equal((await screen("second")).version_id,published.version_id);
+    assert.equal((await screen("final")).version_id,published.version_id);
+    assert.equal(await db.prepare("SELECT stage_id FROM operation_events WHERE month=? ORDER BY id DESC LIMIT 1")
+      .bind(month).first("stage_id"),published.id);
     assert.deepEqual(training.checks, official.checks);
     const trainingMonth = await api(path);
     assert.equal(trainingMonth.schedule[day][88],"1,3");
@@ -239,6 +269,16 @@ test(
     const annual = (await api("/years/2027/reports")).annual.find(p=>p.employee_id===88);
     assert.equal(annual.basic_work,report.annual.find(p=>p.employee_id===88).basic_work+1);
     await api(ops + "/recall", { revision: training.revision, keep: true });
+    assert.ok((await stages()).at(-1).recalled_at);
+    const frozen = JSON.parse(await db.prepare("SELECT metadata_json FROM schedule_stages WHERE id=?")
+      .bind(published.id).first("metadata_json"));
+    assert.equal(frozen.abroad[day + ":" + abroadId],true);
+    assert.equal(frozen.notes[day + ":" + abroadId],"Training");
+    assert.equal(frozen.at_recall.other[day + ":88"].code,"1,3");
+    assert.equal((await api(ops + "/proposed?view=second")).phase, "swap");
+    await api(ops + "/recall-first", {revision:(await api(ops + "/proposed")).revision,keep:true});
+    assert.equal(await db.prepare("SELECT active_stage_id FROM operation_months WHERE month=?")
+      .bind(month).first("active_stage_id"),output.id);
     await api(path + "/action", {
       action: "withdraw",
       revision: (await api(path)).state.operation_revision,
@@ -255,7 +295,18 @@ test(
     });
     await solver("/solver/claim", {}, 409);
     assert.equal((await api("/jobs/" + stale.id)).status, "failed");
+    assert.equal((await stages()).length,4);
+    const historical = await api(path + "?job_id=" + repair.id);
+    assert.equal(historical.registrations.find(r => r.employee_id === id).code,"BKD");
+    assert.equal(historical.registrations.find(r => r.employee_id === abroadId).abroad,1);
+    assert.equal((await api(path)).registrations.find(r => r.employee_id === id).code,"DT");
     assert.equal((await api(path)).schedule[day][id], "OFF");
+    const rerun = await run("repair", {month});
+    assert.equal(rerun.preview.registrations.find(r => r.employee_id === id).code,"DT");
+    assert.deepEqual((await api(path + "?job_id=" + repair.id)).registrations,historical.registrations);
+    const chain = await stages();
+    assert.equal(chain.length,6);
+    assert.equal(chain[5].source_id,chain[4].id);
     const snapshot = "/years/2027/snapshot";
     await employee(snapshot, undefined, 403);
     await api(snapshot, undefined, 409);

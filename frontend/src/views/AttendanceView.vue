@@ -207,7 +207,7 @@ const unknown = computed(() =>
             :disabled="busy || !dates.length || !event.trim() || !(hours > 0 && hours <= 24)"
             @click="run(collect)"
           >
-            Lấy lịch chính thức
+            Lấy lịch thực tế
           </button></template
         >
         <button
@@ -346,7 +346,7 @@ const unknown = computed(() =>
             ? "Đang tải…"
             : tab
               ? "Chọn đợt lễ và ngày trực trong Cấu hình."
-              : "Chọn tháng đã công bố lịch chính thức."
+              : "Chọn tháng đã công bố lịch thực tế."
         }}
       </div>
     </div>

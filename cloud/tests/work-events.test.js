@@ -1,3 +1,4 @@
+import { publishFirst } from "./isolated-site.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { isolatedSite } from "./isolated-site.js";
@@ -125,7 +126,7 @@ test("scope survives import, publish, recall, undo; confirmed links follow live 
   board = await api(path + channel);
   assert.equal(board.abroad[day + ":4"], true);
   assert.equal((await api(endpoint)).events.length, 0);
-  await api(path + "/publish", { revision: board.revision, accept: true });
+  await api(path + "/publish", { revision: await publishFirst(api, path, board.revision), accept: true });
   channel = "/official";
   board = await api(path + channel);
   let data = await api(endpoint);

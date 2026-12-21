@@ -19,10 +19,12 @@ export async function editBoard(db, user, month, channel, body, onOfficialSwap) 
     409,
   );
   const board = await readBoard(db, month, channel);
+  if (proposed && board.phase === "swap")
+    check(!body.schedule, "Thu hồi lần 1 trước khi nhập Excel.", 409);
   check(
     admin || (
       user.role === "employee" && user.employee_id &&
-      (proposed ? board.demo : board.employees.some(p => p.id === user.employee_id))
+      (!proposed || board.phase === "swap") && board.employees.some(p => p.id === user.employee_id)
     ),
     "Chưa xác minh liên kết nhân sự.",
     403,
@@ -54,12 +56,6 @@ export async function editBoard(db, user, month, channel, body, onOfficialSwap) 
     403,
   );
   const result = prepareChanges(board, body, notes, admin);
-  if (!admin && proposed)
-    check(
-      result.changes.some((c) => c.employee_id === user.employee_id),
-      "Chỉ được đề nghị đổi ca của mình.",
-      403,
-    );
   if (!admin)
     check(
       result.changes.every((c) => c.day >= board.today),
@@ -156,8 +152,8 @@ export async function editBoard(db, user, month, channel, body, onOfficialSwap) 
   writes.push(
     db
       .prepare(
-        `INSERT INTO operation_events(month,channel,epoch,action,actor,stamp,before_id,after_id,changes,filename,file_data)
-    SELECT month,?,epoch,?,?,?, ?,${proposed ? "proposal" : "current"},?,?,? FROM operation_months WHERE month=?`,
+        `INSERT INTO operation_events(month,channel,epoch,action,actor,stamp,before_id,after_id,changes,filename,file_data,stage_id)
+    SELECT month,?,epoch,?,?,?, ?,${proposed ? "proposal" : "current"},?,?,?,active_stage_id FROM operation_months WHERE month=?`,
       )
       .bind(channel, action, user.username, stamp, board.version_id, details, filename, bytes, month),
     ...(notify ? [queueSwap(db, month, changes)] : []),

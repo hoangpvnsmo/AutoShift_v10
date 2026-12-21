@@ -33,7 +33,7 @@ const form = reactive({
 });
 const participants = ref<Record<string, { start: string; end: string }>>({});
 const names = computed(() => new Map(props.data.people.map((p) => [p.key, personLabel(p)])));
-const sources = { manual: "Thủ công", official: "Lịch chính thức", mixed: "Kết hợp" };
+const sources = { manual: "Thủ công", official: "Lịch thực tế", mixed: "Kết hợp" };
 const years = computed(() =>
   [
     ...new Set(

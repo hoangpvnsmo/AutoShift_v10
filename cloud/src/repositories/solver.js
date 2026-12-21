@@ -1,5 +1,6 @@
 import { pendingKey, replanInputs } from "./shifts.js";
 import { checkAnnualInputs } from "../services/shifts.js";
+import { otherRole } from "./other.js";
 import { finishAttendance } from "./attendance.js";
 import { check, readConfigs } from "../services/catalog.js";
 import { isValidYear, standardDays } from "../services/years.js";
@@ -64,6 +65,9 @@ export async function submit(db, user, body) {
       ?.payload_json ?? "[]",
   );
   const options = jobOptions(body, row, core);
+  if (isRepair(workflow))
+    check(!await db.prepare("SELECT 1 FROM schedule_stages WHERE month=? AND stage='PUBLISH_1' AND recalled_at IS NULL")
+      .bind(month).first(),"Thu hồi công bố lần 1 trước khi chạy lại Repair.",409);
   if(workflow==="annual"){
     checkAnnualInputs(ctx);
     const months=Object.keys(ctx.months).filter(m=>ctx.months[m].quota_override>standardDays(ctx,m) && !ctx.months[m].rules.admin_holiday_work);
@@ -254,10 +258,21 @@ export async function claim(db) {
           .prepare("SELECT rollback_json FROM operation_months WHERE month=?")
           .bind(month),
       ]);
-    const valid = await db
-      .prepare("SELECT " + currentGuard("running") + " AS ok")
-      .bind(...sourceArgs(job), id)
-      .first("ok");
+    // Freeze the exact inputs server-side. Do not forward notes or profiles to OR-Tools.
+    const valid = isRepair(workflow)
+      ? await db.prepare(`UPDATE jobs SET request_json=json_set(request_json,'$.snapshot',
+        json_object('captured_at',?,'revision_id',(SELECT current_revision_id FROM years WHERE year=?),
+          'registrations',(SELECT json_group_array(json_object('month',month,'day',day,
+            'employee_id',employee_id,'code',code,'note',note,'abroad',abroad,
+            'updated_by',updated_by,'updated_at',updated_at) ORDER BY day,employee_id)
+            FROM registrations WHERE month=?),
+          'profiles',(SELECT json_group_array(json_object('employee_id',employee_id,
+            'name',name,'job_title',job_title,'is_other',${otherRole})) FROM employee_profiles WHERE year=?),
+          'other',json(coalesce((SELECT other_proposed FROM operation_months WHERE month=?),'{}'))))
+        WHERE id=? AND ${currentGuard("running")} RETURNING id`)
+        .bind(now(),year,month,month+"-01",year,month,id,...sourceArgs(job),id).first()
+      : await db.prepare("SELECT " + currentGuard("running") + " AS ok")
+          .bind(...sourceArgs(job), id).first("ok");
     check(valid && years.results.length, stale, 409);
     const context = mergeContext(years.results[0].context_json, days.results);
     const reference = Object.assign(
@@ -373,6 +388,14 @@ export async function finish(db, id, result) {
         draft_job_id=excluded.draft_job_id`,
           )
           .bind(month, month, digest, source, id),
+        db.prepare(`INSERT INTO schedule_stages(month,stage,version_id,job_id,metadata_json,created_at,created_by)
+          SELECT month,'REGISTRATION',?,id,json_extract(request_json,'$.snapshot'),
+            json_extract(request_json,'$.snapshot.captured_at'),(SELECT id FROM users WHERE username=jobs.actor)
+          FROM jobs WHERE id=?`).bind(source,id),
+        db.prepare(`INSERT INTO schedule_stages(month,stage,version_id,source_id,job_id,created_at,created_by)
+          SELECT s.month,'REPAIR',m.draft_id,s.id,s.job_id,?,s.created_by
+          FROM schedule_stages s JOIN month_states m ON m.month=s.month
+          WHERE s.job_id=? AND s.stage='REGISTRATION'`).bind(now(),id),
       );
     } else {
       writes.push(

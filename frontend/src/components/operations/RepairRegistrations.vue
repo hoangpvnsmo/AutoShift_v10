@@ -33,8 +33,12 @@ watch(
 </script>
 <template>
   <div class="table-toolbar repair-registrations">
-    <div class="registration-counts" aria-live="polite">
-      <strong>Đăng ký · {{ rows.length }} ô</strong>
+    <div v-if="data.kind !== 'year'" class="registration-counts" aria-live="polite">
+      <strong>
+        {{ data.registration_snapshot
+          ? "Đăng ký lúc chạy Repair" : result ? "Đăng ký hiện tại (lần chạy cũ chưa lưu đăng ký)" : "Đăng ký hiện tại" }}
+        · {{ rows.length }} ô
+      </strong>
       <span v-for="item in counts" :key="item.code"
         >{{ codeText(item.code) }} {{ item.count }}</span
       >
@@ -113,7 +117,7 @@ watch(
         {{ selected.updated_by }} · {{ dateText(selected.updated_at) }}
       </p>
     </template>
-    <p v-else>Đăng ký đã được xóa ở Lịch dự kiến.</p>
+    <p v-else>Đăng ký đã được xóa ở Lịch đăng ký.</p>
   </Modal>
 </template>
 <style scoped>

@@ -35,7 +35,8 @@ export async function saveWindows(db, user, body) {
           `INSERT INTO write_guard(id,ok) SELECT 1,0 WHERE NOT EXISTS(
       SELECT 1 FROM years y LEFT JOIN revision_months r ON r.revision_id=y.current_revision_id AND r.month=?1
       LEFT JOIN operation_months o ON o.month=?1 WHERE y.year=?2 AND
-      (?3=0 OR (r.version_id IS NOT NULL AND o.current IS NULL)))`,
+      (?3=0 OR (r.version_id IS NOT NULL AND o.current IS NULL
+        AND NOT EXISTS(SELECT 1 FROM schedule_stages WHERE id=o.active_stage_id AND stage='PUBLISH_1'))))`,
         )
         .bind(month, Number(month.slice(0, 4)), Number(enable)),
       db
@@ -134,7 +135,7 @@ export async function registerDays(db, user, month, body) {
   const [snapshot, existing, days] = await db.batch([
     db
       .prepare(
-        `SELECT y.generation,y.context_json,o.current,o.is_open,o.deadline,COALESCE(o.revision,0) AS revision,
+        `SELECT y.generation,y.context_json,o.current,(SELECT stage FROM schedule_stages WHERE id=o.active_stage_id) AS phase,o.is_open,o.deadline,COALESCE(o.revision,0) AS revision,
       v.schedule_json FROM years y LEFT JOIN operation_months o ON o.month=?1
       LEFT JOIN revision_months r ON r.revision_id=y.current_revision_id AND r.month=?1
       LEFT JOIN month_states s ON s.month=?1
@@ -155,7 +156,7 @@ export async function registerDays(db, user, month, body) {
   ]);
   const row = snapshot.results[0];
   check(
-    row && !row.current && (user.role === "admin" || opened(row, today)),
+    row && !row.current && row.phase !== "PUBLISH_1" && (user.role === "admin" || opened(row, today)),
     "Tháng này không nhận đăng ký.",
     409,
   );

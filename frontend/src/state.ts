@@ -4,6 +4,7 @@ import type { Job, Page, Person, User } from "./types";
 
 const validPages: Page[] = [
   "schedule",
+  "publication",
   "proposed",
   "account",
   "monthly",
@@ -32,7 +33,7 @@ export const admin = computed(() => state.user?.role === "admin");
 export function canView(page: Page) {
   return (
     admin.value ||
-    ["schedule", "proposed", "account"].includes(page) ||
+    ["schedule", "publication", "proposed", "account"].includes(page) ||
     (["overtime", "reports"].includes(page) && state.user?.role === "employee")
   );
 }

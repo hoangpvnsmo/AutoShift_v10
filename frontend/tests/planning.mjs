@@ -519,6 +519,7 @@ export async function cellActionsUi() {
   for (const [channel, role, code] of [
     ["official", "admin", "1"],
     ["proposed", "admin", "CT"],
+    ["proposed", "employee", "1"],
     ["official", "employee", "1"],
     ["official", "viewer", "1"],
   ]) {
@@ -530,7 +531,7 @@ export async function cellActionsUi() {
       published: channel === "official",
       days: [{ date: day, day: 15, weekday: 4 }],
       statistics: [],
-      temporary: true,
+      temporary: true, phase: role === "admin" ? "review" : "swap",
       employees: [person],
       registrations: [],
       pending: [],
@@ -571,6 +572,10 @@ export async function cellActionsUi() {
       if (code === "1") assert.match(text(root), /Ca đêm từ 22h45 \(hôm trước\) - 7h30/);
       assert.equal(!!button("Sửa ô"), role === "admin" || (role === "employee" && channel === "official"));
       assert.equal(!!button("Đổi ca"), role !== "viewer" && code === "1");
+      if (channel === "proposed") {
+        assert.equal(!!button("Công bố lần 1"), role === "admin");
+        assert.ok(button("Lịch công bố lần 2") && button("Lịch chính thức"));
+      }
       if (code === "CT") {
         button("Sửa ô").props.onClick();
         await vue.nextTick();
@@ -718,7 +723,7 @@ export async function scheduleFlowUi(flow) {
   const repair = flow === "repair";
   const view = compile("components/operations/" + (repair ? "RepairRegistrations" : "CalendarBoard") + ".vue", imports).default;
   const root = node("root");
-  const app = renderer.createApp(view, repair ? {data, result:false} : {channel: proposed ? "proposed" : "official"});
+  const app = renderer.createApp(view, repair ? {data, result:false} : {registration:proposed,channel: proposed ? "proposed" : "official"});
   const all = () => flatten(root);
   const click = async label => {
     const button = all().find(n => n.type === "button" && text(n) === label);
@@ -909,4 +914,50 @@ export async function jobPriorityUi() {
   } finally {
     app.unmount();
   }
+}
+
+export async function monthStagesUi() {
+  setupDocument();
+  globalThis.window = { setInterval, clearInterval };
+  const month = "2027-01", day = month + "-01";
+  const state = vue.reactive({ month, jobs: [], refresh: 0, resultJobId: null });
+  let exported;
+  const imports = {
+    "../state": { state, fail: assert.fail, dateText: String },
+    "../api": {
+      api: async path => {
+        if (path === "/jobs/8") return {id:8,applied:false};
+        const params = new URL(path,"https://example.invalid").searchParams;
+        const mode = params.get("view");
+        if (mode === "year") assert.equal(params.get("job_id"), "8");
+        const code = mode === "year" ? "1" : mode === "latest" ? "3" : "BKD";
+        return {month, kind: mode, version_id:1, state:{draft_job_id:8},
+          repair_job_id:mode === "latest" ? null : 8,
+          schedule:{[day]:{1:code}}, before:{[day]:{1:mode === "latest" ? "3" : "2"}},
+          registrations:[{day,employee_id:1,code:mode === "latest" ? "DT" : "BKD"}]};
+      },
+      downloadExcel: async data => { exported = data; },
+    },
+  };
+  const root = node("root");
+  const app = renderer.createApp(compile("views/MonthlyView.vue",imports).default);
+  const click = async label => {
+    const button = flatten(root).find(n=>n.type === "button" && text(n) === label);
+    assert.ok(button && !button.props.disabled,label);
+    button.props.onClick();
+    await wait(0);
+  };
+  app.mount(root);
+  try {
+    await wait(0);
+    for (const [label,code,registration] of [
+      ["Kế hoạch năm gốc","1",undefined], ["Lịch đăng ký","2","BKD"],
+      ["Lịch tối ưu","BKD","BKD"], ["Lịch đăng ký","2","BKD"], ["Đăng ký hiện tại","3","DT"],
+    ]) {
+      await click(label);
+      await click("Xuất Excel");
+      assert.equal(exported.schedule[day][1],code);
+      assert.equal(exported.registrations[0]?.code,registration);
+    }
+  } finally { app.unmount(); }
 }

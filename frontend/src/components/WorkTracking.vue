@@ -114,7 +114,7 @@ onMounted(load);
       Có ID hoặc họ tên trùng giữa các hồ sơ. Các cặp ID và họ tên khác nhau được giữ riêng.
     </div>
     <div v-if="data.conflicts" class="inline-note">
-      {{ data.conflicts }} ngày khai báo thủ công trùng lịch chính thức. Chỉ tính lịch chính thức.
+      {{ data.conflicts }} ngày khai báo thủ công trùng lịch thực tế. Chỉ tính lịch thực tế.
     </div>
     <div class="matrix">
       <table class="data-table">

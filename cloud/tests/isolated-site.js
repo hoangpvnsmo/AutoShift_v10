@@ -149,3 +149,8 @@ export async function isolatedSite(t, assets = null, seed = true, persistDir = n
   }
   return { db, client, origin, tokens, fresh, env };
 }
+
+export async function publishFirst(api, path, revision) {
+  await api(path + "/publish-first", { revision, accept: true });
+  return (await api(path + "/proposed")).revision;
+}

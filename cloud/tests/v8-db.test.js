@@ -2,7 +2,7 @@ import { planningRoute } from "../src/routes/planning.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { localD1 } from "./local-d1.js";
 import { importV8 } from "../tools/import-v8.js";
 import { makeDraftContext } from "../src/services/years.js";
@@ -209,6 +209,9 @@ async function exerciseRoutes(db) {
     viewer,
   );
   assert.equal(live.schedule[day][1], "CT");
+  const final = await route("/operations/2096-02/proposed?view=final");
+  assert.equal(final.version_id,live.version_id);
+  assert.equal(final.schedule[day][1],live.before[day][1]);
   const readTime = user => planningRoute(new Request("https://example.invalid/api/attendance/2096-02"),{DB:db},{email:user.username+"@example.invalid"},null,(v,status=200)=>Response.json(v,{status}));
   assert.equal((await readTime(viewer)).status,403);
   const time=await (await readTime(admin)).json();
@@ -362,3 +365,27 @@ async function exerciseRoutes(db) {
   assert.deepEqual(sortedReport.annual.map(r=>r.employee_id),[2,1]);
   assert.deepEqual(sortedReport.people.map(r=>r.id),[2,1]);
 }
+
+test("Stage migration preserves legacy edits and does not invent approval or registrations", t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const migrate = file => db.exec(readFileSync("migrations/" + file, "utf8"));
+  for (const file of readdirSync("migrations").sort())
+    if (file.endsWith(".sql") && file < "0016") migrate(file);
+  db.exec(`
+    INSERT INTO month_versions VALUES (1,'2096-02','test','{}','2096-01-01','test');
+    INSERT INTO jobs(workflow,year,month,status,actor,created_at,request_json,source_generation,result_id)
+      VALUES ('repair',2096,'2096-02','succeeded','test','2096-01-01','{}',1,1);
+    INSERT INTO operation_months(month,current,baseline,official_changes_json)
+      VALUES ('2096-02',1,1,'{"2096-02-10":{"1":"CT"}}');
+  `);
+  migrate("0016_schedule_stages.sql");
+  const stages = db.prepare("SELECT * FROM schedule_stages ORDER BY id").all();
+  assert.deepEqual(stages.map(s => s.stage), ["REPAIR","PUBLISH_2"]);
+  assert.ok(stages.every(s => s.version_id === 1 && JSON.parse(s.metadata_json).legacy));
+  const op = db.prepare("SELECT * FROM operation_months").get();
+  assert.equal(op.active_stage_id, stages[1].id);
+  assert.equal(JSON.parse(op.official_changes_json)["2096-02-10"][1],"CT");
+  assert.throws(() => db.exec("INSERT INTO schedule_stages(month,stage,version_id) VALUES('2096-02','PUBLISH_2',1)"), /UNIQUE/);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+});

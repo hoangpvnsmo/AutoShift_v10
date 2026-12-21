@@ -15,7 +15,6 @@ import type { Approval } from "../../types";
 import { api, downloadExcel } from "../../api";
 import {
   admin,
-  navigate,
   state,
   fail,
   notify,
@@ -43,7 +42,7 @@ import { cellKey as key, registrationCells } from "./registrations";
 import HistoryDialog from "./HistoryDialog.vue";
 import WindowsDialog from "./WindowsDialog.vue";
 import RegistrationDialog from "./RegistrationDialog.vue";
-const props = defineProps<{ channel: Channel }>();
+const props = withDefaults(defineProps<{ channel?: Channel; registration?: boolean }>(), { channel: "proposed" });
 const showLegend = ref(false);
 const proposed = props.channel === "proposed";
 const board = ref<Board>(),
@@ -71,20 +70,20 @@ const assignmentAbroad = ref(false);
 const assignmentNote = ref("");
 const needsNote = computed(() => ["CT", "DT"].includes(assignment.value));
 const active = computed(() => !!board.value?.version_id);
-const canSwap = computed(
-  () =>
-    active.value &&
-    (admin.value || (state.user?.role === "employee" && !!state.user.employee_id &&
-      (proposed ? board.value!.demo : board.value!.employees.some(p => p.id === state.user?.employee_id)))) &&
-    (!proposed || (board.value!.temporary && !board.value!.published)),
+const publishing = proposed && !props.registration;
+const steps = { optimized: "Lịch tối ưu", first: "Lịch công bố lần 1", second: "Lịch công bố lần 2", final: "Lịch chính thức" };
+const archiveId = ref<number | null>(null);
+const step = ref<keyof typeof steps>(admin.value ? "first" : "second");
+const drafting = computed(() => publishing && step.value === "first" && board.value?.phase === "review");
+const swapping = computed(() => publishing && step.value === "second" && board.value?.phase === "swap");
+const canSwap = computed(() =>
+  active.value && !archiveId.value && (!proposed || drafting.value || swapping.value) &&
+  (admin.value || (!drafting.value && state.user?.role === "employee" && !!state.user.employee_id &&
+    board.value!.employees.some(p => p.id === state.user?.employee_id))),
 );
-const canRegister = computed(
-  () =>
-    active.value &&
-    proposed &&
-    !board.value!.published &&
-    state.user?.role !== "viewer" &&
-    (board.value!.opened || admin.value),
+const canRegister = computed(() =>
+  active.value && props.registration && !["swap", "final"].includes(board.value!.phase) &&
+  state.user?.role !== "viewer" && (board.value!.opened || admin.value),
 );
 const url = computed(() => "/operations/" + state.month);
 const path = computed(() => url.value + "/" + props.channel);
@@ -132,13 +131,8 @@ function optionText(a: PickedCell, b: PickedCell, left: string, right: string) {
 }
 const preview = ref<Preview>(),
   title = ref("");
-const baselineLabel = computed(() =>
-  !proposed
-    ? "lúc công bố"
-    : board.value?.imported
-      ? "bản lãnh đạo"
-      : "lúc công bố tạm",
-);
+const baselineLabel = computed(() => !proposed ? "lúc công bố" :
+  step.value === "first" ? "lịch tối ưu" : "lần 1");
 const hints = computed(() => {
   const out = { ...registrations.value.hints };
   for (const [k, note] of Object.entries(board.value?.notes || {})) {
@@ -164,24 +158,9 @@ const hints = computed(() => {
   }
   return out;
 });
-const overlay = computed(() =>
-  proposed && board.value && (!board.value.temporary || board.value.stale)
-    ? registrations.value.overlay
-    : undefined,
-);
-const status = computed(() =>
-  !active.value
-    ? "Chưa công bố"
-    : !proposed
-      ? "Đã công bố"
-      : board.value!.published
-        ? "Đã công bố chính thức"
-        : board.value!.imported
-          ? "Đã nhập lịch lãnh đạo"
-          : board.value!.temporary
-            ? "Đã công bố tạm"
-            : "Lịch nền",
-);
+const overlay = computed(() => props.registration ? registrations.value.overlay : undefined);
+const status = computed(() => archiveId.value ? "Đã thu hồi · Chỉ xem" : !active.value ? "Chưa có lịch" : drafting.value ? "Bản lãnh đạo đang sửa"
+  : swapping.value ? "Đang mở đổi ca" : props.registration ? "Đăng ký" : proposed ? "Chỉ xem" : "Đã công bố");
 let token = 0,
   timer: number | undefined,
   ready = false;
@@ -197,7 +176,10 @@ function clear() {
 async function load() {
   const id = ++token;
   try {
-    const res = await api<Board>(path.value);
+    const params = new URLSearchParams();
+    if (proposed) params.set("view", props.registration ? "registration" : step.value);
+    if (archiveId.value) params.set("stage_id", String(archiveId.value));
+    const res = await api<Board>(path.value + (params.size ? "?" + params : ""));
     if (id === token) {
       board.value = res;
       state.connected = true;
@@ -205,7 +187,7 @@ async function load() {
   } catch (e) {
     if (id === token) {
       board.value = undefined;
-      fail(e);
+      error.value = (e as Error).message;
     }
   }
 }
@@ -224,7 +206,7 @@ async function poll(force = false) {
     state.connected = true;
     state.today = next.today;
     if (
-      !proposed &&
+      !proposed && !archiveId.value &&
       next.latest &&
       old?.latest !== next.latest &&
       state.month !== next.latest
@@ -256,12 +238,13 @@ onBeforeUnmount(() => {
   clearInterval(timer);
   document.removeEventListener?.("visibilitychange", onVisible);
 });
+watch([() => state.month, step], () => { archiveId.value = null; });
 watch(
-  () => state.month,
+  [() => state.month, step, archiveId],
   () => {
     clear();
     board.value = undefined;
-    if (ready) load();
+    if (ready) void load();
   },
 );
 const otherFocus = computed(() => board.value?.employees.some(
@@ -296,7 +279,6 @@ function choose(person: Person, day: string, code: string | undefined, rect: DOM
   anchor.value = rect;
   if (
     person.role !== "OTHER" && canRegister.value &&
-    (!board.value?.temporary || mode.value === "register") &&
     (admin.value || person.id === state.user?.employee_id)
   ) {
     dialog.value = "registration";
@@ -345,8 +327,7 @@ async function save(fn: () => Promise<unknown>, msg: string) {
     await fn();
     clear();
     notify(msg);
-    if (ready && state.page === (proposed ? "proposed" : "schedule"))
-      await load();
+    if (ready && board.value) await load();
   } catch (e) {
     error.value = (e as Error).message;
     if (!dialog.value) fail(e);
@@ -369,15 +350,16 @@ function exchange() {
 }
 function publish() {
   const revision = board.value!.revision,
-    endpoint = url.value + "/publish";
-  review("Công bố chính thức", async (preview, accept, approval) => {
+    first = drafting.value,
+    endpoint = url.value + (first ? "/publish-first" : "/publish");
+  review(first ? "Công bố lần 1" : "Công bố lần 2 và chốt lịch chính thức", async (preview, accept, approval) => {
     const checks = await api<Checks>(endpoint, "POST", {
       revision,
       preview,
       accept,
       ...approval,
     });
-    if (!preview && ready) navigate("schedule");
+    if (!preview && ready) step.value = first ? "second" : "final";
     return { changes: [], checks };
   });
 }
@@ -414,7 +396,7 @@ function confirmReview(accept: boolean, approval: Approval) {
   <section class="page calendar-board">
     <div class="panel schedule-panel">
       <div class="panel-toolbar board-month">
-        <h2>{{ proposed ? "Lịch dự kiến" : "Lịch chính thức" }}</h2>
+        <h2>{{ publishing ? "Lịch công bố" : proposed ? "Lịch đăng ký" : "Lịch thực tế" }}</h2>
         <MonthPicker all-years />
         <button
           v-if="!proposed"
@@ -430,26 +412,38 @@ function confirmReview(accept: boolean, approval: Approval) {
         <span :class="['badge', active ? 'approved' : 'draft']">{{
           status
         }}</span>
+        <select v-if="admin && (archiveId || board?.archives?.length)" v-model="archiveId"
+          aria-label="Phiên bản lịch" :disabled="busy">
+          <option :value="null">Hiện hành</option>
+          <option v-for="item in board?.archives" :key="item.id" :value="item.id">
+            Thu hồi {{ dateText(item.recalled_at) }}
+          </option>
+        </select>
         <button
-          v-if="admin && proposed && index"
+          v-if="admin && registration && index"
           class="button push-right"
           @click="dialog = 'windows'"
         >
           Quản lý đăng ký
         </button>
       </div>
-      <div v-if="!board" class="loading-bar"></div>
+      <nav v-if="publishing" class="tab-bar" aria-label="Các mốc công bố">
+        <button v-for="(label, key) in steps" :key="key" :class="{active: step === key}"
+          :disabled="busy" @click="step = key">{{ label }}</button>
+      </nav>
+      <div v-if="!board && error" class="empty-state">{{ error }}</div>
+      <div v-else-if="!board" class="loading-bar"></div>
       <div v-else-if="!active" class="empty-state">
         {{
           proposed
-            ? "Chưa có lịch nền cho tháng này."
+            ? "Chưa có lịch cho mốc này."
             : "Tháng này chưa được công bố lịch chính thức."
         }}
       </div>
       <template v-else>
         <div class="panel-toolbar board-actions">
-          <template v-if="proposed">
-            <span v-if="!board.published" class="muted"
+          <template v-if="registration">
+            <span v-if="!['swap','final'].includes(board.phase)" class="muted"
               >{{
                 board.opened
                   ? "Đang mở đăng ký"
@@ -468,10 +462,10 @@ function confirmReview(accept: boolean, approval: Approval) {
               Đăng ký
             </button></template
           >
-          <button class="button" @click="dialog = 'history'">
+          <button v-if="!registration && (!publishing || step !== 'optimized')" class="button" @click="dialog = 'history'">
             <History :size="15" />Lịch sử
           </button>
-          <button class="button" :disabled="!active" @click="downloadExcel(board).catch(fail)"
+          <button class="button" :disabled="!active" @click="downloadExcel({ ...board, kind: publishing ? steps[step] : registration ? 'registration' : 'Lịch thực tế' }).catch(fail)"
             ><Download :size="15" />Xuất Excel</button
           >
           <button
@@ -482,8 +476,8 @@ function confirmReview(accept: boolean, approval: Approval) {
           >
             Chú thích <ChevronDown :size="14" />
           </button>
-          <template v-if="proposed && admin && board.temporary">
-            <template v-if="!board.published">
+          <template v-if="publishing && admin && !archiveId && board.temporary">
+            <template v-if="drafting">
               <input
                 type="file"
                 hidden
@@ -494,27 +488,24 @@ function confirmReview(accept: boolean, approval: Approval) {
               <button class="button push-right" @click="file?.click()">
                 <Upload :size="15" />Nhập lịch lãnh đạo
               </button>
-              <button
-                class="button primary"
-                :disabled="busy || board.stale"
-                @click="publish"
-              >
-                <Send :size="15" />Công bố chính thức
-              </button>
             </template>
+            <button v-if="drafting || swapping" class="button primary"
+              :disabled="busy || board.stale" @click="publish">
+              <Send :size="15" />{{ drafting ? "Công bố lần 1" : "Công bố lần 2" }}
+            </button>
             <button
-              v-else
+              v-if="swapping || (step === 'final' && board.published)"
               class="button danger push-right"
               @click="
                 keep = true;
                 dialog = 'recall';
               "
             >
-              Thu hồi công bố
+              Thu hồi lần {{ swapping ? 1 : 2 }}
             </button>
           </template>
         </div>
-        <div v-if="board.stale" class="inline-note warning-note">
+        <div v-if="!archiveId && board.stale" class="inline-note warning-note">
           Có đăng ký mới chưa được xử lý. Cần chạy lại Repair trước khi công bố.
         </div>
         <div v-if="mode" class="panel-toolbar op-select">
@@ -568,7 +559,7 @@ function confirmReview(accept: boolean, approval: Approval) {
           :class="{ folded: !showLegend }"
         >
           <ShiftLegend />
-          <span v-if="!proposed || board.temporary" class="op-legend"
+          <span v-if="!proposed || (publishing && ['first','second'].includes(step))" class="op-legend"
             >Đã đổi so với {{ baselineLabel }}</span
           >
         </div>
@@ -705,11 +696,11 @@ function confirmReview(accept: boolean, approval: Approval) {
       />
       <Modal
         v-if="dialog === 'recall'"
-        title="Thu hồi công bố chính thức"
+        :title="swapping ? 'Thu hồi lần 1' : 'Thu hồi lần 2'"
         @close="clear"
       >
         <p>
-          Tháng {{ state.month }} sẽ trở lại Lịch dự kiến. Mọi phiên bản được
+          Tháng {{ state.month }} sẽ trở lại {{ swapping ? 'bản lãnh đạo' : 'bước đổi ca tự do' }}. Mọi phiên bản được
           giữ trong lịch sử.
         </p>
         <label class="checkbox-line"
@@ -728,10 +719,10 @@ function confirmReview(accept: boolean, approval: Approval) {
             @click="
               save(
                 () =>
-                  api(url + '/recall', 'POST', {
+                  api(url + (swapping ? '/recall-first' : '/recall'), 'POST', {
                     revision: board!.revision,
                     keep,
-                  }),
+                  }).then(() => { step = swapping ? 'first' : 'second' }),
                 'Đã thu hồi công bố.',
               )
             "

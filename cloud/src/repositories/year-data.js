@@ -30,8 +30,10 @@ export async function readYearData(
           `
     SELECT r.month,v.schedule_json,o.proposal IS NOT NULL AS proposed,
       CASE WHEN ?1 THEN CASE WHEN o.current IS NOT NULL THEN o.official_changes_json
-        WHEN o.proposal IS NOT NULL THEN o.proposal_changes_json END END AS changes,
-      CASE WHEN o.current IS NULL THEN o.other_proposed ELSE o.other_official END AS other_calendar,
+        WHEN stage.stage='PUBLISH_1' OR stage.id IS NULL THEN o.proposal_changes_json END END AS changes,
+      CASE WHEN o.current IS NOT NULL THEN o.other_official
+        WHEN stage.stage='PUBLISH_1' OR stage.id IS NULL OR NOT ?1 THEN o.other_proposed
+        ELSE json_extract(reg.metadata_json,'$.other') END AS other_calendar,
       (SELECT json_group_array(employee_id) FROM employee_profiles
        WHERE year=y.year AND ${otherAt("r.month || '-01'", pendingOther)}) AS other_ids
     FROM years y
@@ -40,7 +42,10 @@ export async function readYearData(
             AND workflow IN ('annual','replan','year_balance')) END
     LEFT JOIN month_states s ON s.month=r.month
     LEFT JOIN operation_months o ON o.month=r.month
-    JOIN month_versions v ON v.id=CASE WHEN ?1 THEN COALESCE(o.current,o.proposal,r.version_id)
+    LEFT JOIN schedule_stages stage ON stage.id=o.active_stage_id
+    LEFT JOIN schedule_stages reg ON reg.job_id=o.source_job AND reg.stage='REGISTRATION'
+    JOIN month_versions v ON v.id=CASE WHEN ?1 THEN COALESCE(o.current,
+      CASE WHEN stage.stage='PUBLISH_1' OR stage.id IS NULL THEN o.proposal END,s.published_id,r.version_id)
       WHEN ?2 THEN r.version_id
       ELSE COALESCE(s.published_id,r.version_id) END AND v.month=r.month
     WHERE y.year=?3 ORDER BY r.month`,

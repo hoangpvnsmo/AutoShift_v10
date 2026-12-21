@@ -143,10 +143,10 @@ const published = computed(() => report.value?.months.map((m) => m.slice(5)).joi
               Chênh lệch = Tổng công Q − Công chuẩn.
             </div>
           </template>
-          <div v-else-if="!published" class="empty-state">Năm {{ state.year }} chưa có lịch chính thức.</div>
+          <div v-else-if="!published" class="empty-state">Năm {{ state.year }} chưa có lịch thực tế.</div>
           <template v-else>
             <div class="inline-note">
-              Lịch chính thức sau chỉnh sửa · Đã công bố
+              Lịch thực tế · Đã công bố
               {{ report.months.length }}/12 tháng ({{ published }}). Số ngày có thể khác bảng công năm.
             </div>
             <div class="table-scroll">
