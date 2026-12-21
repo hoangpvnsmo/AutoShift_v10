@@ -468,7 +468,7 @@ async function inspect(month: string) {
           <strong>Công thực tế + OT:</strong> Công thực tế + thêm giờ trong ca + thêm giờ ngoài ca (8 giờ = 1 công).
         </div>
         <div>
-          <strong>Công chuẩn:</strong> Định mức công hành chính (số ngày T2–T6 trừ ngày lễ).
+          <strong>Công chuẩn:</strong> Định mức công hành chính (số ngày trong năm − T7, CN − ngày lễ).
         </div>
         <div>
           <strong>Lệch chuẩn:</strong> (Công thực tế + OT) − Công chuẩn.
