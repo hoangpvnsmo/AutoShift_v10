@@ -24,12 +24,14 @@ test("Sheets sends only published shifts, coalesces edits, retries and clears a 
   let fail = false, tokens = 0;
   globalThis.fetch = async (url,options) => {
     if (url === "https://oauth2.googleapis.com/token") {
+      assert.equal(options.redirect,"manual");
       const {payload} = await jwtVerify(options.body.get("assertion"), publicKey, {issuer:"test@example.invalid",audience:url});
       assert.equal(payload.scope,"https://www.googleapis.com/auth/spreadsheets");
       tokens++;
       return Response.json({access_token:"local"});
     }
     if (!String(url).startsWith("https://sheets.googleapis.com/")) return original(url,options);
+    assert.equal(options.redirect,"manual");
     assert.equal(options.headers.Authorization,"Bearer local");
     assert.ok(url.includes("/"+id));
     if (url.includes("?fields=")) return Response.json({sheets});

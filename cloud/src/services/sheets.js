@@ -47,7 +47,7 @@ export async function sheetsStatus(env, year) {
 }
 
 async function google(url, options) {
-  const response = await fetch(url, { ...options, redirect: "error", signal: AbortSignal.timeout(10000) });
+  const response = await fetch(url, { ...options, redirect: "manual", signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error("Google " + response.status);
   return response.json();
 }
