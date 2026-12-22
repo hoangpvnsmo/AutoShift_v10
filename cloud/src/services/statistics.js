@@ -21,9 +21,10 @@ function activeSwaps(events) {
     const raw = typeof e.changes === "string" ? JSON.parse(e.changes) : e.changes;
     const list = Array.isArray(raw) ? raw : (raw?.changes ?? []);
     const mine = list.filter((c) => Number(c.employee_id) === Number(e.actor_id));
+    const source = e.actor_role === "admin" ? mine : mine.length ? mine : list;
     stack.push(
-      mine.length
-        ? { employee_id: Number(e.actor_id), day: mine.map((c) => c.day).sort()[0] }
+      source.length
+        ? { employee_id: Number(e.actor_id), day: source.map((c) => c.day).sort()[0] }
         : null,
     );
   }

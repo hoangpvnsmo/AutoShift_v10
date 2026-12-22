@@ -68,7 +68,7 @@ export async function readYearData(
         .bind(year + "-%"),
       db
         .prepare(
-          `SELECT e.month,e.action,e.changes,u.employee_id AS actor_id
+          `SELECT e.month,e.action,e.changes,u.employee_id AS actor_id,u.role AS actor_role
       FROM operation_events e
       JOIN operation_months o ON o.month=e.month AND o.current IS NOT NULL AND o.epoch=e.epoch
       LEFT JOIN users u ON lower(u.username)=lower(e.actor)

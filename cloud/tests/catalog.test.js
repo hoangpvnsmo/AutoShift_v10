@@ -240,18 +240,18 @@ test("Work periods count official self-swaps by actor, exclude admin-for-others 
     staff: byDay(() => ({ 1: { role: "SHIFT" }, 2: { role: "SHIFT" }, 3: { role: "SHIFT" } })),
     ctx: { days, holidays: {}, standard_work: { "2027-01": { 1: 3, 2: 3, 3: 3 } }, overtime_entries: [] },
     swapEvents: [
-      // Employee 1 swaps with 2 on past day -> +1 for 1 in past
-      { month: "2027-01", action: "Đổi ca", actor_id: 1, changes: JSON.stringify({ changes: [{ day: "2027-01-01", employee_id: 1 }, { day: "2027-01-01", employee_id: 2 }] }) },
+      // Employee 1 swaps between 2 and 3 (even without 1 in changes) -> +1 for 1 in past
+      { month: "2027-01", action: "Đổi ca", actor_id: 1, actor_role: "employee", changes: JSON.stringify({ changes: [{ day: "2027-01-01", employee_id: 2 }, { day: "2027-01-01", employee_id: 3 }] }) },
       // Admin 3 swaps 1 and 2 (admin not involved) -> 0
-      { month: "2027-01", action: "Đổi ca", actor_id: 3, changes: JSON.stringify({ changes: [{ day: "2027-01-02", employee_id: 1 }, { day: "2027-01-02", employee_id: 2 }] }) },
+      { month: "2027-01", action: "Đổi ca", actor_id: 3, actor_role: "admin", changes: JSON.stringify({ changes: [{ day: "2027-01-02", employee_id: 1 }, { day: "2027-01-02", employee_id: 2 }] }) },
       // Admin 3 swaps own shift on future day -> +1 for 3 in future
-      { month: "2027-01", action: "Đổi ca", actor_id: 3, changes: JSON.stringify({ changes: [{ day: "2027-01-05", employee_id: 3 }, { day: "2027-01-05", employee_id: 2 }] }) },
+      { month: "2027-01", action: "Đổi ca", actor_id: 3, actor_role: "admin", changes: JSON.stringify({ changes: [{ day: "2027-01-05", employee_id: 3 }, { day: "2027-01-05", employee_id: 2 }] }) },
       // Manual edit then undo -> undoes Sửa lịch, preserves Admin 3's swap
-      { month: "2027-01", action: "Sửa lịch", actor_id: 3, changes: "[]" },
-      { month: "2027-01", action: "Hoàn tác", actor_id: 3, changes: "[]" },
+      { month: "2027-01", action: "Sửa lịch", actor_id: 3, actor_role: "admin", changes: "[]" },
+      { month: "2027-01", action: "Hoàn tác", actor_id: 3, actor_role: "admin", changes: "[]" },
       // Employee 2 swaps then undone -> 0 for 2
-      { month: "2027-01", action: "Đổi ca", actor_id: 2, changes: JSON.stringify({ changes: [{ day: "2027-01-05", employee_id: 2 }, { day: "2027-01-05", employee_id: 1 }] }) },
-      { month: "2027-01", action: "Hoàn tác", actor_id: 3, changes: "[]" },
+      { month: "2027-01", action: "Đổi ca", actor_id: 2, actor_role: "employee", changes: JSON.stringify({ changes: [{ day: "2027-01-05", employee_id: 2 }, { day: "2027-01-05", employee_id: 1 }] }) },
+      { month: "2027-01", action: "Hoàn tác", actor_id: 3, actor_role: "admin", changes: "[]" },
     ],
   };
   const { past, future, annual } = workPeriods(data, "2027-01-05");
