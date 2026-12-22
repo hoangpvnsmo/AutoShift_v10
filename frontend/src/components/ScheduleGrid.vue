@@ -325,7 +325,6 @@ function cell(person: Person, day: string) {
 .schedule-table thead th.today,
 .day-cell.today:not(.schedule-changed) .new-code {
   color: #bd1818;
-  font-weight: 700;
 }
 
 .repair-total span {
