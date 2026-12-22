@@ -9,7 +9,8 @@ import { dayText, periodText, workPeriods } from "../dates";
 import type { Report } from "../types";
 
 const period = ref<keyof typeof workPeriods>("past");
-const tabs = { work: "Tổng hợp công", tracking: "Theo dõi CT – ĐT", details: "Chi tiết" };
+const allMonths = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"));
+const tabs = { work: "Tổng hợp công", tracking: "Theo dõi CT – ĐT", details: "Chi tiết CT-ĐT" };
 const tab = ref<keyof typeof tabs>("work"),
   month = ref(""),
   employee = ref(""),
@@ -20,8 +21,8 @@ const report = ref<Report>(),
 const path = computed(() => {
   const params = new URLSearchParams();
   if (employee.value) params.set("employee", employee.value);
+  if (tab.value !== "tracking" && month.value) params.set("month", month.value);
   if (tab.value === "details") {
-    if (month.value) params.set("month", month.value);
     if (group.value) params.set("group", group.value);
     if (code.value) params.set("code", code.value);
   }
@@ -36,7 +37,8 @@ async function load() {
     if (id !== request) return;
     if (!report.value) period.value = data.today <= data.year + "-01-01" ? "future" : "past";
     report.value = data;
-    if (month.value && !data.months.includes(`${state.year}-${month.value}`)) month.value = "";
+    if (tab.value === "details" && month.value && !data.months.includes(`${state.year}-${month.value}`))
+      month.value = "";
   } catch (e) {
     if (id === request) {
       report.value = undefined;
@@ -49,6 +51,10 @@ async function load() {
 function reset() {
   month.value = employee.value = group.value = code.value = "";
 }
+watch(tab, (next) => {
+  if (next === "details" && month.value && !report.value?.months.includes(`${state.year}-${month.value}`))
+    month.value = "";
+});
 watch(
   () => state.year,
   () => {
@@ -98,11 +104,21 @@ const published = computed(() => report.value?.months.map((m) => m.slice(5)).joi
               {{ p.id }} · {{ p.name }}
             </option>
           </select>
-          <div v-if="tab === 'work'" class="periods" role="group" aria-label="Kỳ thống kê">
-            <button v-for="(label, key) in workPeriods" :key="key" class="button"
-              :class="{ primary: period === key }" :aria-pressed="period === key"
-              @click="period = key">{{ label }}</button>
-          </div>
+          <template v-if="tab === 'work'">
+            <select
+              v-model="month"
+              aria-label="Tháng thống kê"
+              @change="month && (period = 'annual')"
+            >
+              <option value="">Cả năm</option>
+              <option v-for="m in allMonths" :key="m" :value="m">Tháng {{ m }}</option>
+            </select>
+            <div class="periods" role="group" aria-label="Kỳ thống kê">
+              <button v-for="(label, key) in workPeriods" :key="key" class="button"
+                :class="{ primary: period === key }" :aria-pressed="period === key"
+                @click="period = key">{{ key === "annual" && month ? "Tổng tháng" : label }}</button>
+            </div>
+          </template>
           <template v-if="tab === 'details'">
             <select v-model="month" aria-label="Tháng chính thức">
               <option value="">Cả năm</option>
@@ -121,7 +137,7 @@ const published = computed(() => report.value?.months.map((m) => m.slice(5)).joi
               </option>
             </select>
           </template>
-          <button v-if="employee || (tab === 'details' && (month || group || code))" class="button small" @click="reset">
+          <button v-if="employee || month || (tab === 'details' && (group || code))" class="button small" @click="reset">
             Xóa lọc
           </button>
         </div>

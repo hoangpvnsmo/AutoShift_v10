@@ -278,3 +278,39 @@ test("Leadership duty counts once for every role, without shift OT or holiday du
     assert.equal(row.shift_ot_minutes ?? 0,0);
   }
 });
+
+test("Work periods filter by month without leaking other months", () => {
+  const days = ["2027-01-04", "2027-01-05", "2027-02-01", "2027-02-02"];
+  const byDay = (fn) => Object.fromEntries(days.map((d) => [d, fn(d)]));
+  const data = {
+    row: { year: 2027, current_revision_id: 1 },
+    names: { 1: "A" },
+    published: [{ month: "2027-02" }],
+    schedule: byDay((d) => ({ 1: d.startsWith("2027-01") ? "1" : "2" })),
+    staff: byDay(() => ({ 1: { role: "SHIFT" } })),
+    ctx: {
+      days,
+      holidays: {},
+      standard_work: { "2027-01": { 1: 20 }, "2027-02": { 1: 18 } },
+      overtime_entries: [
+        { day: "2027-01-04", employee_id: 1, minutes: 60, status: "CONFIRMED" },
+        { day: "2027-02-01", employee_id: 1, minutes: 120, status: "CONFIRMED" },
+      ],
+    },
+    swapEvents: [
+      { month: "2027-01", action: "Đổi ca", actor_id: 1, actor_role: "employee", changes: JSON.stringify({ changes: [{ day: "2027-01-04", employee_id: 1 }] }) },
+      { month: "2027-02", action: "Đổi ca", actor_id: 1, actor_role: "employee", changes: JSON.stringify({ changes: [{ day: "2027-02-02", employee_id: 1 }] }) },
+    ],
+  };
+  const feb = workPeriods(data, "2027-01-10", "02");
+  assert.deepEqual(feb.missing, []);
+  assert.deepEqual(feb.past, []);
+  assert.equal(feb.annual.length, 1);
+  assert.deepEqual(
+    [feb.annual[0].basic_work, feb.annual[0].standard_work, feb.annual[0].shift_ot_minutes, feb.annual[0].task_ot_minutes, feb.annual[0].swap_count],
+    [2, 18, 60, 120, 1],
+  );
+  const jan = workPeriods(data, "2027-01-10", "01");
+  assert.deepEqual(jan.missing, ["2027-01"]);
+  assert.deepEqual(jan.past, []);
+});

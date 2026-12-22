@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dayText, dateText, isoDay, shiftText } from "../src/dates.ts";
+import { dayText, dateText, isoDay, periodText, shiftText } from "../src/dates.ts";
 import { monthStagesUi, jobPriorityUi, annualCandidateStatsUi, reportPeriodsUi, cellActionsUi, todayColumnUi, scheduleFlowUi } from "./planning.mjs";
 
 test("Vietnam dates and day-first input", () => {
@@ -34,3 +34,17 @@ test("Annual candidate statistics toggle and collapse on apply", annualCandidate
 test("Monitor shows running job before oldest queued job", jobPriorityUi);
 
 test("Monthly tabs keep the selected Repair input separate from live registrations", monthStagesUi);
+
+test("Period text supports monthly work summary scope", () => {
+  const report = {
+    year: 2027,
+    period: "2027-02",
+    today: "2027-01-15",
+    months: ["2027-01"],
+    proposed: ["2027-02"],
+    missing: [],
+  };
+  assert.equal(periodText(report, "past"), "Tháng 02/2027 chưa bắt đầu.");
+  assert.equal(periodText(report, "future"), "01/02/2027 – 28/02/2027 · Dự kiến tháng 2");
+  assert.equal(periodText(report, "annual"), "01/02/2027 – 28/02/2027 · Thực tế + Tương lai");
+});

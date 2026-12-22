@@ -46,16 +46,24 @@ export function shiftText(code: string, hours?: ShiftHours) {
 export const workPeriods = { past: "Thực tế", future: "Tương lai", annual: "Tổng năm" };
 export function periodText(report: import("./types").Report, period: keyof typeof workPeriods) {
   const { year, today, months, proposed, missing } = report;
-  const start = year + "-01-01", end = year + "-12-31";
+  const monthNum = report.period?.length === 7 ? Number(report.period.slice(5)) : null;
+  const start = monthNum ? `${report.period}-01` : `${year}-01-01`;
+  const end = monthNum
+    ? new Date(Date.UTC(year, monthNum, 0)).toISOString().slice(0, 10)
+    : `${year}-12-31`;
   const yesterday = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10);
   const from = period === "future" && today > start ? today : start;
   const to = period === "past" && yesterday < end ? yesterday : end;
-  if (from > to) return period === "past" ? "Năm này chưa bắt đầu." : "Năm này đã kết thúc.";
+  if (from > to) {
+    const scope = monthNum ? `Tháng ${String(monthNum).padStart(2, "0")}/${year}` : "Năm này";
+    return period === "past" ? `${scope} chưa bắt đầu.` : `${scope} đã kết thúc.`;
+  }
   let source = period === "past" ? "Lịch thực tế" : "Thực tế + Tương lai";
   if (period === "future") {
     const groups = new Map<string, number[]>();
-    for (let i = Number(from.slice(5,7)); i <= 12; i++) {
-      const month = year + "-" + String(i).padStart(2,"0");
+    const last = monthNum ?? 12;
+    for (let i = Number(from.slice(5, 7)); i <= last; i++) {
+      const month = year + "-" + String(i).padStart(2, "0");
       const key = months.includes(month) ? "Thực tế" : proposed.includes(month) ? "Dự kiến" : "Kế hoạch năm";
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key)!.push(i);

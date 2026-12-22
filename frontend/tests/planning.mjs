@@ -806,7 +806,7 @@ export async function reportPeriodsUi() {
   assert.equal(requests, 1);
   assert.doesNotMatch(text(root), /Xuất Excel/);
   const button = label => flatten(root).find(n => n.type === "button" && text(n) === label);
-  button("Chi tiết").props.onClick();
+  button("Chi tiết CT-ĐT").props.onClick();
   await wait(0);
   assert.match(text(root), /Demo CT/);
   assert.doesNotMatch(text(root), /Xuất Excel/);

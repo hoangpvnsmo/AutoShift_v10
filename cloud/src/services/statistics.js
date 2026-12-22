@@ -31,13 +31,19 @@ function activeSwaps(events) {
   return [...byMonth.values()].flat().filter(Boolean);
 }
 
-export function workPeriods(data, today) {
-  const { days } = data.ctx;
+export function workPeriods(data, today, month = null) {
+  const year = data.row.year ?? data.ctx.days[0]?.slice(0, 4);
+  const monthNum = month !== null && month !== "" ? Number(month) : null;
+  const monthPrefix =
+    monthNum !== null && Number.isSafeInteger(monthNum) && monthNum >= 1 && monthNum <= 12
+      ? `${year}-${String(monthNum).padStart(2, "0")}`
+      : null;
+  const days = monthPrefix ? data.ctx.days.filter((d) => d.startsWith(monthPrefix)) : data.ctx.days;
   const official = new Set(data.published.map(m => m.month));
   const missing = new Set(days.filter(d => d < today && !official.has(d.slice(0, 7))).map(d => d.slice(0, 7)));
   const elapsed = standardDays({ ...data.ctx, days: days.filter(d => d < today) }, today.slice(0, 7));
   const swaps = activeSwaps(data.swapEvents);
-  const totals = period => annualTotals(data, today, { period, missing, elapsed, swaps });
+  const totals = period => annualTotals(data, today, { period, missing, elapsed, swaps, monthPrefix });
   return { today, missing: [...missing], past: totals("past"), future: totals("future"), annual: totals("annual") };
 }
 
@@ -50,9 +56,12 @@ export function annualTotals(
   if (row.current_revision_id === null) return [];
   const invalid = "Lịch không khớp với dữ liệu nhân sự của năm.";
   check(Object.keys(schedule).length === ctx.days.length, invalid, 409);
-  const includes = day => !window || (day < today
-    ? window.period !== "future" && !window.missing.has(day.slice(0, 7))
-    : window.period !== "past");
+  const includes = (day) =>
+    !window ||
+    ((!window.monthPrefix || day.startsWith(window.monthPrefix)) &&
+      (day < today
+        ? window.period !== "future" && !window.missing.has(day.slice(0, 7))
+        : window.period !== "past"));
   const totals = new Map();
   const extra = new Map();
   for (const task of ctx.overtime_entries) {

@@ -201,7 +201,7 @@ async function status(id: number, action: "confirmed" | "cancelled") {
   <section class="page">
     <div class="panel">
       <div class="panel-toolbar">
-        <h2>Thêm giờ</h2>
+        <h2>Thêm giờ ngoài giờ</h2>
         <select
           v-if="state.years.length > 1"
           :value="state.year"

@@ -137,7 +137,12 @@ async function yearRoute(db, user, year, part, body, url) {
   const { row, ctx, core } = data;
   if (schedule) {
     const today = vietnamToday();
-    if (part === "reports") return buildReport(data, workPeriods(data, today), url.searchParams);
+    if (part === "reports")
+      return buildReport(
+        data,
+        workPeriods(data, today, url.searchParams.get("month")),
+        url.searchParams,
+      );
     const totals = annualTotals(data, today, undefined, live);
     return part === "statistics"
       ? totals
