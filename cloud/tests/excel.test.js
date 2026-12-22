@@ -277,7 +277,12 @@ test("Approval schedule export formats sign-off form, hides BKD/OFF, and preserv
   assert.equal(sheet.getCell("C9").value, null);
   assert.equal(sheet.getCell("D9").value, "LĐ");
   assert.equal(sheet.getCell("E9").value, "T");
-  assert.equal(sheet.getCell("A11").value, "Ghi chú");
+  assert.equal(sheet.getCell("B11").value, "./.");
+  assert.equal(sheet.getCell("B11").font.color.argb, "FFFFFFFF");
+  assert.equal(sheet.getCell("B12").value, "Nơi nhận:");
+  assert.equal(sheet.getCell("B12").font.color.argb, "FFFFFFFF");
+  assert.equal(sheet.getCell("B13").value, "Ghi chú");
+  assert.equal(sheet.getCell("B13").font.color.argb, "FF000000");
   const texts = [];
   sheet.eachRow((r) => r.eachCell((c) => texts.push(String(c.value ?? ""))));
   assert.ok(texts.includes("Lãnh đạo phòng"));

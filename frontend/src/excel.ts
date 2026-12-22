@@ -589,21 +589,43 @@ export async function writeApprovalSchedule(view: MonthView & { today?: string }
   sheet.getColumn(2).width = 24;
   for (let c = 3; c <= lastCol; c++) sheet.getColumn(c).width = 4.5;
 
-  const footerRow = headRow2 + people.length + 2;
-  sheet.mergeCells(footerRow, 1, footerRow, leftEnd);
-  const noteCell = sheet.getCell(footerRow, 1);
+  const dotRow = headRow2 + people.length + 2;
+  const recvRow = dotRow + 1;
+  const noteRow = recvRow + 1;
+  const white = "FFFFFFFF";
+
+  const dotCell = sheet.getCell(dotRow, 2);
+  dotCell.value = "./.";
+  dotCell.font = font({ size: 11, color: { argb: white } });
+  dotCell.alignment = { horizontal: "left", vertical: "middle" };
+
+  const recvCell = sheet.getCell(recvRow, 2);
+  recvCell.value = "Nơi nhận:";
+  recvCell.font = font({ size: 11, color: { argb: white } });
+  recvCell.alignment = { horizontal: "left", vertical: "middle" };
+
+  sheet.mergeCells(noteRow, 2, noteRow, leftEnd);
+  const noteCell = sheet.getCell(noteRow, 2);
   noteCell.value = "Ghi chú";
   noteCell.font = font({ size: 11, bold: true, underline: true, color: { argb: black } });
   noteCell.alignment = { horizontal: "left", vertical: "middle" };
 
-  const signStart = Math.max(leftEnd + 1, lastCol - 10);
-  sheet.mergeCells(footerRow, signStart, footerRow, lastCol);
-  const signTitle = sheet.getCell(footerRow, signStart);
+  const signStart = Math.max(leftEnd + 1, lastCol - 7);
+  const anchorStart = Math.max(3, signStart - 6);
+  sheet.mergeCells(recvRow, signStart, recvRow, lastCol);
+  const signTitle = sheet.getCell(recvRow, signStart);
   signTitle.value = "Lãnh đạo phòng";
   signTitle.font = font({ size: 11, bold: true, color: { argb: black } });
   signTitle.alignment = { horizontal: "center", vertical: "middle" };
 
-  const signNameRow = footerRow + 5;
+  const signNameRow = recvRow + 9;
+  if (anchorStart < signStart) {
+    sheet.mergeCells(signNameRow, anchorStart, signNameRow, signStart - 1);
+    const signAnchor = sheet.getCell(signNameRow, anchorStart);
+    signAnchor.value = "Phạm Minh Đức";
+    signAnchor.font = font({ size: 11, bold: true, color: { argb: white } });
+    signAnchor.alignment = { horizontal: "center", vertical: "middle" };
+  }
   sheet.mergeCells(signNameRow, signStart, signNameRow, lastCol);
   const signName = sheet.getCell(signNameRow, signStart);
   signName.value = "Phạm Minh Đức";
