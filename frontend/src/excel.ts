@@ -604,33 +604,29 @@ export async function writeApprovalSchedule(view: MonthView & { today?: string }
   recvCell.font = font({ size: 11, color: { argb: white } });
   recvCell.alignment = { horizontal: "left", vertical: "middle" };
 
-  sheet.mergeCells(noteRow, 2, noteRow, leftEnd);
   const noteCell = sheet.getCell(noteRow, 2);
   noteCell.value = "Ghi chú";
   noteCell.font = font({ size: 11, bold: true, underline: true, color: { argb: black } });
   noteCell.alignment = { horizontal: "left", vertical: "middle" };
 
-  const signStart = Math.max(leftEnd + 1, lastCol - 7);
-  const anchorStart = Math.max(3, signStart - 6);
-  sheet.mergeCells(recvRow, signStart, recvRow, lastCol);
-  const signTitle = sheet.getCell(recvRow, signStart);
+  const signCol = Math.max(leftEnd + 1, lastCol - 7);
+  const anchorCol = Math.max(3, signCol - 3);
+  const signTitle = sheet.getCell(recvRow, signCol);
   signTitle.value = "Lãnh đạo phòng";
   signTitle.font = font({ size: 11, bold: true, color: { argb: black } });
-  signTitle.alignment = { horizontal: "center", vertical: "middle" };
+  signTitle.alignment = { horizontal: "left", vertical: "middle" };
 
-  const signNameRow = recvRow + 9;
-  if (anchorStart < signStart) {
-    sheet.mergeCells(signNameRow, anchorStart, signNameRow, signStart - 1);
-    const signAnchor = sheet.getCell(signNameRow, anchorStart);
+  const signNameRow = recvRow + 8;
+  if (anchorCol < signCol) {
+    const signAnchor = sheet.getCell(signNameRow, anchorCol);
     signAnchor.value = "Phạm Minh Đức";
     signAnchor.font = font({ size: 11, bold: true, color: { argb: white } });
-    signAnchor.alignment = { horizontal: "center", vertical: "middle" };
+    signAnchor.alignment = { horizontal: "left", vertical: "middle" };
   }
-  sheet.mergeCells(signNameRow, signStart, signNameRow, lastCol);
-  const signName = sheet.getCell(signNameRow, signStart);
+  const signName = sheet.getCell(signNameRow, signCol);
   signName.value = "Phạm Minh Đức";
   signName.font = font({ size: 11, bold: true, color: { argb: black } });
-  signName.alignment = { horizontal: "center", vertical: "middle" };
+  signName.alignment = { horizontal: "left", vertical: "middle" };
 
   return book.xlsx.writeBuffer();
 }
