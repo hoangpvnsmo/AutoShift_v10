@@ -251,13 +251,15 @@ export async function readBoard(db, month, channel, checkChannel = channel, incl
     quota_override: ctx.months[month].quota_override ?? null,
     schedule: live,
     before: base,
-    swappable: ["1", "2", "3", "1,3", "OFF"],
-    alternatives: {
-      "1|3": merge,
-      "3|1": merge,
-      "1,3|OFF": split,
-      "OFF|1,3": split,
-    },
+    swappable: proposed ? ["1", "2", "3", "OFF"] : ["1", "2", "3", "1,3", "OFF"],
+    alternatives: proposed
+      ? {}
+      : {
+          "1|3": merge,
+          "3|1": merge,
+          "1,3|OFF": split,
+          "OFF|1,3": split,
+        },
     status: info.current ? "published" : "draft",
     changed: changedCells(base, live, history),
     notes,

@@ -359,7 +359,17 @@ test("OTHER calendar survives Excel, publication and edits outside shift version
   const revision = board.revision;
   const cell = { day, employee_id: 88, code: "1" };
   await api(path + "/proposed/edit", { revision, cells: [{ ...cell, code: "4" }], preview: true }, 400);
-  for (const code of ["1", "2", "3", "1,3"]) {
+  await api(path + "/proposed/edit", { revision, cells: [{ ...cell, code: "1,3" }], preview: true }, 400);
+  await api(
+    path + "/proposed/edit",
+    {
+      revision,
+      pairs: [[{ day, employee_id: 1 }, { day, employee_id: 3 }, "1,3"]],
+      preview: true,
+    },
+    400,
+  );
+  for (const code of ["1", "2", "3"]) {
     const preview = await api(path + "/proposed/edit", {
       revision,
       cells: [{ ...cell, code }],
@@ -412,6 +422,8 @@ test("OTHER calendar survives Excel, publication and edits outside shift version
   const edited = await readSchedule(editedFile, month, board.schedule);
   assert.equal(edited["2027-03-07"][88], "1,3");
   assert.equal(edited["2027-03-08"][88], "LD");
+  await api(path + "/import", { revision, month, schedule: edited, preview: true }, 400);
+  edited["2027-03-07"][88] = "3";
   const payload = { revision, month, schedule: edited, accept: true };
   assert.deepEqual((await api(path + "/import", { ...payload, preview: true })).checks, original.checks);
   await api(path + "/import", payload);
@@ -421,10 +433,10 @@ test("OTHER calendar survives Excel, publication and edits outside shift version
   assert.equal(live.schedule[day][88], "CT");
   assert.equal(live.schedule["2027-03-02"][88], "P");
   assert.equal(live.schedule["2027-03-03"][88], "OFF");
-  assert.equal(live.statistics.at(-1).basic_work, 25);
+  assert.equal(live.statistics.at(-1).basic_work, 24);
   assert.deepEqual(
     ["1", "2", "3"].map((k) => live.statistics.at(-1).counts[k]),
-    [2, 1, 2],
+    [1, 1, 2],
   );
   assert.deepEqual(live.schedule, edited);
   assert.deepEqual(live.checks, original.checks);
@@ -458,7 +470,7 @@ test("OTHER calendar survives Excel, publication and edits outside shift version
     cells: [{ ...cell, code: "P" }],
   });
   const leave = await api(path + "/official");
-  assert.equal(leave.statistics.at(-1).basic_work, 25);
+  assert.equal(leave.statistics.at(-1).basic_work, 24);
   assert.equal(leave.statistics.at(-1).counts.P, 2);
   await api(path + "/official/edit", { revision: leave.revision, accept: true, undo: leave.history[0].id });
   const roster = await api(personnel + "?month=" + month);

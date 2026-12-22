@@ -68,6 +68,9 @@ const focus = ref<PickedCell>(),
   file = ref<HTMLInputElement>();
 const assignmentAbroad = ref(false);
 const assignmentNote = ref("");
+const assignmentCodes = computed(() =>
+  Object.entries(codeLabels).filter(([c]) => !proposed || c !== "1,3"),
+);
 const needsNote = computed(() => ["CT", "DT"].includes(assignment.value));
 const active = computed(() => !!board.value?.version_id);
 const publishing = proposed && !props.registration;
@@ -258,7 +261,12 @@ function choose(person: Person, day: string, code: string | undefined, rect: DOM
     if (!admin.value && day < board.value!.today)
       return notify("Chỉ quản lý được sửa ngày đã qua.", true);
     if (!board.value!.swappable.includes(code || ""))
-      return notify("Chọn ca 1, 2, 3, 1,3 hoặc ngày nghỉ.", true);
+      return notify(
+        proposed
+          ? "Chọn ca 1, 2, 3 hoặc ngày nghỉ."
+          : "Chọn ca 1, 2, 3, 1,3 hoặc ngày nghỉ.",
+        true,
+      );
     const idx = keys.value.indexOf(key(cell));
     if (idx >= 0) {
       selected.value.splice(idx, 1);
@@ -649,7 +657,7 @@ function confirmReview(accept: boolean, approval: Approval) {
                   : ''
             "
           >
-            <option v-for="(label, c) in codeLabels" :value="c">
+            <option v-for="[c, label] in assignmentCodes" :key="c" :value="c">
               {{ codeText(c) || "OFF" }} · {{ label }}
             </option>
           </select></label

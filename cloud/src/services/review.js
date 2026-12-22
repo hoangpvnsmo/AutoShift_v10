@@ -92,6 +92,8 @@ export function prepareChanges(board, body, notes, admin) {
   const edits = new Map(),
     scopes = new Map();
   let action;
+  const allowDouble = board.kind !== "proposed";
+  const allowedCode = (code) => validCode(code) && (allowDouble || code !== "1,3");
   check(["schedule", "cells", "pairs", "undo"].filter((k) => Object.hasOwn(body, k)).length === 1);
   if (body.schedule) {
     check(
@@ -114,7 +116,12 @@ export function prepareChanges(board, body, notes, admin) {
         "Sai cơ cấu nhân sự ngày " + day,
       );
       for (const id of Object.keys(row)) {
-        check(validCode(data[id]), "Thiếu nhân sự hoặc sai mã ca ngày " + day);
+        check(
+          allowedCode(data[id]),
+          data[id] === "1,3"
+            ? "Lịch công bố không cho phép ca kép 1,3 ngày " + day
+            : "Thiếu nhân sự hoặc sai mã ca ngày " + day,
+        );
         schedule[day][id] = data[id];
       }
     }
@@ -141,7 +148,12 @@ export function prepareChanges(board, body, notes, admin) {
     action = "Sửa lịch";
     for (const c of body.cells) {
       const key = cell(c);
-      check(validCode(c.code), "Mã ca không hợp lệ.");
+      check(
+        allowedCode(c.code),
+        c.code === "1,3"
+          ? "Lịch công bố không cho phép ca kép 1,3."
+          : "Mã ca không hợp lệ.",
+      );
       const note = ["CT", "DT"].includes(c.code) ? c.note?.trim?.() : "";
       check(
         note != null && note.length <= 300 && (note || !["CT", "DT"].includes(c.code)),
