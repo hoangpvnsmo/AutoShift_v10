@@ -18,11 +18,9 @@ const dialog = ref(false);
 const busy = ref(false);
 const loading = ref(false);
 const month = ref("");
-const summaryScope = ref<"year" | "month">("year");
-const summaryMonth = ref(
-  state.month.startsWith(state.year + "-") ? state.month : `${state.year}-01`,
-);
 const employee = ref(0);
+const summaryMonth = ref("");
+const summaryEmployee = ref(0);
 const onlyExtra = ref(false);
 const form = reactive({ employee_id: 0, day: "", hours: "1", description: "" });
 
@@ -49,10 +47,9 @@ watch(
   () => state.year,
   () => {
     month.value = "";
-    summaryMonth.value = state.month.startsWith(state.year + "-")
-      ? state.month
-      : `${state.year}-01`;
     employee.value = 0;
+    summaryMonth.value = "";
+    summaryEmployee.value = 0;
     tasks.value = [];
     stats.value = [];
     load();
@@ -75,24 +72,32 @@ const total = computed(() =>
   ),
 );
 
+const staffOptions = computed(() => {
+  const map = new Map(stats.value.map((s) => [s.employee_id, s.name]));
+  for (const t of tasks.value)
+    if (!map.has(t.employee_id))
+      map.set(t.employee_id, t.employee_name || "#" + t.employee_id);
+  return [...map.entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.id - b.id);
+});
+
 // The planner excludes part-time tasks. The overtime report includes both groups.
-const annual = computed(() => {
-  const byMonth = summaryScope.value === "month";
+const summary = computed(() => {
+  const m = summaryMonth.value;
   const rows = new Map(
     stats.value.map((s) => [
       s.employee_id,
       {
         id: s.employee_id,
         name: s.name,
-        shift: byMonth
-          ? (s.monthly_shift_ot?.[summaryMonth.value] ?? 0)
-          : s.shift_ot_minutes,
+        shift: m ? (s.monthly_shift_ot?.[m] ?? 0) : s.shift_ot_minutes,
         extra: 0,
       },
     ]),
   );
   for (const t of tasks.value) {
-    if (byMonth && !t.day.startsWith(summaryMonth.value)) continue;
+    if (m && !t.day.startsWith(m)) continue;
     const row = rows.get(t.employee_id) ?? {
       id: t.employee_id,
       name: t.employee_name || "#" + t.employee_id,
@@ -102,15 +107,14 @@ const annual = computed(() => {
     if (t.status === "confirmed") row.extra += t.minutes;
     rows.set(row.id, row);
   }
-  return [...rows.values()].sort((a, b) => a.id - b.id);
+  return [...rows.values()]
+    .filter(
+      (r) =>
+        (!summaryEmployee.value || r.id === summaryEmployee.value) &&
+        (!onlyExtra.value || r.extra > 0),
+    )
+    .sort((a, b) => a.id - b.id);
 });
-const summary = computed(() =>
-  annual.value.filter(
-    (r) =>
-      (!employee.value || r.id === employee.value) &&
-      (!onlyExtra.value || r.extra > 0),
-  ),
-);
 
 function openForm() {
   const period = month.value || state.month;
@@ -235,7 +239,7 @@ async function status(id: number, action: "confirmed" | "cancelled") {
         </select>
         <select v-model="employee" aria-label="Lọc điều độ viên">
           <option :value="0">Tất cả điều độ viên</option>
-          <option v-for="r in annual" :key="r.id" :value="r.id">
+          <option v-for="r in staffOptions" :key="r.id" :value="r.id">
             {{ r.id }} · {{ r.name }}
           </option>
         </select>
@@ -325,44 +329,40 @@ async function status(id: number, action: "confirmed" | "cancelled") {
       <div class="panel-toolbar">
         <h2>
           {{
-            summaryScope === "year"
-              ? `Thống kê cả năm ${state.year}`
-              : `Thống kê tháng ${summaryMonth.slice(5)}/${state.year}`
+            summaryMonth
+              ? `Thống kê tháng ${Number(summaryMonth.slice(5))}/${state.year}`
+              : `Thống kê cả năm ${state.year}`
           }}
         </h2>
-        <div class="periods" role="group" aria-label="Phạm vi thống kê thêm giờ">
-          <button
-            type="button"
-            class="button"
-            :class="{ primary: summaryScope === 'year' }"
-            :aria-pressed="summaryScope === 'year'"
-            @click="summaryScope = 'year'"
-          >
-            Cả năm
-          </button>
-          <button
-            type="button"
-            class="button"
-            :class="{ primary: summaryScope === 'month' }"
-            :aria-pressed="summaryScope === 'month'"
-            @click="summaryScope = 'month'"
-          >
-            Theo tháng
-          </button>
-        </div>
-        <select
-          v-if="summaryScope === 'month'"
-          v-model="summaryMonth"
-          aria-label="Tháng thống kê thêm giờ"
-        >
+      </div>
+      <div class="panel-toolbar">
+        <ListFilter :size="16" />
+        <select v-model="summaryMonth" aria-label="Lọc tháng thống kê thêm giờ">
+          <option value="">Cả năm {{ state.year }}</option>
           <option
-            v-for="m in 12"
-            :key="m"
-            :value="`${state.year}-${String(m).padStart(2, '0')}`"
+            v-for="n in 12"
+            :key="n"
+            :value="`${state.year}-${String(n).padStart(2, '0')}`"
           >
-            Tháng {{ String(m).padStart(2, "0") }}/{{ state.year }}
+            Tháng {{ n }}
           </option>
         </select>
+        <select v-model="summaryEmployee" aria-label="Lọc nhân sự thống kê thêm giờ">
+          <option :value="0">Tất cả nhân sự</option>
+          <option v-for="r in staffOptions" :key="r.id" :value="r.id">
+            {{ r.id }} · {{ r.name }}
+          </option>
+        </select>
+        <button
+          v-if="summaryMonth || summaryEmployee"
+          class="button small"
+          @click="
+            summaryMonth = '';
+            summaryEmployee = 0;
+          "
+        >
+          Xóa lọc
+        </button>
         <label class="checkbox-line push-right"
           ><input type="checkbox" v-model="onlyExtra" />Chỉ hiện người có giờ
           làm thêm ngoài ca</label
