@@ -22,6 +22,7 @@ function difference(p: Statistics) {
           <th>ĐT</th>
           <th title="Nghỉ phép">P</th>
           <th>BKD</th>
+          <th v-if="byPeriod">Đổi ca</th>
           <th>OT ca <small>(giờ)</small></th>
           <th>OT ngoài giờ <small>(giờ)</small></th>
           <th>Công thực tế + OT</th>
@@ -46,6 +47,7 @@ function difference(p: Statistics) {
           <td>{{ person.counts.DT || 0 }}</td>
           <td>{{ person.counts.P || 0 }}</td>
           <td>{{ person.counts.BKD || 0 }}</td>
+          <td v-if="byPeriod">{{ person.swap_count || 0 }}</td>
           <td>{{ numberText(person.shift_ot_minutes / 60) }}</td>
           <td>{{ numberText(person.task_ot_minutes / 60) }}</td>
           <td>

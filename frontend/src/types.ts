@@ -86,6 +86,7 @@ export interface Statistics {
   counts: Record<string, number>;
   shift_ot_minutes: number;
   task_ot_minutes: number;
+  swap_count?: number;
   q: number;
   quota_complete?: boolean;
 }

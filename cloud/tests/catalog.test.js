@@ -229,6 +229,38 @@ test("Work periods split official duties, holidays, confirmed OT and manual quot
   assert.deepEqual(partial.annual,[{...partial.future[0],quota_complete:false}]);
 });
 
+test("Work periods count official self-swaps by actor, exclude admin-for-others and undone swaps", () => {
+  const days = ["2027-01-01", "2027-01-02", "2027-01-05"];
+  const byDay = (fn) => Object.fromEntries(days.map((d, i) => [d, fn(i)]));
+  const data = {
+    row: { current_revision_id: 1 },
+    names: { 1: "A", 2: "B", 3: "Admin" },
+    published: [{ month: "2027-01" }],
+    schedule: byDay(() => ({ 1: "1", 2: "2", 3: "3" })),
+    staff: byDay(() => ({ 1: { role: "SHIFT" }, 2: { role: "SHIFT" }, 3: { role: "SHIFT" } })),
+    ctx: { days, holidays: {}, standard_work: { "2027-01": { 1: 3, 2: 3, 3: 3 } }, overtime_entries: [] },
+    swapEvents: [
+      // Employee 1 swaps with 2 on past day -> +1 for 1 in past
+      { month: "2027-01", action: "Đổi ca", actor_id: 1, changes: JSON.stringify({ changes: [{ day: "2027-01-01", employee_id: 1 }, { day: "2027-01-01", employee_id: 2 }] }) },
+      // Admin 3 swaps 1 and 2 (admin not involved) -> 0
+      { month: "2027-01", action: "Đổi ca", actor_id: 3, changes: JSON.stringify({ changes: [{ day: "2027-01-02", employee_id: 1 }, { day: "2027-01-02", employee_id: 2 }] }) },
+      // Admin 3 swaps own shift on future day -> +1 for 3 in future
+      { month: "2027-01", action: "Đổi ca", actor_id: 3, changes: JSON.stringify({ changes: [{ day: "2027-01-05", employee_id: 3 }, { day: "2027-01-05", employee_id: 2 }] }) },
+      // Manual edit then undo -> undoes Sửa lịch, preserves Admin 3's swap
+      { month: "2027-01", action: "Sửa lịch", actor_id: 3, changes: "[]" },
+      { month: "2027-01", action: "Hoàn tác", actor_id: 3, changes: "[]" },
+      // Employee 2 swaps then undone -> 0 for 2
+      { month: "2027-01", action: "Đổi ca", actor_id: 2, changes: JSON.stringify({ changes: [{ day: "2027-01-05", employee_id: 2 }, { day: "2027-01-05", employee_id: 1 }] }) },
+      { month: "2027-01", action: "Hoàn tác", actor_id: 3, changes: "[]" },
+    ],
+  };
+  const { past, future, annual } = workPeriods(data, "2027-01-05");
+  const get = (rows, id) => rows.find((r) => r.employee_id === id).swap_count;
+  assert.deepEqual([get(past, 1), get(past, 2), get(past, 3)], [1, 0, 0]);
+  assert.deepEqual([get(future, 1), get(future, 2), get(future, 3)], [0, 0, 1]);
+  assert.deepEqual([get(annual, 1), get(annual, 2), get(annual, 3)], [1, 0, 1]);
+});
+
 test("Leadership duty counts once for every role, without shift OT or holiday duty", () => {
   const day = "2027-01-01", month = "2027-01";
   const schedule = { [day]: { 1:"LD", 2:"LD", 3:"LD" } };

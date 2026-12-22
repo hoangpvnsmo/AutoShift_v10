@@ -5,12 +5,38 @@ import { check } from "./catalog.js";
 const shiftMinutes = { 1: 45, 2: 30, 3: 30 };
 const codes = ["1", "2", "3", "BKD", "CT", "DT", "LD", "P", "OFF", "T"];
 
+function activeSwaps(events) {
+  const byMonth = new Map();
+  for (const e of events ?? []) {
+    let stack = byMonth.get(e.month);
+    if (!stack) byMonth.set(e.month, (stack = []));
+    if (e.action === "Hoàn tác") {
+      stack.pop();
+      continue;
+    }
+    if (e.action === "Sửa lịch" || e.actor_id == null) {
+      stack.push(null);
+      continue;
+    }
+    const raw = typeof e.changes === "string" ? JSON.parse(e.changes) : e.changes;
+    const list = Array.isArray(raw) ? raw : (raw?.changes ?? []);
+    const mine = list.filter((c) => Number(c.employee_id) === Number(e.actor_id));
+    stack.push(
+      mine.length
+        ? { employee_id: Number(e.actor_id), day: mine.map((c) => c.day).sort()[0] }
+        : null,
+    );
+  }
+  return [...byMonth.values()].flat().filter(Boolean);
+}
+
 export function workPeriods(data, today) {
   const { days } = data.ctx;
   const official = new Set(data.published.map(m => m.month));
   const missing = new Set(days.filter(d => d < today && !official.has(d.slice(0, 7))).map(d => d.slice(0, 7)));
   const elapsed = standardDays({ ...data.ctx, days: days.filter(d => d < today) }, today.slice(0, 7));
-  const totals = period => annualTotals(data, today, { period, missing, elapsed });
+  const swaps = activeSwaps(data.swapEvents);
+  const totals = period => annualTotals(data, today, { period, missing, elapsed, swaps });
   return { today, missing: [...missing], past: totals("past"), future: totals("future"), annual: totals("annual") };
 }
 
@@ -106,8 +132,16 @@ export function annualTotals(
       }
     }
   }
+  const swaps = new Map();
+  if (window?.swaps) {
+    for (const s of window.swaps) {
+      if (!includes(s.day)) continue;
+      swaps.set(s.employee_id, (swaps.get(s.employee_id) ?? 0) + 1);
+    }
+  }
   return Array.from(totals.values(), ({ lastMonth, monthly_shift_ot, ...item }) => ({
     ...item,
+    ...(window ? { swap_count: swaps.get(item.employee_id) ?? 0 } : {}),
     ...(operational && !window ? { monthly_shift_ot } : {}),
     q: item.basic_work + (item.shift_ot_minutes + item.task_ot_minutes) / 480,
   }));

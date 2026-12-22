@@ -66,6 +66,17 @@ export async function readYearData(
           "SELECT day,employee_id,code,note FROM registrations WHERE month LIKE ? AND code IN ('CT','DT')",
         )
         .bind(year + "-%"),
+      db
+        .prepare(
+          `SELECT e.month,e.action,e.changes,u.employee_id AS actor_id
+      FROM operation_events e
+      JOIN operation_months o ON o.month=e.month AND o.current IS NOT NULL AND o.epoch=e.epoch
+      LEFT JOIN users u ON lower(u.username)=lower(e.actor)
+      WHERE e.month LIKE ? AND e.channel='official'
+        AND e.action IN ('Đổi ca','Đổi ca đã xác nhận','Sửa lịch','Hoàn tác')
+      ORDER BY e.month,e.id ASC`,
+        )
+        .bind(year + "-%"),
     );
   if (jobId !== null)
     statements.push(
@@ -85,6 +96,7 @@ export async function readYearData(
     versions,
     published,
     registrations,
+    swapEvents,
   ] = results;
   const row = years.results[0];
   if (!row) return null;
@@ -131,6 +143,7 @@ export async function readYearData(
     proposed: report ? versions.results.filter(v => v.proposed).map(v => v.month) : undefined,
     published: published?.results,
     registrations: registrations?.results,
+    swapEvents: swapEvents?.results,
     core: JSON.parse(calendar.results[0]?.payload_json ?? "[]"),
     staff,
     schedule: roster,
