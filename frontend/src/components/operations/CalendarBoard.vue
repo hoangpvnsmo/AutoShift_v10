@@ -12,7 +12,7 @@ import {
   ChevronDown,
 } from "lucide-vue-next";
 import type { Approval } from "../../types";
-import { api, downloadExcel } from "../../api";
+import { api, downloadExcel, downloadApprovalExcel } from "../../api";
 import {
   admin,
   state,
@@ -479,6 +479,14 @@ function confirmReview(accept: boolean, approval: Approval) {
           <button class="button" :disabled="!active" @click="downloadExcel({ ...board, kind: publishing ? steps[step] : registration ? 'registration' : 'Lịch thực tế' }).catch(fail)"
             ><Download :size="15" />Xuất Excel</button
           >
+          <button
+            v-if="publishing && step === 'final'"
+            class="button"
+            :disabled="!active"
+            @click="downloadApprovalExcel(board).catch(fail)"
+          >
+            <Download :size="15" />Xuất lịch trình
+          </button>
           <button
             class="button legend-toggle"
             :aria-expanded="showLegend"

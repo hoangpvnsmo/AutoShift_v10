@@ -67,6 +67,10 @@ export async function downloadExcel(view: import("./types").MonthView) {
   const { writeSchedule, scheduleTitle } = await import("./excel");
   saveExcel(await writeSchedule(view), scheduleTitle(view.kind, view.month).replace(" · ", " - ") + ".xlsx");
 }
+export async function downloadApprovalExcel(view: import("./types").MonthView) {
+  const { writeApprovalSchedule } = await import("./excel");
+  saveExcel(await writeApprovalSchedule(view), `Lịch trình ký - ${view.month.slice(5)}-${view.month.slice(0, 4)}.xlsx`);
+}
 
 export function saveExcel(bytes:BlobPart,name:string){
   const url = URL.createObjectURL(new Blob([bytes], {

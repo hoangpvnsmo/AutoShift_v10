@@ -469,3 +469,146 @@ export async function writePersonnel(title: string, headers: string[], rows: Exc
     };
   return book.xlsx.writeBuffer();
 }
+
+export async function writeApprovalSchedule(view: MonthView & { today?: string }) {
+  const book = new ExcelJS.Workbook();
+  const { days, schedule } = view;
+  const lastCol = days.length + 2;
+  const sheet = book.addWorksheet(view.month);
+  sheet.pageSetup = {
+    orientation: "landscape",
+    paperSize: 9, // A4
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: 0,
+    margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 },
+  };
+
+  const font = (opts: Partial<ExcelJS.Font> = {}): Partial<ExcelJS.Font> => ({
+    name: "Times New Roman",
+    size: 11,
+    color: { argb: "FF" + ink },
+    ...opts,
+  });
+  const black = "FF000000";
+  const leftEnd = Math.min(11, Math.floor(lastCol / 2));
+  const rightStart = Math.max(leftEnd + 1, lastCol - 15);
+  const stamp = /^\d{4}-\d{2}-\d{2}$/.test(view.today ?? "")
+    ? view.today!
+    : new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+  const [ty, tm, td] = stamp.split("-");
+  const [my, mm] = view.month.split("-");
+
+  const headerLines: [number, number, number, string, Partial<ExcelJS.Font>][] = [
+    [1, 1, leftEnd, "CÔNG TY VẬN HÀNH HỆ THỐNG ĐIỆN VÀ", { size: 10, color: { argb: black } }],
+    [2, 1, leftEnd, "THỊ TRƯỜNG ĐIỆN QUỐC GIA", { size: 10, color: { argb: black } }],
+    [3, 1, leftEnd, "PHÒNG ĐIỀU ĐỘ", { size: 10, bold: true, underline: true, color: { argb: black } }],
+    [4, 1, leftEnd, "Số: ....../ĐĐ", { size: 10, color: { argb: black } }],
+    [1, rightStart, lastCol, "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM", { size: 10, bold: true, color: { argb: black } }],
+    [2, rightStart, lastCol, "Độc lập - Tự do - Hạnh phúc", { size: 10, bold: true, underline: true, color: { argb: black } }],
+    [3, rightStart, lastCol, `Hà Nội, ngày ${td} tháng ${tm} năm ${ty}`, { size: 10, italic: true, color: { argb: black } }],
+    [5, 1, lastCol, `LỊCH ĐI CA THÁNG ${mm} NĂM ${my}`, { size: 13, bold: true, color: { argb: black } }],
+  ];
+  for (const [r, c1, c2, text, f] of headerLines) {
+    sheet.mergeCells(r, c1, r, c2);
+    const cell = sheet.getCell(r, c1);
+    cell.value = text;
+    cell.font = font(f);
+    cell.alignment = { horizontal: "center", vertical: "middle" };
+  }
+  [16, 16, 17, 16, 24].forEach((h, i) => (sheet.getRow(i + 1).height = h));
+
+  const headRow1 = 6;
+  const headRow2 = 7;
+  sheet.mergeCells(headRow1, 1, headRow2, 1);
+  sheet.mergeCells(headRow1, 2, headRow2, 2);
+  sheet.getCell(headRow1, 1).value = "Số\nTT";
+  sheet.getCell(headRow1, 2).value = "Họ và tên";
+  const weekdays = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+  days.forEach((d, i) => {
+    sheet.getCell(headRow1, i + 3).value = d.day;
+    sheet.getCell(headRow2, i + 3).value = weekdays[d.weekday];
+  });
+  sheet.getRow(headRow1).height = 20;
+  sheet.getRow(headRow2).height = 19;
+  for (const r of [headRow1, headRow2]) {
+    for (let c = 1; c <= lastCol; c++) {
+      const cell = sheet.getCell(r, c);
+      const d = days[c - 3];
+      const rest = d && d.weekday > 4 && !d.holiday;
+      cell.fill = fill(d?.holiday ? "B42318" : rest ? "2464B5" : navy);
+      cell.font = font({ size: r === headRow2 && c >= 3 ? 10 : 11, bold: true, color: { argb: "FFFFFFFF" } });
+      cell.alignment = { horizontal: "center", vertical: "middle", wrapText: c === 1 };
+      cell.border = border;
+    }
+  }
+
+  const order = { SHIFT: 0, ADMIN: 1, OTHER: 2, INACTIVE: 3 };
+  const people = [...view.employees]
+    .filter((p) => p.role !== "INACTIVE")
+    .sort((a, b) => order[a.role] - order[b.role]);
+  const displayCode = (v?: string | null) => {
+    if (!v || v === "OFF" || v === "BKD") return null;
+    if (v === "LD") return "LĐ";
+    if (v === "DT") return "ĐT";
+    return /^[123]$/.test(v) ? Number(v) : v;
+  };
+  people.forEach((p, idx) => {
+    const r = headRow2 + 1 + idx;
+    const row = sheet.getRow(r);
+    row.height = 20;
+    const stt = row.getCell(1);
+    stt.value = idx + 1;
+    stt.font = font({ size: 11 });
+    stt.alignment = { horizontal: "center", vertical: "middle" };
+    stt.fill = fill("FFFFFF");
+    stt.border = border;
+
+    const nameCell = row.getCell(2);
+    nameCell.value = p.name;
+    nameCell.font = font({ size: 11 });
+    nameCell.alignment = { horizontal: "left", vertical: "middle" };
+    nameCell.fill = fill("FFFFFF");
+    nameCell.border = border;
+
+    days.forEach((d, i) => {
+      const cell = row.getCell(i + 3);
+      const raw = schedule[d.date]?.[p.id];
+      const rest = d.weekday > 4 && !d.holiday;
+      const special = ["LD", "P", "CT", "DT"].includes(raw ?? "");
+      cell.value = displayCode(raw);
+      cell.fill = fill(d.holiday ? "FDEBEC" : rest ? weekend : "FFFFFF");
+      cell.font = font({ size: 11, bold: special, color: { argb: "FF" + (special ? "6D28D9" : ink) } });
+      cell.alignment = { horizontal: "center", vertical: "middle" };
+      cell.border = border;
+      if (typeof cell.value === "string") cell.numFmt = "@";
+    });
+  });
+
+  sheet.getColumn(1).width = 5;
+  sheet.getColumn(2).width = 24;
+  for (let c = 3; c <= lastCol; c++) sheet.getColumn(c).width = 4.5;
+
+  const footerRow = headRow2 + people.length + 2;
+  sheet.mergeCells(footerRow, 1, footerRow, leftEnd);
+  const noteCell = sheet.getCell(footerRow, 1);
+  noteCell.value = "Ghi chú";
+  noteCell.font = font({ size: 11, bold: true, underline: true, color: { argb: black } });
+  noteCell.alignment = { horizontal: "left", vertical: "middle" };
+
+  const signStart = Math.max(leftEnd + 1, lastCol - 10);
+  sheet.mergeCells(footerRow, signStart, footerRow, lastCol);
+  const signTitle = sheet.getCell(footerRow, signStart);
+  signTitle.value = "Lãnh đạo phòng";
+  signTitle.font = font({ size: 11, bold: true, color: { argb: black } });
+  signTitle.alignment = { horizontal: "center", vertical: "middle" };
+
+  const signNameRow = footerRow + 5;
+  sheet.mergeCells(signNameRow, signStart, signNameRow, lastCol);
+  const signName = sheet.getCell(signNameRow, signStart);
+  signName.value = "Phạm Minh Đức";
+  signName.font = font({ size: 11, bold: true, color: { argb: black } });
+  signName.alignment = { horizontal: "center", vertical: "middle" };
+
+  return book.xlsx.writeBuffer();
+}

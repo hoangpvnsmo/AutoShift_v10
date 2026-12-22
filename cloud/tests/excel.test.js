@@ -6,7 +6,7 @@ import { isolatedSite } from "./isolated-site.js";
 import { monthVersion } from "../src/repositories/year-data.js";
 import { defaults } from "../src/services/catalog.js";
 import { createRequire } from "node:module";
-import { writeSchedule, readSchedule, writePersonnel } from "../../frontend/src/excel.ts";
+import { writeSchedule, writeApprovalSchedule, readSchedule, writePersonnel } from "../../frontend/src/excel.ts";
 import { reviewUi } from "../../frontend/tests/planning.mjs";
 
 test("XLSX → preview → scoped exception → publication and recheck after edits", async (t) => {
@@ -236,6 +236,55 @@ test("Workbook rejects formula cells, wrong dates and missing IDs; accepts Excel
   person.getCell(1).value = null;
   await assert.rejects(read(), /Thiếu dòng/);
 });
+test("Approval schedule export formats sign-off form, hides BKD/OFF, and preserves official palette", async () => {
+  const buf = await writeApprovalSchedule({
+    month: "2027-01",
+    today: "2026-12-22",
+    kind: "official",
+    status: "published",
+    version_id: 1,
+    days: [
+      { date: "2027-01-01", day: 1, weekday: 4, holiday: "Tết Dương lịch" },
+      { date: "2027-01-02", day: 2, weekday: 5, holiday: null },
+      { date: "2027-01-04", day: 4, weekday: 0, holiday: null },
+    ],
+    employees: [
+      { id: 1, name: "Nguyễn Văn A", role: "SHIFT", leader: true },
+      { id: 2, name: "Trần Văn B", role: "OTHER", leader: false },
+    ],
+    schedule: {
+      "2027-01-01": { 1: "1", 2: "OFF" },
+      "2027-01-02": { 1: "BKD", 2: "LD" },
+      "2027-01-04": { 1: "DT", 2: "T" },
+    },
+    statistics: [],
+    registrations: [],
+  });
+  const book = new Workbook();
+  await book.xlsx.load(buf);
+  const sheet = book.getWorksheet("2027-01");
+  assert.ok(sheet);
+  assert.equal(sheet.getCell("A5").value, "LỊCH ĐI CA THÁNG 01 NĂM 2027");
+  assert.equal(sheet.getCell("C6").fill.fgColor.argb, "FFB42318");
+  assert.equal(sheet.getCell("D6").fill.fgColor.argb, "FF2464B5");
+  assert.equal(sheet.getCell("E6").fill.fgColor.argb, "FF0B4EA2");
+  assert.equal(sheet.getCell("C8").value, 1);
+  assert.equal(sheet.getCell("C8").fill.fgColor.argb, "FFFDEBEC");
+  assert.equal(sheet.getCell("D8").value, null);
+  assert.equal(sheet.getCell("D8").fill.fgColor.argb, "FFE9F3FB");
+  assert.equal(sheet.getCell("E8").value, "ĐT");
+  assert.equal(sheet.getCell("E8").font.color.argb, "FF6D28D9");
+  assert.equal(sheet.getCell("C9").value, null);
+  assert.equal(sheet.getCell("D9").value, "LĐ");
+  assert.equal(sheet.getCell("E9").value, "T");
+  assert.equal(sheet.getCell("A11").value, "Ghi chú");
+  const texts = [];
+  sheet.eachRow((r) => r.eachCell((c) => texts.push(String(c.value ?? ""))));
+  assert.ok(texts.includes("Lãnh đạo phòng"));
+  assert.ok(texts.includes("Phạm Minh Đức"));
+  assert.ok(!texts.some((t) => t.includes("Các ĐĐV")));
+});
+
 test("Personnel export writes selected columns and literal cell values", async () => {
   const buf = await writePersonnel(
     "Danh sách nhân sự · Tháng 03/2027 · 2 người",
