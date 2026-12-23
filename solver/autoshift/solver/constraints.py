@@ -39,12 +39,10 @@ def build_model(ctx, locked_cells=None, require_future=False, *, minimum_as_exac
                 allowed = ([ordinary, "OFF"] if strict_admin(rules) else [ordinary]) + [
                     s for s in SHIFTS if can_assign_shift(person, s, d, rules)
                 ]
-                if (
-                    fixed == "OFF"
-                    or fixed == "T"
-                    and (d not in ctx.holidays or rules["admin_holiday_work"])
-                ):
-                    allowed.append(fixed)
+            if fixed == "T" and (d not in ctx.holidays or rules["admin_holiday_work"]):
+                allowed.append("T")
+            if fixed == "OFF":
+                allowed.append("OFF")
             if fixed in ("CT", "DT", "BKD"):
                 allowed.append(fixed)
             allowed = sorted(set(allowed))

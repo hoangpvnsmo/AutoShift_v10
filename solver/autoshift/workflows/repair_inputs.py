@@ -129,8 +129,8 @@ def prepare_repair(
             or i not in active_staff(ctx.staff[d])
         ):
             raise ValueError("Invalid request day/employee")
-        if code is not None and code not in (*SPECIAL, "OFF"):
-            raise ValueError("Request code must be CT, DT, BKD, OFF or None to cancel")
+        if code is not None and code not in (*SPECIAL, "T", "OFF"):
+            raise ValueError("Request code must be CT, DT, BKD, T, OFF or None to cancel")
         if (d, i) in edits:
             raise ValueError("Duplicate request changes; use one final value per cell")
         edits[d, i] = code
@@ -156,7 +156,7 @@ def prepare_repair(
     protected.update({k: v for k, v in immutable_requests.items() if k[0] in selected})
     for key, code in edits.items():
         if (
-            code in ("CT", "DT")
+            code in ("CT", "DT", "T")
             and code != reference[key[0]][key[1]]
             and code_start(key[0], code, ctx.months[month]["rules"]) <= as_of
         ):

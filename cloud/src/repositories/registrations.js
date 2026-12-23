@@ -120,8 +120,8 @@ export function validateCell(day, original, code, rules, lock, now) {
     elapsed = start <= now;
   }
   check(
-    !(["CT", "DT"].includes(code) && day === today && code !== original),
-    "Không thể thêm công tác hoặc đào tạo sau khi ngày đã bắt đầu.",
+    !(["CT", "DT", "T"].includes(code) && day === today && code !== original),
+    "Không thể thêm CT, ĐT hoặc T sau khi ngày đã bắt đầu.",
   );
   const fixed = lock ? lock.code : elapsed ? original : undefined;
   check(
@@ -148,7 +148,7 @@ export async function registerDays(db, user, month, body) {
   check(
     Number.isSafeInteger(id) &&
       id > 0 &&
-      ["BKD", "CT", "DT", "DELETE"].includes(code),
+      ["BKD", "CT", "DT", "T", "DELETE"].includes(code),
   );
   check(
     validDate(day) &&
@@ -236,7 +236,10 @@ export async function registerDays(db, user, month, body) {
           r.kind === "LOCK" &&
           ["APPROVED", "APPLIED"].includes(r.status),
       );
-      validateCell(d, roster[d][id], code, ctx.months[month].rules, lock, now);
+      const rules = ctx.months[month].rules;
+      check(code !== "T" || !Object.hasOwn(ctx.holidays, d) || rules.admin_holiday_work,
+        "Cấu hình không cho phép đi T ngày lễ.");
+      validateCell(d, roster[d][id], code, rules, lock, now);
     }
     const prev = existing.results.find((r) => r.day === d);
     if (code === "DELETE" ? !prev : prev?.code === code && prev.note === note && prev.abroad === abroad)

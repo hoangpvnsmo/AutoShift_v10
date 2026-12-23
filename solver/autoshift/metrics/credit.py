@@ -7,7 +7,7 @@ from datetime import date
 from autoshift.rules.definitions import CODES, SHIFTS, active_staff
 
 WORK = {
-    "SHIFT": frozenset((*SHIFTS, "CT", "DT")),
+    "SHIFT": frozenset((*SHIFTS, "CT", "DT", "T")),
     "ADMIN": frozenset((*SHIFTS, "CT", "DT", "T")),
 }
 
@@ -22,10 +22,6 @@ def check_cells(ctx, schedule):
             raise ValueError(f"{d}: missing or inactive employee cells.")
         if any(not isinstance(c, str) or c not in CODES for c in rows.values()):
             raise ValueError(f"{d}: invalid roster code.")
-        if any(
-            c == "T" and ctx.staff[d][i]["role"] == "SHIFT" for i, c in rows.items()
-        ):
-            raise ValueError(f"{d}: SHIFT cannot have T.")
 
 
 def complete_month(ctx, m):

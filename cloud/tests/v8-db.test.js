@@ -327,6 +327,16 @@ async function exerciseRoutes(db) {
   assert.equal(march.revision, 2);
   assert.equal(march.schedule[request.day][1], "OFF");
   assert.equal((await route(base)).months[2].request_generation, 1);
+  const tRequest = {...request,code:"T",revision:march.revision,note:"",abroad:null};
+  await route(registration,"POST",{...tRequest,abroad:true},employee,400);
+  await route(registration,"POST",{...tRequest,employee_id:2},employee,403);
+  await route(registration,"POST",tRequest,employee);
+  const tBoard = await route("/operations/2096-03/proposed");
+  assert.equal(tBoard.registrations.length,2);
+  assert.ok(tBoard.registrations.every(r=>r.code==="T" && r.abroad===null && r.note===""));
+  assert.equal(tBoard.schedule[request.day][1],"OFF");
+  await route(registration,"POST",{...tRequest,revision:tBoard.revision,code:"DELETE"},employee);
+  assert.deepEqual((await route("/operations/2096-03/proposed")).registrations,[]);
   const report = await route(
     base + "/reports?month=2&group=SHIFT",
     "GET",

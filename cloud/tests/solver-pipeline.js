@@ -193,7 +193,23 @@ test(
       day, employee_id:abroadId, code:"CT", abroad:true, note:"Training",
       revision:(await api(path)).state.operation_revision,
     });
+    const tDay = month + "-19";
+    const tId = before.employees.find(p => p.role === "SHIFT" && p.id !== id && !p.leader &&
+      ["1","2","3"].includes(before.schedule[tDay][p.id])).id;
+    const registerT = async code => api(path + "/registrations", {
+      day:tDay, employee_id:tId, code, revision:(await api(path)).state.operation_revision,
+    });
+    await registerT("T");
     const repair = await run("repair", { month });
+    assert.equal(repair.preview.schedule[tDay][tId],"T");
+    assert.equal(repair.preview.statistics_warning,"");
+    const creditT = repair.preview.statistics.find(p=>p.employee_id===tId);
+    assert.equal(creditT.counts.T,1);
+    assert.equal(creditT.basic_work,creditT.counts[1]+creditT.counts[2]+creditT.counts[3]+1);
+    assert.equal(repair.preview.registrations.find(r=>r.employee_id===tId && r.day===tDay).abroad,null);
+    for (const p of before.employees.filter(p=>p.role==="SHIFT"))
+      for (const [date,row] of Object.entries(repair.preview.schedule))
+        if (row[p.id]==="T") assert.ok(date===tDay && p.id===tId);
     const stages = () => db.prepare(`SELECT id,stage,source_id,version_id,recalled_at
       FROM schedule_stages WHERE month=? ORDER BY id`).bind(month).all().then(r => r.results);
     const [input, output] = await stages();
@@ -245,6 +261,7 @@ test(
     assert.equal(published.source_id,firstStage.id);
     assert.equal(published.version_id,official.version_id);
     assert.equal(official.schedule[day][id], "BKD");
+    assert.equal(official.schedule[tDay][tId],"T");
     assert.equal(official.schedule[day][abroadId],"CT");
     assert.equal(official.abroad[day+":"+abroadId],true);
     assert.ok((await api("/work-events")).events.some(e=>e.name==="Training" && e.abroad));
@@ -301,7 +318,9 @@ test(
     assert.equal(historical.registrations.find(r => r.employee_id === abroadId).abroad,1);
     assert.equal((await api(path)).registrations.find(r => r.employee_id === id).code,"DT");
     assert.equal((await api(path)).schedule[day][id], "OFF");
+    await registerT("DELETE");
     const rerun = await run("repair", {month});
+    assert.notEqual(rerun.preview.schedule[tDay][tId],"T");
     assert.equal(rerun.preview.registrations.find(r => r.employee_id === id).code,"DT");
     assert.deepEqual((await api(path + "?job_id=" + repair.id)).registrations,historical.registrations);
     const chain = await stages();

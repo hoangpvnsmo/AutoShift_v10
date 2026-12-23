@@ -24,7 +24,7 @@ test("Configured shift times including double shift", () => {
 test("Cell popup", async () => cellActionsUi());
 test("Today column", async () => todayColumnUi());
 
-for (const flow of ["swap", "edit", "register-base", "register-temp", "repair"]) {
+for (const flow of ["swap", "edit", "register-base", "register-temp", "register-T", "repair"]) {
   test("Grid date keys: " + flow, () => scheduleFlowUi(flow));
 }
 

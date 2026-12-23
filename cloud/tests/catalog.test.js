@@ -1,3 +1,4 @@
+import { assertSchedule } from "../src/services/planning.js";
 import { workPeriods } from "../src/services/statistics.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -313,4 +314,19 @@ test("Work periods filter by month without leaking other months", () => {
   const jan = workPeriods(data, "2027-01-10", "01");
   assert.deepEqual(jan.missing, ["2027-01"]);
   assert.deepEqual(jan.past, []);
+});
+
+test("SHIFT T needs an approved fixed day, counts once, and cannot be added after midnight", () => {
+  const day="2027-03-19", row={1:"T",2:"T"};
+  const ctx={days:[day],staff:{[day]:{1:{role:"SHIFT"},2:{role:"ADMIN"}}},requests:[]};
+  assert.throws(()=>assertSchedule(ctx,{[day]:row}));
+  const request={day,employee_id:1,kind:"FIXED",code:"T",status:"PENDING"};
+  ctx.requests.push(request);
+  assert.throws(()=>assertSchedule(ctx,{[day]:row}));
+  request.status="APPROVED";
+  assertSchedule(ctx,{[day]:row});
+  assert.equal(monthlyTotals({[day]:row},[{id:1}],{})[0].basic_work,1);
+  const midnight=Date.parse(day+"T00:00:00+07:00");
+  validateCell(day,"OFF","T",{},null,midnight-1);
+  assert.throws(()=>validateCell(day,"OFF","T",{},null,midnight));
 });

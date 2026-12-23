@@ -42,3 +42,20 @@ test("employee migration rolls back when one number represents different names",
   assert.equal(db.prepare("SELECT person_key FROM work_event_members").get().person_key,"7:sample");
   assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='employees'").get().n,0);
 });
+
+test("Migration 0019 preserves registrations, flags, constraints and monthly index", t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(()=>db.close());
+  for (const file of readdirSync("migrations").sort())
+    if (file.endsWith(".sql") && file < "0019") db.exec(sql(file));
+  const insert = () => db.prepare("INSERT INTO registrations VALUES('2099-01','2099-01-01',?,?,'test','old','stamp',?)");
+  ["CT","DT","BKD","OFF",null].forEach((code,i)=>insert().run(i+1,code,i<2?i:null));
+  const all = () => db.prepare("SELECT * FROM registrations ORDER BY employee_id").all();
+  const before=all();
+  db.exec(sql("0019_registration_t.sql"));
+  assert.deepEqual(all(),before);
+  insert().run(6,"T",null);
+  assert.throws(()=>insert().run(6,"CT",null),/UNIQUE/);
+  assert.throws(()=>insert().run(7,"X",null),/CHECK/);
+  assert.ok(db.prepare("PRAGMA index_list(registrations)").all().some(i=>i.name==="registrations_month"));
+});

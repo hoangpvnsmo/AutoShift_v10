@@ -641,3 +641,25 @@ Worker tạo tab theo tháng và năm (12-2027, 01-2028…) khi có lịch thự
 - `sheets-checks.js` tạo công thức và dữ liệu ẩn trong `_QUY_TAC` gồm ID, quyền phụ trách, ca cuối tháng trước và định biên. Ẩn tab không phải cơ chế phân quyền. Chỉ chia sẻ file với người được phép xem các dữ liệu này. `sheets-grid.js` đưa công thức vào cùng lượt ghi. `sheets.js` theo dõi phiên bản quy tắc để tạo lại khi cần. Không thêm bảng D1.
 - Khi web lỗi, quản lý nhân bản tab tháng trong cùng file, giữ tên riêng cho bản sao và chỉ sửa mã ca. Không chèn, xóa, đảo dòng hay sửa công thức. Bản sao vẫn dùng quy tắc chung và tham chiếu tab tháng trước gốc. Khi web phục hồi, đối chiếu và cập nhật các thay đổi trên AutoShift. Không đồng bộ ngược. Đây là cảnh báo, không chặn chỉnh sửa.
 - `cloud/tests/sheets.test.js` kiểm tra công thức sinh ra, nhóm Khác, ca kép, đổi năm theo ID, tắt quy tắc và thu hồi. Bộ cloud local đạt 94/94, 0 lỗi. Wrangler dry-run đạt. Chưa kiểm tra bộ máy tính công thức thực của Google. Khi nghiệm thu, thử đổi ca kép, thiếu phụ trách, ca 3 sang 1 và thiếu lịch tháng trước trên bản sao. Kiểm tra cả ngày đầu tháng sau khi sửa ngày cuối tháng.
+
+## Đăng ký T trong Repair tháng
+
+V8 đã có mã T cho hành chính. V10 cho phép người đi ca đăng ký T theo ngày hoặc khoảng ngày trong tháng, trên ca trực hoặc OFF. Mỗi T tính một công, không tham gia định biên 1–2–3. Repair giữ T đã đăng ký, tìm người đủ điều kiện thay ca và cân đối theo mục tiêu hiện có. Không đảm bảo người đăng ký được xếp bù đúng một ca khác. Không tự sinh T cho nhóm toàn phần hoặc đặt chỉ tiêu T theo tháng.
+
+### Phạm vi thay đổi
+
+- `cloud/migrations/0019_registration_t.sql` mở rộng CHECK của registrations bằng cách sao chép bảng và khôi phục chỉ mục tháng. Không thêm bảng lâu dài.
+- `cloud/src/repositories/registrations.js` kiểm tra mã, thời điểm và ngày lễ. Trong `cloud/src/services`, `planning.js` kiểm tra T của nhóm toàn phần có yêu cầu cố định hợp lệ, `statistics.js` nhận T khi tính công.
+- Trong `solver/autoshift`, `workflows/repair_inputs.py` nhận yêu cầu T, `solver/constraints.py` cho phép T cố định, `rules/validator.py` kiểm tra độc lập và `metrics/credit.py` tính công. Giữ cách xếp T thông thường của nhóm bán phần.
+- Trong `frontend/src/components/operations`, `RegistrationDialog.vue` thêm T · Hành chính, `RepairRegistrations.vue` đếm ngày T.
+- Trong `cloud/tests`, `catalog.test.js`, `employee-migration.test.js`, `v8-db.test.js` và `solver-pipeline.js` kiểm tra điều kiện, dữ liệu cũ, quyền và vòng đời lịch. Trong `frontend/tests`, `dates.test.mjs` và `planning.mjs` kiểm tra thao tác đăng ký.
+
+### Kết quả local và nghiệm thu
+
+Dữ liệu giả lập, 115/115 PASS, 0 FAIL. Backend 99, giao diện 15, tích hợp Worker + D1 local + OR-Tools 1. Annual, cân bằng năm, Replan, Repair và Repair Tết chạy được. Bài Tết còn mục tiêu mềm chưa đạt (RESIDUAL_REMAINS). Build frontend đạt, có cảnh báo gói ExcelJS trên 500 kB.
+
+1. Mở đăng ký tháng demo, chọn ngày trực tương lai và chọn T. Thử thêm một khoảng ngày OFF. Không có trường nội dung hoặc nước ngoài.
+2. Chạy Repair, kiểm tra T đúng ngày, đủ định biên và tổng công. Công bố trên demo rồi đối chiếu T. Thử ngày bị khóa, ngày đã bắt đầu và ngày lễ cấm T.
+3. Thu hồi, hoàn tác theo quy trình, xóa đăng ký T và chạy lại Repair. Kiểm tra lịch sử lần chạy trước vẫn giữ T.
+
+Chỉ thử migration local. Khi triển khai cần áp dụng 0019, cập nhật Worker và frontend, khởi động lại Solver với mã mới trước khi nhận tác vụ.

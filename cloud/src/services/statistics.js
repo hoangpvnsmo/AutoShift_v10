@@ -85,8 +85,7 @@ export function annualTotals(
       const role = staff[day][id]?.role;
       check(
         ["SHIFT", "ADMIN", "OTHER"].includes(role) &&
-          (codes.includes(code) || ((operational || role === "OTHER") && code === "1,3")) &&
-          (operational || role !== "SHIFT" || code !== "T"),
+          (codes.includes(code) || ((operational || role === "OTHER") && code === "1,3")),
         invalid,
         409,
       );

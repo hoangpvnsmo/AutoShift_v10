@@ -71,7 +71,7 @@ async function save(remove = false) {
       </div>
       <div class="op-options">
         <button
-          v-for="k in ['BKD', 'CT', 'DT']"
+          v-for="k in ['BKD', 'CT', 'DT', 'T']"
           type="button"
           :class="['button', code === k ? 'primary' : '']"
           @click="code = k as typeof code; abroad = k === existing?.code && !!existing?.abroad"

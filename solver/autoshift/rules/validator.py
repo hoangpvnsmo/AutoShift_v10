@@ -7,6 +7,7 @@ A missing input is different from a violated rule. Both block a PASS.
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 
+from autoshift.domain.schedule import fixed_cells
 from .admin_policy import ADMIN_WORK, admin_months
 from .definitions import CODES, SHIFTS, active_staff, can_assign_shift, shift_interval
 
@@ -211,6 +212,7 @@ def validate(
 
 def _check_daily(ctx, all_rows, profiles, error, block):
     # Daily rules (R0, R1, R7, R8, R9, R10).
+    fixed = fixed_cells(ctx, {})
     for d in ctx.days:
         rows = all_rows[d]
         people = active_staff(ctx.staff[d])
@@ -227,8 +229,8 @@ def _check_daily(ctx, all_rows, profiles, error, block):
                     i,
                     int(c),
                 )
-            if c == "T" and p["role"] != "ADMIN":
-                error("R8", "T is reserved for ADMIN.", d, i)
+            if c == "T" and p["role"] != "ADMIN" and fixed.get((d, i)) != "T":
+                error("R8", "SHIFT requires an approved T request.", d, i)
             if (
                 c == "T"
                 and d in ctx.holidays

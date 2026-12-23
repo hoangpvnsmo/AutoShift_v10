@@ -13,7 +13,7 @@ const showLegend = ref(false);
 const rows = computed(() => props.data.registrations);
 const cells = computed(() => registrationCells(rows.value));
 const counts = computed(() =>
-  ["BKD", "CT", "DT"].map((code) => ({
+  ["BKD", "CT", "DT", "T"].map((code) => ({
     code,
     count: rows.value.filter((row) => row.code === code).length,
   })),

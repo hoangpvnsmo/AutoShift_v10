@@ -97,6 +97,9 @@ export function jobOptions(body, row, core, now = Date.now()) {
 }
 
 export function assertSchedule(ctx, schedule) {
+  const fixedT = new Set((ctx.requests ?? [])
+    .filter(r => r.code === "T" && ["FIXED","LOCK"].includes(r.kind) && ["APPROVED","APPLIED"].includes(r.status))
+    .map(r => r.day + ":" + r.employee_id));
   check(
     schedule && Object.keys(schedule).length === ctx.days.length,
     "Kết quả thiếu ngày.",
@@ -116,7 +119,7 @@ export function assertSchedule(ctx, schedule) {
       check(
         ["SHIFT", "ADMIN"].includes(role) &&
           (["1", "2", "3", "OFF", "CT", "DT", "BKD"].includes(code) ||
-            (role === "ADMIN" && code === "T")),
+            (code === "T" && (role === "ADMIN" || fixedT.has(d + ":" + id)))),
         "Mã ca hoặc nhân sự không hợp lệ.",
       );
     }

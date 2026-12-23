@@ -695,14 +695,14 @@ export async function scheduleFlowUi(flow) {
   const state = { month, today: day, years: [], user: { role: "employee", employee_id: 1 } };
   const store = {
     state, admin: vue.ref(false), codeText: String, dateText: String,
-    codeLabels: { 1: "Night", 2: "Day", BKD: "Unavailable" },
+    codeLabels: { 1: "Night", 2: "Day", BKD: "Unavailable", T: "Hành chính" },
     roleLabels: { SHIFT: "Shift", ADMIN: "Partial", OTHER: "Other" },
     notify() {}, fail: assert.fail,
   };
   const proposed = flow.startsWith("register");
   const data = {
     month, version_id: 1, revision: 7, today: day, demo: false, opened: true,
-    published: !proposed, temporary: flow !== "register-base",
+    published: !proposed, temporary: flow === "register-temp" || !proposed,
     employees: [{id: 1, name: "A", role: "SHIFT"}, {id: 2, name: "B", role: "ADMIN"}],
     days: [day, next].map((date, i) => ({date, day: i ? 16 : 5, weekday: i ? 5 : 1})),
     schedule: { [day]: {1: "1", 2: "2"}, [next]: {1: "2", 2: "1"} },
@@ -749,6 +749,10 @@ export async function scheduleFlowUi(flow) {
       return;
     }
     if (proposed) {
+      if (flow === "register-T") {
+        await click("T · Hành chính");
+        assert.doesNotMatch(text(root), /Nước ngoài|Nội dung công tác|Nội dung đào tạo/);
+      }
       const inputs = all().filter(n => n.props.placeholder === "dd/mm/yyyy");
       assert.deepEqual(inputs.map(n=>n.value), ["05/01/2027","05/01/2027"]);
       inputs[1].props.onInput({target:{value:"16/01/2027"}});
@@ -757,7 +761,9 @@ export async function scheduleFlowUi(flow) {
       assert.equal(posts[0].path, "/months/2027-01/registrations");
       assert.equal(posts[0].body.until, next);
       assert.equal(posts[0].body.day, day);
-      assert.equal(posts[0].body.code, "BKD");
+      assert.equal(posts[0].body.code, flow === "register-T" ? "T" : "BKD");
+      assert.equal(posts[0].body.note, "");
+      assert.equal(posts[0].body.abroad, null);
     } else {
       if (flow === "swap") {
         await click("Đổi ca");
