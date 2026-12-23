@@ -17,7 +17,7 @@ class Objective:
 
 
 _DESCRIPTIONS = {
-    "HOLIDAY_FAIR": "Fair duty per holiday event; remainder goes to SHIFT first",
+    "HOLIDAY_FAIR": "Prioritize SHIFT per holiday, spread shortages, then balance cumulative SHIFT duties",
     "NIGHT_YEAR": "Outside-band cumulative night deviation by effective participation",
     "NIGHT_MONTH": "Outside-band monthly night deviation by effective participation",
     "WORK_YEAR": "Outside-band cumulative Q deviation by effective participation",
@@ -30,7 +30,7 @@ _DESCRIPTIONS = {
     "STABILITY": "Lexicographic EDIT_COUNT, EDIT_CLUSTER, EDIT_DAILY",
     "HOLIDAY_KEEP": "Changed original-reference cells on holidays",
     "ANNOUNCED_KEEP": "Changed original-reference cells on announced days",
-    "TET_CORE_FAIR": "Equal duty among eligible SHIFT and ADMIN in selected Tet core",
+    "TET_CORE_FAIR": "Prioritize SHIFT and spread shortages within each group on selected Tet dates",
     "MIX_YEAR": "Cumulative morning/afternoon ratio error",
     "MIX_MONTH": "Monthly morning/afternoon ratio error",
     "REST_ISOLATED": "Isolated OFF penalty",

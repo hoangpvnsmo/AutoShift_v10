@@ -663,3 +663,16 @@ Dữ liệu giả lập, 115/115 PASS, 0 FAIL. Backend 99, giao diện 15, tích
 3. Thu hồi, hoàn tác theo quy trình, xóa đăng ký T và chạy lại Repair. Kiểm tra lịch sử lần chạy trước vẫn giữ T.
 
 Chỉ thử migration local. Khi triển khai cần áp dụng 0019, cập nhật Worker và frontend, khởi động lại Solver với mã mới trước khi nhận tác vụ.
+
+## Cân công lễ khi lập lịch
+
+V8 phạt cả khi nhóm bán phần trực ít hơn mục tiêu. V10 dùng mức đó làm ngưỡng trên mềm. Solver ưu tiên hạn chế thiếu ca của nhóm toàn phần và hạn chế vượt ngưỡng hỗ trợ. Tiếp đó Solver phân bổ đều trong nhóm bán phần, cuối cùng cân lũy kế của nhóm toàn phần. Các ràng buộc định biên, phụ trách, nghỉ, gối ca và công chuẩn bán phần vẫn giữ nguyên.
+
+- `solver/autoshift/metrics/holiday.py` gom tên đợt lễ không phân biệt hoa thường và khoảng trắng hai đầu. Mỗi lượt thiếu so với mức chia lấy phần nguyên hoặc vượt mức đó hơn một lượt được tính theo bình phương độ lệch ngoài khoảng. Ví dụ thiếu 3 lượt bị phạt 9, ba người mỗi người thiếu 1 lượt bị phạt tổng cộng 3.
+- Điểm lũy kế dùng số ngày đủ điều kiện theo từng đợt. Annual tính tới tháng đang xếp, Replan và cân bằng năm xét lịch năm. Repair thường mặc định giữ lịch lễ. Khi bật cân lễ, Repair xét đợt liên quan và lịch tham chiếu. Repair Tết chấm riêng các ngày lõi theo ưu tiên toàn phần. Điểm mới có trọng số, không so trực tiếp với điểm phiên bản cũ.
+- `solver/autoshift/solver/holiday.py` biểu diễn điểm bằng CP-SAT. `solver/autoshift/solver/objective_registry.py` và `cloud/src/services/config-v8.json` cập nhật mô tả mục tiêu. Không thay đổi mã mục tiêu hay thứ tự người dùng đã đặt.
+- `solver/test_holiday.py` kiểm tra nhóm phụ trách, thiếu người, chia thiếu lượt, lịch cũ, thay đổi nhân sự và tên đợt. Từ thư mục solver chạy `python -B -m unittest test_holiday test_runner_access`.
+
+Nghiệm thu trên bản demo sau khi khởi động lại Solver. Chạy Annual với Cân công lễ đứng đầu. Đối chiếu từng đợt, tổng năm và kiểm tra các ca bắt buộc. Bài thử tháng 2/2027 với 15 toàn phần (6 phụ trách), 6 bán phần hỗ trợ, công chuẩn 15 và 7 ngày lễ có 3 ca × 3 người/ngày tìm được lịch hợp lệ với 21, 27 và 15 lượt tương ứng. Đây là kết quả khả thi của dữ liệu thử. Công chuẩn hoặc khóa lịch khác có thể làm thay đổi phân bổ. Lịch đã lưu không tự thay đổi.
+
+Kiểm thử local 120 PASS, 0 FAIL gồm 99 backend, 20 Python (5 bài hồi quy V8 chạy với module V10) và 1 tích hợp Worker, D1 local, OR-Tools qua 5 luồng. Repair Tết còn mục tiêu mềm chưa đạt. Không sửa frontend, không migration.

@@ -56,7 +56,7 @@
         {
           "id": "HOLIDAY_FAIR",
           "name": "Cân công lễ",
-          "description": "Fair duty per holiday event; remainder goes to SHIFT first"
+          "description": "Prioritize SHIFT per holiday, spread shortages, then balance cumulative SHIFT duties"
         },
         {
           "id": "NIGHT_YEAR",
@@ -193,7 +193,7 @@
         {
           "id": "HOLIDAY_FAIR",
           "name": "Cân công lễ",
-          "description": "Fair duty per holiday event; remainder goes to SHIFT first"
+          "description": "Prioritize SHIFT per holiday, spread shortages, then balance cumulative SHIFT duties"
         },
         {
           "id": "NIGHT_YEAR",
@@ -342,7 +342,7 @@
         {
           "id": "HOLIDAY_FAIR",
           "name": "Cân công lễ",
-          "description": "Fair duty per holiday event; remainder goes to SHIFT first"
+          "description": "Prioritize SHIFT per holiday, spread shortages, then balance cumulative SHIFT duties"
         },
         {
           "id": "NIGHT_YEAR",
@@ -495,7 +495,7 @@
         {
           "id": "HOLIDAY_FAIR",
           "name": "Cân công lễ",
-          "description": "Fair duty per holiday event; remainder goes to SHIFT first"
+          "description": "Prioritize SHIFT per holiday, spread shortages, then balance cumulative SHIFT duties"
         },
         {
           "id": "NIGHT_MONTH",
@@ -617,7 +617,7 @@
         {
           "id": "HOLIDAY_FAIR",
           "name": "Cân công lễ",
-          "description": "Fair duty per holiday event; remainder goes to SHIFT first"
+          "description": "Prioritize SHIFT per holiday, spread shortages, then balance cumulative SHIFT duties"
         },
         {
           "id": "NIGHT_MONTH",
@@ -657,7 +657,7 @@
         {
           "id": "TET_CORE_FAIR",
           "name": "Cân ngày lõi lễ",
-          "description": "Equal duty among eligible SHIFT and ADMIN in selected Tet core"
+          "description": "Prioritize SHIFT and spread shortages within each group on selected Tet dates"
         },
         {
           "id": "MIX_MONTH",

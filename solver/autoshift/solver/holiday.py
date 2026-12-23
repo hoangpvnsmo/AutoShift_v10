@@ -1,10 +1,6 @@
-"""Independent CP counterpart of the unchanged holiday-event policy.
+"""Compile holiday fairness without imposing any new roster constraints."""
 
-Tet core uses a separate fair-share score without SHIFT remainder preference.
-Outside core, the normal ADMIN target and SHIFT-first remainder are unchanged.
-"""
-
-from autoshift.metrics.holiday import holiday_spec
+from autoshift.metrics.holiday import holiday_cost
 
 
 def holiday_expressions(
@@ -19,30 +15,21 @@ def holiday_expressions(
             return x.get((d, i, c), 0) if (d, i) in represented else int(c == "OFF")
         return int((reference or {}).get(d, {}).get(i, "OFF") == c)
 
-    expressions = {}
-    for core, name in ((False, "HOLIDAY_FAIR"), (True, "TET_CORE_FAIR")):
-        parts = []
-        for key, item in holiday_spec(
-            ctx, tet_core_days=tet_core_days, core=core, event_days=event_days
-        ).items():
-            counts = {
-                i: sum(cell(d, i, c) for d in item["days"] for c in ("1", "2", "3"))
-                for i in item["ids"]
-            }
-            bound = len(item["days"]) * len(item["ids"]) + 1
-            if not core:
-                v = model.NewIntVar(0, bound, "holiday_admin_" + key)
-                model.AddAbsEquality(
-                    v, sum(counts[i] for i in item["admins"]) - item["admin_target"]
-                )
-                parts.append(v * bound)
-            for i, n in counts.items():
-                e = model.NewIntVar(0, bound, f"holiday_person_{key}_{i}_{core}")
-                model.AddMaxEquality(
-                    e, [0, item["base_by_id"][i] - n, n - item["base_by_id"][i] - 1]
-                )
-                parts.append(e)
-        expressions[name] = sum(parts)
+    def penalty(a, b, limit):
+        if isinstance(a, int) and isinstance(b, int):
+            return max(0, a, b) ** 2
+        gap = model.NewIntVar(0, limit, "holiday_gap")
+        model.AddMaxEquality(gap, [0, a, b])
+        if limit == 1:
+            return gap
+        square = model.NewIntVar(0, limit ** 2, "holiday_square")
+        model.AddMultiplicationEquality(square, [gap, gap])
+        return square
+
+    expressions = holiday_cost(
+        ctx, lambda d, i: sum(cell(d, i, c) for c in ("1", "2", "3")),
+        penalty, tet_core_days=tet_core_days, event_days=event_days,
+    )
     expressions["HOLIDAY_KEEP"] = sum(
         1 - cell(d, i, row.get(i, "OFF"))
         for d, row in (reference or {}).items()
