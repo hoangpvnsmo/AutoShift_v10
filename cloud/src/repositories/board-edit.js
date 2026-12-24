@@ -50,8 +50,11 @@ export async function editBoard(db, user, month, channel, body, onOfficialSwap) 
     prior = [...prior, ...(board.history[1].exceptions ?? [])];
   check(body.revision === op.revision, "Lịch đã thay đổi.", 409);
   check(
-    admin || Array.isArray(body.pairs) ||
-      (!proposed && Array.isArray(body.cells) && body.cells.length === 1),
+    admin ||
+      Array.isArray(body.pairs) ||
+      (Array.isArray(body.cells) &&
+        body.cells.length === 1 &&
+        (!proposed || (board.phase === "swap" && other.includes(Number(body.cells[0]?.employee_id))))),
     "Không có quyền thực hiện thao tác này trên lịch.",
     403,
   );
@@ -75,7 +78,7 @@ export async function editBoard(db, user, month, channel, body, onOfficialSwap) 
       } else delete abroad[key];
       continue;
     }
-    check(!body.pairs && (admin || !proposed), "Nhóm Khác không đổi ca.", 403);
+    check(!body.pairs && (admin || !proposed || board.phase === "swap"), "Nhóm Khác không đổi ca.", 403);
     calendar[key] = { code: c.code, note: notes[key], abroad: c.abroad };
   }
   for (const day of Object.keys(schedule)) {

@@ -668,7 +668,7 @@ function confirmReview(accept: boolean, approval: Approval) {
             <ArrowRightLeft :size="15" />Đổi ca
           </button>
           <button
-            v-if="admin || (!proposed && focus.day >= board.today)"
+            v-if="admin || ((!proposed || (swapping && otherFocus)) && focus.day >= board.today)"
             class="button"
             @click="openAssignment(focus)"
           >
