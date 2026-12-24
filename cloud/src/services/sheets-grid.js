@@ -45,7 +45,7 @@ function grid(board, stamp, title) {
         const code = schedule[d.date][p.id] ?? "OFF";
         const shiftT = role === "SHIFT" && code === "T";
         const shift = cell(labels[code] ?? code, changed[d.date + ":" + p.id] ? yellow : shiftT ? lavender : tint(d),
-          code === "BKD", code === "BKD" ? orange : blue);
+          false, code === "BKD" ? orange : blue);
         shift.userEnteredFormat.numberFormat = { type: "TEXT" };
         return shift;
       })] });

@@ -221,7 +221,7 @@ test("SHIFT T matches ADMIN text on lavender, BKD is orange and changed backgrou
   const fresh = sheetRequests("2027-12",{...board,changed:{}},"stamp",[])
     .find(r=>r.updateCells?.range?.sheetId===202712).updateCells;
   assert.deepEqual(fresh.rows[3].values[2].userEnteredFormat.backgroundColor,{red:238/255,green:228/255,blue:1});
-  assert.equal(bkd.textFormat.bold,true);
+  assert.equal(bkd.textFormat.bold,shift.textFormat.bold);
   assert.deepEqual(bkd.textFormat.foregroundColor,{red:180/255,green:83/255,blue:9/255});
   assert.equal(shift.textFormat.bold,false);
   assert.equal(shift.backgroundColor.blue,0.65);

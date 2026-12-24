@@ -28,7 +28,7 @@ async function months(db, id, year) {
   return list.results.map(({month,current,revision,value}) => {
     const source = sources.get(Number(month.slice(0,4)));
     const saved = JSON.parse(value ?? "{}");
-    const version = current ? ["checks6",source.policy,current,revision,source.generation,source.profiles,source.staffing].join("/") : "recalled";
+    const version = current ? ["checks7",source.policy,current,revision,source.generation,source.profiles,source.staffing].join("/") : "recalled";
     return { month, id, key: prefix+month, saved, value, version, pending: saved.version !== version };
   });
 }

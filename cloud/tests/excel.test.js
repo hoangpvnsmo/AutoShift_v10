@@ -65,7 +65,7 @@ test("XLSX → preview → scoped exception → publication and recheck after ed
   await regBook.xlsx.load(await registration.arrayBuffer());
   const row = regBook.worksheets[0].getRows(1, regBook.worksheets[0].rowCount).find(r => r.getCell(3).value === "BKD");
   assert.equal(row.getCell(3).font.color.argb, "FFB45309");
-  assert.equal(row.getCell(3).font.bold, true);
+  assert.equal(Boolean(row.getCell(3).font.bold), false);
   assert.equal(board.schedule[first][4],"OFF");
   assert.deepEqual(await read(original), schedule);
   await assert.rejects(readSchedule(original, "2027-04", schedule));

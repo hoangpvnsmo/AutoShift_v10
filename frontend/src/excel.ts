@@ -294,7 +294,7 @@ export function scheduleTitle(kind: string, month: string) {
 
 function scheduleStyle(role: string, code: string | null | undefined, background: string, changed = false) {
   const shiftT = role === "SHIFT" && code === "T";
-  const special = ["LD", "P", "CT", "DT", "BKD"].includes(code ?? "");
+  const special = ["LD", "P", "CT", "DT"].includes(code ?? "");
   const text = code === "BKD" ? "B45309" : special ? "6D28D9" : ink;
   return {
     fill: fill(changed ? "FFF2CC" : shiftT ? "EEE4FF" : background),
