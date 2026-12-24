@@ -570,7 +570,7 @@ export async function cellActionsUi() {
       cell.props.onClick({ currentTarget: { getBoundingClientRect: () => ({}) } });
       await vue.nextTick();
       if (code === "1") assert.match(text(root), /Ca đêm từ 22h45 \(hôm trước\) - 7h30/);
-      assert.equal(!!button("Sửa ô"), role === "admin" || (role === "employee" && channel === "official"));
+      assert.equal(!!button("Sửa ô"), role !== "viewer");
       assert.equal(!!button("Đổi ca"), role !== "viewer" && code === "1");
       if (channel === "proposed") {
         assert.equal(!!button("Lịch tối ưu"), role !== "employee");

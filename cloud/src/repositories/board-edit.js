@@ -54,7 +54,7 @@ export async function editBoard(db, user, month, channel, body, onOfficialSwap) 
       Array.isArray(body.pairs) ||
       (Array.isArray(body.cells) &&
         body.cells.length === 1 &&
-        (!proposed || (board.phase === "swap" && other.includes(Number(body.cells[0]?.employee_id))))),
+        (!proposed || board.phase === "swap")),
     "Không có quyền thực hiện thao tác này trên lịch.",
     403,
   );
