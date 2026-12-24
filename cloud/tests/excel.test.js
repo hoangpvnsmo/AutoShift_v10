@@ -286,8 +286,8 @@ test("Approval schedule export formats sign-off form, hides BKD/OFF, and preserv
   assert.equal(sheet.getCell("E9").value, "T");
   assert.equal(sheet.getCell("E9").font.color.argb, "FF203E53");
   assert.equal(sheet.getCell("F8").font.color.argb, "FF000000");
-  assert.equal(sheet.getCell("F8").fill.fgColor.argb, "FFE4D5FF");
-  assert.equal(sheet.getCell("F8").font.bold, true);
+  assert.equal(sheet.getCell("F8").fill.fgColor.argb, "FFEEE4FF");
+  assert.equal(Boolean(sheet.getCell("F8").font.bold), false);
   assert.equal(sheet.getCell("B11").value, "./.");
   assert.equal(sheet.getCell("B11").font.color.argb, "FFFFFFFF");
   assert.equal(sheet.getCell("B12").value, "Nơi nhận:");

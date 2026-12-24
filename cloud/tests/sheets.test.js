@@ -220,10 +220,10 @@ test("SHIFT T is black on lavender, BKD is orange and changed backgrounds are pr
   assert.deepEqual(shift.textFormat.foregroundColor,{red:0,green:0,blue:0});
   const fresh = sheetRequests("2027-12",{...board,changed:{}},"stamp",[])
     .find(r=>r.updateCells?.range?.sheetId===202712).updateCells;
-  assert.deepEqual(fresh.rows[3].values[2].userEnteredFormat.backgroundColor,{red:228/255,green:213/255,blue:1});
+  assert.deepEqual(fresh.rows[3].values[2].userEnteredFormat.backgroundColor,{red:238/255,green:228/255,blue:1});
   assert.equal(bkd.textFormat.bold,true);
   assert.deepEqual(bkd.textFormat.foregroundColor,{red:180/255,green:83/255,blue:9/255});
-  assert.equal(shift.textFormat.bold,true);
+  assert.equal(shift.textFormat.bold,false);
   assert.equal(shift.backgroundColor.blue,0.65);
   assert.deepEqual(admin.textFormat,other.textFormat);
   assert.equal(admin.textFormat.bold,false);

@@ -297,8 +297,8 @@ function scheduleStyle(role: string, code: string | null | undefined, background
   const special = ["LD", "P", "CT", "DT", "BKD"].includes(code ?? "");
   const text = shiftT ? "000000" : code === "BKD" ? "B45309" : special ? "6D28D9" : ink;
   return {
-    fill: fill(changed ? "FFF2CC" : shiftT ? "E4D5FF" : background),
-    font: { bold: special || shiftT, color: { argb: "FF" + text } },
+    fill: fill(changed ? "FFF2CC" : shiftT ? "EEE4FF" : background),
+    font: { bold: special, color: { argb: "FF" + text } },
   };
 }
 

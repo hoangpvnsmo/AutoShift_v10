@@ -798,10 +798,10 @@ input[type="checkbox"] {
 }
 .day-cell .code-shift-t {
   color: #000;
-  font-weight: 700;
+  font-weight: 400;
 }
 .day-cell:not(.today):not(.schedule-changed) .code-shift-t {
-  background: #e4d5ff;
+  background: #eee4ff;
 }
 .day-cell .code-bkd {
   color: #b45309;
