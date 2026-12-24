@@ -56,9 +56,6 @@ onMounted(async () => {
           <img src="/huong-dan/quy-trinh.png" alt="Từ kế hoạch năm đến đăng ký, tối ưu, lãnh đạo chỉnh sửa, công bố lần 1, đổi ca, công bố lần 2, lịch chính thức và lịch thực tế" />
         </a>
       </div>
-      <div class="panel-footer">
-        Xem ca trực hằng ngày tại <strong>Lịch thực tế</strong>. Các thao tác hiển thị tùy theo quyền tài khoản.
-      </div>
     </div>
     <div class="panel">
       <div v-if="failed" class="empty-state">Không tải được hướng dẫn. Vui lòng tải lại trang.</div>
@@ -94,7 +91,6 @@ onMounted(async () => {
 <style scoped>
 .diagram { overflow-x: auto; }
 .diagram img { display: block; width: 100%; min-width: 1100px; cursor: zoom-in; }
-.guide .panel-footer { color: #395369; }
 details + details { border-top: 1px solid var(--line); }
 summary {
   display: flex; align-items: center; gap: 12px; padding: 12px 16px;
