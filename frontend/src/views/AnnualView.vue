@@ -23,7 +23,6 @@ import {
   refreshJobs,
   selectMonth,
   state,
-  statuses,
   workflowNames,
 } from "../state";
 import type {
@@ -124,9 +123,9 @@ const counts = computed(() => ({
 }));
 function monthStatus(month: MonthState) {
   if (!month.planned) return "Chưa có lịch";
-  if (month.current) return "Có lịch chính thức";
-  if (month.visible_id)
-    return statuses[month.visible_status] || month.visible_status;
+  if (month.current) return "Lịch chính thức";
+  if (month.first_published) return "Lịch công bố lần 2";
+  if (month.visible_id) return "Lịch công bố lần 1";
   if (month.draft_id) return "Có bản repair nháp";
   if (month.registration_count) return "Đang nhận đăng ký";
   return "Đã có lịch năm";
@@ -368,16 +367,13 @@ async function inspect(month: string) {
             <strong>Tháng {{ month.month.slice(5) }}</strong
             ><ArrowUpRight :size="16" />
           </div>
-          <span class="month-card-status" :class="month.visible_status">{{
-            monthStatus(month)
-          }}</span
+          <span
+            class="month-card-status"
+            :class="month.current ? 'approved' : month.visible_status"
+            >{{ monthStatus(month) }}</span
           ><span class="muted small-text"
             >{{ month.registration_count || 0 }}
-            {{
-              month.current || month.visible_status === "committed"
-                ? "đăng ký"
-                : "đăng ký chờ"
-            }}
+            {{ month.current || month.visible_id ? "đăng ký" : "đăng ký chờ" }}
             <template v-if="month.repair_status === 'reopened'"
               >· Đã mở lại</template
             ></span

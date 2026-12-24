@@ -163,7 +163,9 @@ export async function yearSummary(db, year) {
       WITH RECURSIVE m(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM m WHERE n<12),
       dates AS (SELECT printf('%04d-%02d',?1,n) AS period FROM m),
       regs AS (SELECT month, COUNT(*) AS registration_count FROM registrations WHERE month LIKE printf('%04d-%%',?1) GROUP BY month)
-      SELECT s.*,d.period, o.current,r.version_id IS NOT NULL AS planned,
+      SELECT s.*,d.period, o.current,
+        EXISTS(SELECT 1 FROM schedule_stages WHERE id=o.active_stage_id AND stage='PUBLISH_1') AS first_published,
+        r.version_id IS NOT NULL AS planned,
         COALESCE(regs.registration_count,0) AS registration_count
       FROM dates d LEFT JOIN month_states s ON s.month=d.period
       LEFT JOIN operation_months o ON o.month=d.period
@@ -187,6 +189,7 @@ export async function yearSummary(db, year) {
       ...s,
       month: period,
       planned: Boolean(s.planned),
+      first_published: Boolean(s.first_published),
       visible_kind: s.visible_kind ?? "year",
       visible_status: s.visible_status ?? "planned",
       repair_status: s.repair_status ?? "draft",

@@ -429,13 +429,96 @@ function confirmReview(accept: boolean, approval: Approval) {
             Thu hồi {{ dateText(item.recalled_at) }}
           </option>
         </select>
-        <button
-          v-if="admin && registration && index"
-          class="button push-right"
-          @click="dialog = 'windows'"
+        <div
+          v-if="(board && active) || (admin && registration && index)"
+          class="board-actions"
         >
-          Quản lý đăng ký
-        </button>
+          <template v-if="board && active">
+            <button
+              v-if="registration && canRegister"
+              class="button"
+              @click="setMode('register')"
+            >
+              Đăng ký
+            </button>
+            <button
+              v-if="!registration && (!publishing || step !== 'optimized')"
+              class="button"
+              @click="dialog = 'history'"
+            >
+              <History :size="15" />Lịch sử
+            </button>
+            <button
+              class="button"
+              @click="
+                downloadExcel({
+                  ...board,
+                  kind: publishing
+                    ? steps[step]
+                    : registration
+                      ? 'registration'
+                      : 'Lịch thực tế',
+                }).catch(fail)
+              "
+            >
+              <Download :size="15" />Xuất Excel
+            </button>
+            <button
+              v-if="publishing && step === 'final'"
+              class="button"
+              @click="downloadApprovalExcel(board).catch(fail)"
+            >
+              <Download :size="15" />Xuất lịch trình
+            </button>
+            <button
+              class="button legend-toggle"
+              :aria-expanded="showLegend"
+              aria-controls="board-legend"
+              @click="showLegend = !showLegend"
+            >
+              Chú thích <ChevronDown :size="14" />
+            </button>
+            <template v-if="publishing && admin && !archiveId && board.temporary">
+              <template v-if="drafting">
+                <input
+                  type="file"
+                  hidden
+                  ref="file"
+                  accept=".xlsx"
+                  @change="upload"
+                />
+                <button class="button" @click="file?.click()">
+                  <Upload :size="15" />Nhập lịch lãnh đạo
+                </button>
+              </template>
+              <button
+                v-if="drafting || swapping"
+                class="button primary"
+                :disabled="busy || board.stale"
+                @click="publish"
+              >
+                <Send :size="15" />{{ drafting ? "Công bố lần 1" : "Công bố lần 2" }}
+              </button>
+              <button
+                v-if="swapping || (step === 'final' && board.published)"
+                class="button danger"
+                @click="
+                  keep = true;
+                  dialog = 'recall';
+                "
+              >
+                Thu hồi lần {{ swapping ? 1 : 2 }}
+              </button>
+            </template>
+          </template>
+          <button
+            v-if="admin && registration && index"
+            class="button"
+            @click="dialog = 'windows'"
+          >
+            Quản lý đăng ký
+          </button>
+        </div>
       </div>
       <nav v-if="publishing" class="tab-bar" aria-label="Các mốc công bố">
         <button v-for="(label, key) in visibleSteps" :key="key" :class="{active: step === key}"
@@ -451,80 +534,22 @@ function confirmReview(accept: boolean, approval: Approval) {
         }}
       </div>
       <template v-else>
-        <div class="panel-toolbar board-actions">
-          <template v-if="registration">
-            <span v-if="!['swap','final'].includes(board.phase)" class="muted"
-              >{{
-                board.opened
-                  ? "Đang mở đăng ký"
-                  : admin
-                    ? "Đã đóng · chỉ quản lý được đăng ký"
-                    : "Đã đóng đăng ký"
-              }}{{
-                board.open_from && board.today < board.open_from
-                  ? " · Mở từ " + dayText(board.open_from)
-                  : ""
-              }}{{ board.deadline ? " · Hạn " + dayText(board.deadline) : "" }} ·
-              {{ board.registrations.length }} ô</span
-            >
-            <button
-              v-if="canRegister"
-              class="button"
-              @click="setMode('register')"
-            >
-              Đăng ký
-            </button></template
-          >
-          <button v-if="!registration && (!publishing || step !== 'optimized')" class="button" @click="dialog = 'history'">
-            <History :size="15" />Lịch sử
-          </button>
-          <button class="button" :disabled="!active" @click="downloadExcel({ ...board, kind: publishing ? steps[step] : registration ? 'registration' : 'Lịch thực tế' }).catch(fail)"
-            ><Download :size="15" />Xuất Excel</button
-          >
-          <button
-            v-if="publishing && step === 'final'"
-            class="button"
-            :disabled="!active"
-            @click="downloadApprovalExcel(board).catch(fail)"
-          >
-            <Download :size="15" />Xuất lịch trình
-          </button>
-          <button
-            class="button legend-toggle"
-            :aria-expanded="showLegend"
-            aria-controls="board-legend"
-            @click="showLegend = !showLegend"
-          >
-            Chú thích <ChevronDown :size="14" />
-          </button>
-          <template v-if="publishing && admin && !archiveId && board.temporary">
-            <template v-if="drafting">
-              <input
-                type="file"
-                hidden
-                ref="file"
-                accept=".xlsx"
-                @change="upload"
-              />
-              <button class="button push-right" @click="file?.click()">
-                <Upload :size="15" />Nhập lịch lãnh đạo
-              </button>
-            </template>
-            <button v-if="drafting || swapping" class="button primary"
-              :disabled="busy || board.stale" @click="publish">
-              <Send :size="15" />{{ drafting ? "Công bố lần 1" : "Công bố lần 2" }}
-            </button>
-            <button
-              v-if="swapping || (step === 'final' && board.published)"
-              class="button danger push-right"
-              @click="
-                keep = true;
-                dialog = 'recall';
-              "
-            >
-              Thu hồi lần {{ swapping ? 1 : 2 }}
-            </button>
-          </template>
+        <div
+          v-if="registration && !['swap', 'final'].includes(board.phase)"
+          class="inline-note"
+        >
+          {{
+            board.opened
+              ? "Đang mở đăng ký"
+              : admin
+                ? "Đã đóng · chỉ quản lý được đăng ký"
+                : "Đã đóng đăng ký"
+          }}{{
+            board.open_from && board.today < board.open_from
+              ? " · Mở từ " + dayText(board.open_from)
+              : ""
+          }}{{ board.deadline ? " · Hạn " + dayText(board.deadline) : "" }} ·
+          {{ board.registrations.length }} ô
         </div>
         <div v-if="!archiveId && board.stale" class="inline-note warning-note">
           Có đăng ký mới chưa được xử lý. Cần chạy lại Repair trước khi công bố.

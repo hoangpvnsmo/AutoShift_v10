@@ -180,12 +180,6 @@
     width: clamp(30px, 9vw, 34px);
     height: 36px;
   }
-  .board-month .badge {
-    margin-left: auto;
-  }
-  .board-actions .muted {
-    font-size: 12px;
-  }
   .legend-toggle.button {
     display: inline-flex;
   }
@@ -303,21 +297,6 @@
     .schedule-table {
       --name-width: 128px;
     }
-    .calendar-board .schedule-panel:not(.table-only *) {
-      display: flex;
-      flex-wrap: wrap;
-    }
-    .calendar-board .schedule-panel > :not(.board-actions, .board-month) {
-      min-width: 0;
-      width: 100%;
-    }
-    .calendar-board .board-month {
-      padding-right: 0;
-    }
-    .calendar-board .board-actions {
-      flex: 1 1 auto;
-      justify-content: flex-end;
-    }
   }
   .board-actions .button:not(.legend-toggle) svg {
     display: none;
@@ -326,6 +305,12 @@
     padding-inline: 7px;
   }
   @media (orientation: portrait) {
+    .board-month .badge {
+      margin-left: auto;
+    }
+    .board-actions {
+      width: 100%;
+    }
     .board-actions .button {
       flex-grow: 1;
     }

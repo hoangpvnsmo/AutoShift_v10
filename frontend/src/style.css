@@ -1560,5 +1560,6 @@ input[type="checkbox"] {
 .schedule-table td.op-check.bad{background:#ffdddd;color:#9b1e25}
 .schedule-table td.op-check.warning{background:#fff1cb;color:#754600}
 .schedule-table td.op-check.disabled{background:#f3f6fa;color:#8394a2}
-.calendar-board .schedule-scroll{max-height:calc(100dvh - 245px)}
+.board-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
+.calendar-board .schedule-scroll{max-height:calc(100dvh - 205px)}
 .expand-table, .button.legend-toggle { display: none; }
