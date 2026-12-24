@@ -3,6 +3,7 @@ export type Page =
   | "publication"
   | "proposed"
   | "account"
+  | "guide"
   | "monthly"
   | "annual"
   | "personnel"

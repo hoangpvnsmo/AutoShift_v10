@@ -700,3 +700,12 @@ V8 dùng is_open và hạn đăng ký để kiểm soát ghi. V10 thêm is_visib
 Nghiệm thu bằng tài khoản nhân viên liên kết trên tháng có lịch nền. Tắt Đăng ký và kiểm tra vẫn xem được nhưng không thể ghi. Tắt Xem lịch rồi tải lại, kiểm tra thông báo khóa và API trả 403. Tích lại Đăng ký để tự bật Xem lịch. Kiểm tra Admin vẫn xem được và tab công bố, thực tế vẫn hoạt động. Không đổi dữ liệu lịch hay Solver.
 
 Kiểm thử local 117 PASS, 0 FAIL (101 backend gồm D1 local, 16 frontend). Build đạt, còn cảnh báo gói trên 500 kB. Chưa nghiệm thu trên web thật.
+
+## Hướng dẫn sử dụng
+
+App.vue, state.ts và types.ts khai báo mục cuối menu và đường dẫn #guide cho Admin, Nhân viên và Chỉ xem. GuideView.vue tải nội dung khi mở tab. Không thay quyền nghiệp vụ, API, D1 hoặc Solver.
+
+- Sửa frontend/public/huong-dan/huong-dan.md bằng UTF-8. Mỗi mục bắt đầu bằng `## Tên mục`. Mỗi dòng là một đoạn, dùng `**Nhãn**` ở đầu dòng để in đậm. Dùng bảng hai cột như ví dụ gộp và tách ca. Giữ tên các màu và ký hiệu 👑, ★ để hiện đúng mẫu màu và biểu tượng. Không dùng HTML hoặc cú pháp Markdown khác.
+- Thay frontend/public/huong-dan/quy-trinh.png bằng sơ đồ PNG cùng tên. Không đưa dữ liệu nội bộ nhạy cảm vào tài nguyên tĩnh. Build và deploy lại sau khi cập nhật.
+
+Kiểm thử local trong frontend/tests/planning.mjs và dates.test.mjs đạt 17/17, 0 lỗi. Build đạt, còn cảnh báo gói trên 500 kB. Preview trả HTTP 200 cho cả hai tệp, nội dung khớp bản nguồn. Nghiệm thu bằng cách mở mục dưới Thông tin cá nhân, phóng to sơ đồ và mở từng mục trên máy tính, điện thoại.

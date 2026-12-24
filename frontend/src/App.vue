@@ -8,6 +8,7 @@ import {
   watch,
 } from "vue";
 import {
+  BookOpen,
   ChartColumn,
   ClipboardCheck,
   CalendarDays,
@@ -48,6 +49,7 @@ const views = {
   proposed: defineAsyncComponent(
     () => import("./views/ProposedScheduleView.vue"),
   ),
+  guide: defineAsyncComponent(() => import("./views/GuideView.vue")),
   account: defineAsyncComponent(() => import("./views/AccountView.vue")),
   monthly: defineAsyncComponent(() => import("./views/MonthlyView.vue")),
   annual: defineAsyncComponent(() => import("./views/AnnualView.vue")),
@@ -87,6 +89,7 @@ const navigation = [
     icon: History,
   },
   { id: "account" as Page, label: "Thông tin cá nhân", icon: UserRound },
+  { id: "guide" as Page, label: "Hướng dẫn sử dụng", icon: BookOpen },
 ];
 const booting = ref(true);
 const networkError = ref("");

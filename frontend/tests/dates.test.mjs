@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { dayText, dateText, isoDay, periodText, shiftText } from "../src/dates.ts";
-import { windowsUi, monthStagesUi, jobPriorityUi, annualCandidateStatsUi, reportPeriodsUi, cellActionsUi, todayColumnUi, scheduleFlowUi } from "./planning.mjs";
+import { guideUi, windowsUi, monthStagesUi, jobPriorityUi, annualCandidateStatsUi, reportPeriodsUi, cellActionsUi, todayColumnUi, scheduleFlowUi } from "./planning.mjs";
+
+test("Guide opens for every role and renders the bundled content", guideUi);
 
 test("Registration visibility and opening switches", windowsUi);
 

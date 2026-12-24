@@ -1016,3 +1016,44 @@ export async function windowsUi() {
     ]);
   } finally { app.unmount(); }
 }
+
+export async function guideUi() {
+  const {window, location, fetch} = globalThis;
+  globalThis.location = {hash:"#guide"};
+  globalThis.window = {addEventListener() {}};
+  const root = node("root");
+  const view = compile("views/GuideView.vue", {"lucide-vue-next":{ChevronDown:()=>null, ZoomIn:()=>null,
+    Crown:()=>vue.h("svg",{"data-icon":"crown"}), Star:()=>vue.h("svg",{"data-icon":"star"})}}).default;
+  const app = renderer.createApp(view);
+  try {
+    const store = compile("state.ts", {"./api":{}});
+    assert.equal(store.state.page,"guide");
+    for (const role of ["admin","employee","viewer"]) {
+      store.state.user = {role};
+      assert.ok(store.canView("guide"));
+      assert.equal(store.canView("settings"), role === "admin");
+    }
+    globalThis.fetch = async path => {
+      assert.equal(path,"/huong-dan/huong-dan.md");
+      return new Response(readFileSync(new URL("../public"+path, import.meta.url)));
+    };
+    app.mount(root);
+    await wait(0);
+    const nodes = flatten(root);
+    assert.equal(nodes.find(n=>n.type==="img").props.src,"/huong-dan/quy-trinh.png");
+    assert.equal(nodes.filter(n=>n.type==="details").length,8);
+    assert.equal(nodes.filter(n=>n.type==="i").length,5);
+    assert.deepEqual(nodes.filter(n=>n.type==="svg").map(n=>n.props["data-icon"]), ["crown","star"]);
+    const tables = nodes.filter(n=>n.type==="tbody");
+    assert.equal(tables.length,2);
+    assert.deepEqual(tables.map(t=>flatten(t).filter(n=>n.type==="tr").length),[3,3]);
+    assert.ok(text(tables[0]).includes("Gộp cho A"));
+    assert.ok(text(tables[1]).includes("Chuyển ca 3 cho B"));
+    assert.ok(text(root).includes("Chỉ được gộp, tách hoặc đổi ca kép (1,3) tại Lịch thực tế"));
+    assert.ok(text(root).includes("Lịch công bố lần 2"));
+    assert.ok(!text(root).includes("**"));
+  } finally {
+    app.unmount();
+    Object.assign(globalThis,{window, location, fetch});
+  }
+}

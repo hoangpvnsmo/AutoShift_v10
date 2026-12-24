@@ -7,6 +7,7 @@ const validPages: Page[] = [
   "publication",
   "proposed",
   "account",
+  "guide",
   "monthly",
   "annual",
   "personnel",
@@ -33,7 +34,7 @@ export const admin = computed(() => state.user?.role === "admin");
 export function canView(page: Page) {
   return (
     admin.value ||
-    ["schedule", "publication", "proposed", "account"].includes(page) ||
+    ["schedule", "publication", "proposed", "account", "guide"].includes(page) ||
     (["overtime", "reports"].includes(page) && state.user?.role === "employee")
   );
 }
