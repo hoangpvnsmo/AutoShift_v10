@@ -75,7 +75,7 @@ export async function editBoard(db, user, month, channel, body, onOfficialSwap) 
       } else delete abroad[key];
       continue;
     }
-    check(admin && !body.pairs, "Nhóm Khác không đổi ca.", 403);
+    check(!body.pairs && (admin || !proposed), "Nhóm Khác không đổi ca.", 403);
     calendar[key] = { code: c.code, note: notes[key], abroad: c.abroad };
   }
   for (const day of Object.keys(schedule)) {
