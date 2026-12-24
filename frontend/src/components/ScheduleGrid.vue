@@ -29,7 +29,7 @@ function isManager(person: Person) {
 const specialCodes = new Set(["LD", "P", "CT", "DT"]);
 function codeClass(person: Person, code?: string | null) {
   if (code === "BKD") return "code-bkd";
-  if (person.role === "SHIFT" && code === "T") return "code-special";
+  if (person.role === "SHIFT" && code === "T") return "code-shift-t";
   return code && specialCodes.has(code) ? "code-special" : "";
 }
 function totals(rows: Statistics[]) {

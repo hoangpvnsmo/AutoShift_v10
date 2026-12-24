@@ -98,8 +98,16 @@ test("Official employee edits require a linked account and respect checks withou
   assert.equal(updated.changed[day + ":4"].actor, linked.name);
   assert.equal(after.changed[day + ":2"].actor, linked.name);
   assert.equal((await db.prepare("SELECT actor FROM operation_events ORDER BY id DESC LIMIT 1").first()).actor, "linked");
-  const revision = updated.revision;
   const screen = name => employee(path + "/proposed?view=" + name);
+  for (const suffix of ["", "?view=first", "?view=optimized"])
+    await employee(path + "/proposed" + suffix, undefined, 403);
+  const setWindow = (visible, opened, status = 200) => admin("/operations/windows",
+    {entries:[{month, visible, opened, open_from:null, deadline:null}]}, status, "PUT");
+  await setWindow(false, true, 400);
+  await setWindow(false, false);
+  await employee(path + "/proposed?view=registration", undefined, 403);
+  await admin(path + "/proposed?view=registration");
+  assert.deepEqual((await employee(path + "/official")).schedule, updated.schedule);
   const final = await screen("final");
   assert.equal(final.version_id,initial.version_id);
   assert.deepEqual(final.schedule,initial.schedule);
@@ -108,7 +116,9 @@ test("Official employee edits require a linked account and respect checks withou
   assert.ok(!Object.hasOwn(updated, "pending"));
   assert.ok(!Object.hasOwn(updated, "confirm"));
   assert.equal((await db.prepare("SELECT count(*) AS n FROM operation_requests").first()).n, 1);
-  await admin(path + "/recall", { revision, keep:false });
+  await setWindow(true, false);
+  assert.equal((await screen("registration")).opened, false);
+  await admin(path + "/recall", { revision: (await board()).revision, keep:false });
   const archived = (await board()).archives[0].id;
   const archivedPath = path + "/official?stage_id=" + archived;
   await employee(archivedPath,undefined,403);
@@ -125,7 +135,10 @@ test("Official employee edits require a linked account and respect checks withou
   const swapped = await screen("second");
   assert.equal(swapped.schedule[day][2],"3");
   assert.equal(swapped.changed[day+":2"].old,"2");
-  assert.deepEqual((await screen("first")).schedule,initial.schedule);
+  assert.deepEqual((await admin(path + "/proposed?view=first")).schedule,initial.schedule);
+  assert.ok(!Object.hasOwn(swapped,"before"));
+  for (const view of ["first", "optimized"])
+    await employee(path + "/proposed?view=" + view, undefined, 403);
   await admin(path + "/publish",{revision:swapped.revision,accept:true});
   assert.deepEqual((await screen("second")).schedule,swapped.schedule);
   assert.deepEqual((await screen("final")).schedule,swapped.schedule);

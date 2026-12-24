@@ -308,6 +308,7 @@ export interface Index {
     live: boolean;
     locked: boolean;
     opened: boolean;
+    is_visible: number;
     is_open?: number;
     open_from?: string | null;
     deadline: string | null;

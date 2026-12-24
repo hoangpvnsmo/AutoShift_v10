@@ -318,6 +318,9 @@ export async function catalogRoute(request, db, email, writeUser, json, env = { 
     if (board) {
       const screen = url.searchParams.get("view") ?? "";
       check(!screen || (board[2] === "proposed" && ["registration","optimized","first","second","final"].includes(screen)));
+      const employeeProposal = user.role === "employee" && board[2] === "proposed";
+      if (employeeProposal)
+        check(["registration", "second", "final"].includes(screen), "Không có quyền xem mốc lịch này.", 403);
       const archiveId = url.searchParams.has("stage_id") ? Number(url.searchParams.get("stage_id")) : null;
       const archiveStage = screen === "first" ? "PUBLISH_1" :
         board[2] === "official" || ["second","final"].includes(screen) ? "PUBLISH_2" : null;
@@ -327,12 +330,15 @@ export async function catalogRoute(request, db, email, writeUser, json, env = { 
       }
       const result = await readBoard(db, board[1], board[2], board[2], true,
         archiveId && !screen ? "actual" : screen, archiveId);
+      if (screen === "registration" && user.role !== "admin")
+        check(result.visible, "Lịch tháng này chưa được mở xem.", 403);
       if (archiveStage && user.role === "admin")
         result.archives = (await db.prepare(`SELECT id,recalled_at FROM schedule_stages
           WHERE month=? AND stage=? AND recalled_at IS NOT NULL ORDER BY id DESC`)
           .bind(board[1],archiveStage).all()).results;
       if (user.role !== "admin" && board[2] === "proposed") {
         check(screen && !(screen === "first" && result.phase === "review"), "Bản lãnh đạo đang chỉnh sửa.",403);
+        if (employeeProposal && screen === "second") delete result.before;
         if (result.checks) {
           delete result.checks.previous;
           delete result.checks.following;

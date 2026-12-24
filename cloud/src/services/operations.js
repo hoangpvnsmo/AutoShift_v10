@@ -4,7 +4,7 @@ export const duties = { 1: ["1"], 2: ["2"], 3: ["3"], "1,3": ["1", "3"] };
 export const shiftDay = (day, n) => new Date(Date.parse(day) + 86400000 * n).toISOString().slice(0, 10);
 export const opened = (row, today) =>
   Boolean(
-    row.is_open &&
+    row.is_visible !== 0 && (row.is_open ?? true) &&
       !row.current &&
       (!row.open_from || row.open_from <= today) &&
       (!row.deadline || row.deadline >= today),

@@ -7,7 +7,8 @@ const white = { red: 1, green: 1, blue: 1 };
 const red = { red: 0.8, green: 0.05, blue: 0.05 };
 const weekend = { red: 0.9, green: 0.94, blue: 1 };
 const holiday = { red: 1, green: 0.89, blue: 0.89 };
-const purple = { red: 109 / 255, green: 40 / 255, blue: 217 / 255 };
+const lavender = { red: 228 / 255, green: 213 / 255, blue: 1 };
+const black = { red: 0, green: 0, blue: 0 };
 const orange = { red: 180 / 255, green: 83 / 255, blue: 9 / 255 };
 const yellow = { red: 1, green: 0.94, blue: 0.65 };
 
@@ -44,8 +45,8 @@ function grid(board, stamp, title) {
       rows.push({ values: [cell(++index), name, ...days.map(d => {
         const code = schedule[d.date][p.id] ?? "OFF";
         const shiftT = role === "SHIFT" && code === "T";
-        const shift = cell(labels[code] ?? code, changed[d.date + ":" + p.id] ? yellow : tint(d),
-          shiftT || code === "BKD", shiftT ? purple : code === "BKD" ? orange : blue);
+        const shift = cell(labels[code] ?? code, changed[d.date + ":" + p.id] ? yellow : shiftT ? lavender : tint(d),
+          shiftT || code === "BKD", shiftT ? black : code === "BKD" ? orange : blue);
         shift.userEnteredFormat.numberFormat = { type: "TEXT" };
         return shift;
       })] });

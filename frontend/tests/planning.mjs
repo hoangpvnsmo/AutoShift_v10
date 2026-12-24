@@ -573,6 +573,8 @@ export async function cellActionsUi() {
       assert.equal(!!button("Sửa ô"), role === "admin" || (role === "employee" && channel === "official"));
       assert.equal(!!button("Đổi ca"), role !== "viewer" && code === "1");
       if (channel === "proposed") {
+        assert.equal(!!button("Lịch tối ưu"), role !== "employee");
+        assert.equal(!!button("Lịch công bố lần 1"), role !== "employee");
         assert.equal(!!button("Công bố lần 1"), role === "admin");
         assert.ok(button("Lịch công bố lần 2") && button("Lịch chính thức"));
       }
@@ -662,7 +664,7 @@ export async function todayColumnUi() {
     employees: Object.keys(roleLabels).map((role, id) => ({ id, name: role, role })),
     days: dates.map((date, i) => ({ date, day: 14 + i, weekday: i ? 0 : 6, holiday: i ? "Test" : "" })),
     changed: { "2027-03-14:1": true },
-    schedule: {}, statistics: [],
+    schedule: { [dates[0]]: {0:"T",1:"T",2:"T"} }, statistics: [],
   };
   const today = vue.ref(dates[0]);
   const root = node("root");
@@ -672,6 +674,7 @@ export async function todayColumnUi() {
     for (const date of [...dates, "2027-04-01", undefined]) {
       today.value = date;
       await vue.nextTick();
+      assert.equal(flatten(root).filter(n => n.props.class?.includes("code-shift-t")).length, 1);
       const marked = flatten(root).filter(n => n.props.class?.split(" ").includes("today"));
       if (!dates.includes(date)) {
         assert.equal(marked.length, 0);
@@ -977,5 +980,39 @@ export async function monthStagesUi() {
       assert.equal(exported.schedule[day][1],code);
       assert.equal(exported.registrations[0]?.code,registration);
     }
+  } finally { app.unmount(); }
+}
+
+export async function windowsUi() {
+  setupDocument();
+  let saved;
+  const view = compile("components/operations/WindowsDialog.vue", {
+    "../../state": {state:{year:2096},notify(){}},
+    "../../api": {api: async (_, method, body) => { saved = body.entries; }},
+  }).default;
+  const root = node("root");
+  const app = renderer.createApp(view, {index:{today:"2096-01-01",months:[]}});
+  app.mount(root);
+  try {
+    const boxes = flatten(root).filter(n => n.props.type === "checkbox");
+    assert.equal(boxes.length,24);
+    assert.ok(boxes.every(n => n.checked));
+    async function toggle(input) {
+      input.checked = !input.checked;
+      input.listeners.change({target:input});
+      input.props.onChange();
+      await vue.nextTick();
+    }
+    await toggle(boxes[0]);
+    assert.equal(boxes[1].checked,false);
+    await toggle(boxes[1]);
+    assert.equal(boxes[0].checked,true);
+    await toggle(boxes[1]);
+    await toggle(boxes[2]);
+    await flatten(root).find(n=>n.type==="form").props.onSubmit({preventDefault(){}});
+    assert.deepEqual(saved,[
+      {month:"2096-01",visible:true,opened:false,open_from:null,deadline:null},
+      {month:"2096-02",visible:false,opened:false,open_from:null,deadline:null},
+    ]);
   } finally { app.unmount(); }
 }

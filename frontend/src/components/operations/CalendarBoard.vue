@@ -74,7 +74,9 @@ const assignmentCodes = computed(() =>
 const needsNote = computed(() => ["CT", "DT"].includes(assignment.value));
 const active = computed(() => !!board.value?.version_id);
 const publishing = proposed && !props.registration;
-const steps = { optimized: "Lịch tối ưu", first: "Lịch công bố lần 1", second: "Lịch công bố lần 2", final: "Lịch chính thức" };
+const employeeSteps = { second: "Lịch công bố lần 2", final: "Lịch chính thức" };
+const steps = { optimized: "Lịch tối ưu", first: "Lịch công bố lần 1", ...employeeSteps };
+const visibleSteps = computed(() => state.user?.role === "employee" ? employeeSteps : steps);
 const archiveId = ref<number | null>(null);
 const step = ref<keyof typeof steps>(admin.value ? "first" : "second");
 const drafting = computed(() => publishing && step.value === "first" && board.value?.phase === "review");
@@ -436,7 +438,7 @@ function confirmReview(accept: boolean, approval: Approval) {
         </button>
       </div>
       <nav v-if="publishing" class="tab-bar" aria-label="Các mốc công bố">
-        <button v-for="(label, key) in steps" :key="key" :class="{active: step === key}"
+        <button v-for="(label, key) in visibleSteps" :key="key" :class="{active: step === key}"
           :disabled="busy" @click="step = key">{{ label }}</button>
       </nav>
       <div v-if="!board && error" class="empty-state">{{ error }}</div>

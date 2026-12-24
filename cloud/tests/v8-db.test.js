@@ -252,6 +252,8 @@ async function exerciseRoutes(db) {
     abroad: false,
     revision: 1,
   };
+  const registrationView = "/operations/2096-03/proposed?view=registration";
+  assert.equal((await route(registrationView, "GET", undefined, employee)).opened, true);
   await route(windows, "PUT", selection, employee, 403);
   await route(
     windows,
@@ -337,6 +339,22 @@ async function exerciseRoutes(db) {
   assert.equal(tBoard.schedule[request.day][1],"OFF");
   await route(registration,"POST",{...tRequest,revision:tBoard.revision,code:"DELETE"},employee);
   assert.deepEqual((await route("/operations/2096-03/proposed")).registrations,[]);
+  const lock = (visible) => route(windows, "PUT", {entries:[{month:"2096-03",visible,opened:false,open_from:null,deadline:null}]});
+  await lock(false);
+  await route(registrationView, "GET", undefined, employee, 403);
+  await route(registrationView, "GET", undefined, viewer, 403);
+  await route(windows, "PUT", selection, admin, 409);
+  const hidden = await route(registrationView);
+  await route(registration, "POST", {...request,revision:hidden.revision}, employee,409);
+  await lock(true);
+  const readonly = await route(registrationView, "GET", undefined, employee);
+  assert.equal(readonly.opened,false);
+  await route(registration,"POST",{...request,revision:readonly.revision}, employee,409);
+  const may = "/months/2096-05/registrations";
+  const entry = {day:"2096-05-12",employee_id:1,revision:0,code:"BKD"};
+  await route(may,"POST",entry,employee);
+  assert.equal((await route("/operations/2096-05/proposed?view=registration","GET",undefined,employee)).opened,true);
+  await route(may,"POST",{...entry,revision:1,code:"DELETE"},employee);
   const report = await route(
     base + "/reports?month=2&group=SHIFT",
     "GET",

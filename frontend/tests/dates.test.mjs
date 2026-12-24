@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { dayText, dateText, isoDay, periodText, shiftText } from "../src/dates.ts";
-import { monthStagesUi, jobPriorityUi, annualCandidateStatsUi, reportPeriodsUi, cellActionsUi, todayColumnUi, scheduleFlowUi } from "./planning.mjs";
+import { windowsUi, monthStagesUi, jobPriorityUi, annualCandidateStatsUi, reportPeriodsUi, cellActionsUi, todayColumnUi, scheduleFlowUi } from "./planning.mjs";
+
+test("Registration visibility and opening switches", windowsUi);
 
 test("Vietnam dates and day-first input", () => {
   assert.equal(dayText("2027-02-14"), "14/02/2027");

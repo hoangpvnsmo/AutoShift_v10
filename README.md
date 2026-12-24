@@ -679,6 +679,24 @@ Kiểm thử local 120 PASS, 0 FAIL gồm 99 backend, 20 Python (5 bài hồi qu
 
 ## Màu T và BKĐ trên lịch V10
 
-Giữ mã T hành chính của V8. ScheduleGrid.vue và style.css tô chữ T nhóm toàn phần (kể cả phụ trách) màu tím #6D28D9 và BKĐ màu cam đậm #B45309. T nhóm bán phần và Khác giữ màu cũ. Mẫu trình ký vẫn ẩn BKĐ. excel.ts định dạng lịch và mẫu trình ký. sheets-grid.js định dạng ô, sheets.js đổi phiên bản để đồng bộ lại các tháng đã công bố. Không đổi D1, tính công hay Solver.
+Giữ mã T hành chính của V8. ScheduleGrid.vue và style.css tô chữ T nhóm toàn phần (kể cả phụ trách) chữ đen đậm trên nền tím nhạt #E4D5FF, ưu tiên màu hôm nay và nền vàng ô đổi ca. BKĐ màu cam đậm #B45309. T nhóm bán phần và Khác giữ màu cũ. Mẫu trình ký vẫn ẩn BKĐ. excel.ts định dạng lịch và mẫu trình ký. sheets-grid.js định dạng ô, sheets.js đổi phiên bản để đồng bộ lại các tháng đã công bố. Không đổi D1, tính công hay Solver.
 
-Kiểm thử local 27 PASS, 0 FAIL (15 frontend và 12 Excel/Sheets, bổ sung trong excel.test.js và sheets.test.js). Build đạt, còn cảnh báo gói trên 500 kB. Khi nghiệm thu, so sánh T ở ba nhóm, màu đỏ hôm nay và nền vàng ô đổi ca, đối chiếu Excel và Sheet sau đồng bộ.
+Kiểm thử local 28 PASS, 0 FAIL (16 frontend và 12 Excel/Sheets, kiểm tra trong planning.mjs, excel.test.js và sheets.test.js). Build đạt, còn cảnh báo gói trên 500 kB. Khi nghiệm thu, so sánh T ở ba nhóm, màu đỏ hôm nay và nền vàng ô đổi ca, đối chiếu Excel và Sheet sau đồng bộ.
+
+## Quyền xem lịch công bố của nhân viên
+
+CalendarBoard.vue chỉ hiển thị lần 2 và chính thức trong Lịch công bố cho employee. catalog.js giới hạn API proposed ở registration, second và final, bỏ bản đầy đủ lần 1 khỏi trường before của lần 2. Giữ lịch sử đổi ca, dấu ô thay đổi, quyền đăng ký và Lịch thực tế. Admin và viewer giữ quyền cũ.
+
+Nghiệm thu bằng tài khoản nhân viên đã liên kết. Khi đang mở đổi ca, thử đổi ở lần 2. Sau khi chốt, kiểm tra lịch chính thức chỉ xem và đổi ca trên Lịch thực tế. Kiểm tra API first và optimized trả 403. Kiểm thử local 19 PASS, 0 FAIL (15 frontend, 4 backend và D1, cập nhật planning.mjs và board-access.test.js). Build đạt, còn cảnh báo gói trên 500 kB. Không đổi D1 hay Solver.
+
+## Quyền xem và đăng ký theo tháng
+
+V8 dùng is_open và hạn đăng ký để kiểm soát ghi. V10 thêm is_visible cho riêng Lịch đăng ký. Chạy migration 0020_registration_visibility.sql trước khi cập nhật Worker. Các năm hiện có được phép xem, giữ nguyên ngày và trạng thái mở đăng ký, kể cả tháng trước đây chưa có bản ghi (đóng). Năm mới mặc định mở cả hai, không giới hạn ngày cho tới khi Admin đặt. Muốn đăng ký cần có lịch nền, đủ quyền và còn trong thời hạn. Khi đã công bố, không mở lại đăng ký chỉ bằng checkbox.
+
+- WindowsDialog.vue và types.ts thêm hai ô chọn, lưu các tháng thay đổi. Nút Mặc định (01/12 – 20) vẫn áp lịch hạn mẫu và bật cả hai quyền cho tháng chưa bị khóa bởi công bố.
+- boards.js, catalog.js, operations.js và registrations.js kiểm soát xem, ghi và thời hạn. import-v8.js bỏ qua cột mới khi đọc CSDL V8.
+- board-access.test.js, employee-migration.test.js, v8-db.test.js, planning.mjs và dates.test.mjs kiểm tra phân quyền, chuyển đổi dữ liệu và popup.
+
+Nghiệm thu bằng tài khoản nhân viên liên kết trên tháng có lịch nền. Tắt Đăng ký và kiểm tra vẫn xem được nhưng không thể ghi. Tắt Xem lịch rồi tải lại, kiểm tra thông báo khóa và API trả 403. Tích lại Đăng ký để tự bật Xem lịch. Kiểm tra Admin vẫn xem được và tab công bố, thực tế vẫn hoạt động. Không đổi dữ liệu lịch hay Solver.
+
+Kiểm thử local 117 PASS, 0 FAIL (101 backend gồm D1 local, 16 frontend). Build đạt, còn cảnh báo gói trên 500 kB. Chưa nghiệm thu trên web thật.

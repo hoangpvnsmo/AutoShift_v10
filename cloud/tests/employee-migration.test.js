@@ -59,3 +59,16 @@ test("Migration 0019 preserves registrations, flags, constraints and monthly ind
   assert.throws(()=>insert().run(7,"X",null),/CHECK/);
   assert.ok(db.prepare("PRAGMA index_list(registrations)").all().some(i=>i.name==="registrations_month"));
 });
+
+test("Migration 0020 preserves existing registration windows including implicit closures", t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(()=>db.close());
+  for (const file of readdirSync("migrations").sort())
+    if (file.endsWith(".sql") && file < "0020") db.exec(sql(file));
+  db.exec(`INSERT INTO years(year,context_json) VALUES(2099,'{}');
+    INSERT INTO operation_months(month,is_open,deadline) VALUES
+    ('2099-01',0,NULL),('2099-02',1,'2099-01-30');`);
+  db.exec(sql("0020_registration_visibility.sql"));
+  assert.equal(db.prepare("SELECT count(*) n FROM operation_months WHERE is_visible=1 AND is_open=0").get().n,11);
+  assert.equal(db.prepare("SELECT deadline FROM operation_months WHERE is_visible=1 AND is_open=1").get().deadline,"2099-01-30");
+});

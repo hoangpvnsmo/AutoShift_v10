@@ -11,6 +11,7 @@ const emit = defineEmits(["close", "saved"]);
 
 interface Row {
   month: string;
+  visible: boolean;
   opened: boolean;
   open_from: string;
   deadline: string;
@@ -38,24 +39,23 @@ const rows = ref<Row[]>(
     const month = `${state.year}-${String(n + 1).padStart(2, "0")}`;
     const existing = item(month);
     const blocked = !!(existing?.live || existing?.locked);
-    const def = defaultWindow(month);
-    const configured = Boolean(
-      existing?.is_open || existing?.open_from || existing?.deadline,
-    );
     return {
       month,
       blocked,
-      opened: Boolean(existing?.is_open),
-      open_from: configured ? (existing?.open_from ?? "") : def.open_from,
-      deadline: configured ? (existing?.deadline ?? "") : def.deadline,
+      visible: existing?.is_visible !== 0,
+      opened: !blocked && (existing?.is_open ?? 1) === 1,
+      open_from: existing?.open_from ?? "",
+      deadline: existing?.deadline ?? "",
     };
   }),
 );
 
+const initial = rows.value.map(row => ({ ...row }));
 const error = ref("");
 const busy = ref(false);
 
 function rowStatus(row: Row) {
+  if (!row.visible) return { text: "Khóa xem", cls: "" };
   if (row.blocked) return { text: "Đã công bố", cls: "approved" };
   if (!row.opened) return { text: "Đóng", cls: "" };
   const today = props.index.today;
@@ -70,6 +70,7 @@ function applyDefaults() {
   for (const row of rows.value) {
     if (row.blocked) continue;
     const def = defaultWindow(row.month);
+    row.visible = true;
     row.opened = true;
     row.open_from = def.open_from;
     row.deadline = def.deadline;
@@ -79,7 +80,11 @@ function applyDefaults() {
 
 async function save() {
   error.value = "";
-  const editable = rows.value.filter((r) => !r.blocked);
+  const editable = rows.value.filter((row, i) => {
+    const old = initial[i];
+    return row.visible !== old.visible || row.opened !== old.opened ||
+      row.open_from !== old.open_from || row.deadline !== old.deadline;
+  });
   if (!editable.length) return emit("close");
   for (const row of editable) {
     if (row.open_from && row.deadline && row.open_from > row.deadline) {
@@ -92,13 +97,14 @@ async function save() {
     await api("/operations/windows", "PUT", {
       entries: editable.map((r) => ({
         month: r.month,
+        visible: r.visible,
         opened: r.opened,
         open_from: r.open_from || null,
         deadline: r.deadline || null,
       })),
     });
     emit("saved");
-    notify("Đã lưu thời hạn đăng ký.");
+    notify("Đã lưu quyền xem và đăng ký.");
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -114,7 +120,8 @@ async function save() {
           <thead>
             <tr>
               <th>Tháng</th>
-              <th class="center">Mở</th>
+              <th class="center">Xem lịch</th>
+              <th class="center">Đăng ký</th>
               <th>Ngày mở</th>
               <th>Ngày đóng</th>
               <th>Trạng thái</th>
@@ -126,9 +133,15 @@ async function save() {
                 <strong>Tháng {{ row.month.slice(5) }}/{{ row.month.slice(0, 4) }}</strong>
               </td>
               <td class="center">
+                <input type="checkbox" v-model="row.visible" :disabled="busy"
+                  :aria-label="`Cho phép xem lịch tháng ${row.month.slice(5)}`"
+                  @change="!row.visible && (row.opened = false)" />
+              </td>
+              <td class="center">
                 <input
                   type="checkbox"
                   v-model="row.opened"
+                  @change="row.opened && (row.visible = true)"
                   :disabled="row.blocked || busy"
                   :aria-label="`Bật đăng ký tháng ${row.month.slice(5)}`"
                 />
@@ -192,7 +205,7 @@ async function save() {
 }
 .windows-table .center {
   text-align: center;
-  width: 52px;
+  width: 84px;
 }
 .windows-table :deep(.date-field) {
   min-width: 148px;

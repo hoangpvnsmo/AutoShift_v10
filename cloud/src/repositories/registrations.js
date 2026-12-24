@@ -22,14 +22,18 @@ export async function saveWindows(db, user, body) {
     );
     const seen = new Set();
     entries = body.entries.map((item) => {
-      fields(item, ["month", "opened", "open_from", "deadline"]);
-      const { month, opened: enable, open_from = null, deadline = null } = item;
+      const keys = ["month", "opened", "open_from", "deadline"];
+      if (Object.hasOwn(item ?? {}, "visible")) keys.push("visible");
+      fields(item, keys);
+      const { month, visible, opened: enable, open_from = null, deadline = null } = item;
       check(
         typeof month === "string" &&
           /^\d{4}-(0[1-9]|1[0-2])$/.test(month) &&
           !seen.has(month) &&
           typeof enable === "boolean",
       );
+      check(visible === undefined || typeof visible === "boolean");
+      check(visible !== false || !enable, "Cần cho phép xem lịch trước khi mở đăng ký.");
       seen.add(month);
       check(
         open_from === null || validDate(open_from),
@@ -43,7 +47,7 @@ export async function saveWindows(db, user, body) {
         !open_from || !deadline || open_from <= deadline,
         "Ngày mở phải trước hoặc bằng ngày đóng.",
       );
-      return { month, enable, open_from, deadline };
+      return { month, visible, enable, open_from, deadline };
     });
   } else {
     fields(body, ["months", "opened", "deadline"]);
@@ -65,27 +69,30 @@ export async function saveWindows(db, user, body) {
     });
   }
   const writes = [];
-  for (const { month, enable, open_from, deadline } of entries) {
+  for (const { month, visible, enable, open_from, deadline } of entries) {
     writes.push(
       db
         .prepare(
           `INSERT INTO write_guard(id,ok) SELECT 1,0 WHERE NOT EXISTS(
       SELECT 1 FROM years y LEFT JOIN revision_months r ON r.revision_id=y.current_revision_id AND r.month=?1
       LEFT JOIN operation_months o ON o.month=?1 WHERE y.year=?2 AND
-      (?3=0 OR (r.version_id IS NOT NULL AND o.current IS NULL
+      (?3=0 OR ((?4=1 OR (r.version_id IS NOT NULL AND COALESCE(o.is_visible,1)=1)) AND o.current IS NULL
         AND NOT EXISTS(SELECT 1 FROM schedule_stages WHERE id=o.active_stage_id AND stage='PUBLISH_1'))))`,
         )
-        .bind(month, Number(month.slice(0, 4)), Number(enable)),
+        .bind(month, Number(month.slice(0, 4)), Number(enable), Number(visible === true)),
       db
         .prepare(
-          `INSERT INTO operation_months(month,revision,is_open,open_from,deadline) VALUES(?,1,?,?,?)
-      ON CONFLICT(month) DO UPDATE SET revision=revision+1,is_open=excluded.is_open,open_from=excluded.open_from,deadline=excluded.deadline`,
+          `INSERT INTO operation_months(month,revision,is_visible,is_open,open_from,deadline)
+      VALUES(?1,1,COALESCE(?2,1),?3,?4,?5)
+      ON CONFLICT(month) DO UPDATE SET revision=revision+1,
+        is_visible=COALESCE(?2,is_visible),is_open=excluded.is_open,
+        open_from=excluded.open_from,deadline=excluded.deadline`,
         )
-        .bind(month, Number(enable), open_from, deadline),
+        .bind(month, visible === undefined ? null : Number(visible), Number(enable), open_from, deadline),
       audit(
         db,
         user,
-        enable ? "Mở đăng ký" : "Đóng đăng ký",
+        visible === false ? "Khóa xem lịch đăng ký" : enable ? "Mở đăng ký" : "Đóng đăng ký",
         [open_from, deadline].filter(Boolean).join(" → "),
         month,
       ),
@@ -172,7 +179,7 @@ export async function registerDays(db, user, month, body) {
   const [snapshot, existing, days] = await db.batch([
     db
       .prepare(
-        `SELECT y.generation,y.context_json,o.current,(SELECT stage FROM schedule_stages WHERE id=o.active_stage_id) AS phase,o.is_open,o.open_from,o.deadline,COALESCE(o.revision,0) AS revision,
+        `SELECT y.generation,y.context_json,o.current,(SELECT stage FROM schedule_stages WHERE id=o.active_stage_id) AS phase,o.is_visible,o.is_open,o.open_from,o.deadline,COALESCE(o.revision,0) AS revision,
       v.schedule_json FROM years y LEFT JOIN operation_months o ON o.month=?1
       LEFT JOIN revision_months r ON r.revision_id=y.current_revision_id AND r.month=?1
       LEFT JOIN month_states s ON s.month=?1
@@ -288,7 +295,7 @@ export async function registerDays(db, user, month, body) {
       .bind(month),
     db
       .prepare(
-        `INSERT INTO operation_months(month,revision) VALUES(?,1)
+        `INSERT INTO operation_months(month,revision,is_open) VALUES(?,1,1)
     ON CONFLICT(month) DO UPDATE SET revision=revision+1`,
       )
       .bind(month),

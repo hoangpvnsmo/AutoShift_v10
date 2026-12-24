@@ -292,10 +292,14 @@ export function scheduleTitle(kind: string, month: string) {
   return `${label} · ${month.slice(5)}-${month.slice(0, 4)}`;
 }
 
-function scheduleFont(role: string, code?: string | null) {
+function scheduleStyle(role: string, code: string | null | undefined, background: string, changed = false) {
   const shiftT = role === "SHIFT" && code === "T";
   const special = ["LD", "P", "CT", "DT", "BKD"].includes(code ?? "");
-  return { bold: special || shiftT, color: { argb: "FF" + (code === "BKD" ? "B45309" : special || shiftT ? "6D28D9" : ink) } };
+  const text = shiftT ? "000000" : code === "BKD" ? "B45309" : special ? "6D28D9" : ink;
+  return {
+    fill: fill(changed ? "FFF2CC" : shiftT ? "E4D5FF" : background),
+    font: { bold: special || shiftT, color: { argb: "FF" + text } },
+  };
 }
 
 export async function writeSchedule(view: MonthView) {
@@ -376,17 +380,11 @@ export async function writeSchedule(view: MonthView) {
         cell.fill = fill(d?.holiday ? "B42318" : rest ? "2464B5" : navy);
         cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
       } else if (d) {
-        cell.fill = fill(
-          view.changed?.[d.date + ":" + person.id]
-            ? "FFF2CC"
-            : d.holiday
-              ? "FDEBEC"
-              : rest
-                ? weekend
-                : color,
-        );
-        const code = registered?.get(d.date + ":" + person.id) ?? schedule[d.date]?.[person.id];
-        cell.font = { size: 12, ...scheduleFont(person.role, code) };
+        const key = d.date + ":" + person.id;
+        const code = registered?.get(key) ?? schedule[d.date]?.[person.id];
+        const style = scheduleStyle(person.role, code, d.holiday ? "FDEBEC" : rest ? weekend : color, !!view.changed?.[key]);
+        cell.fill = style.fill;
+        cell.font = { size: 12, ...style.font };
         if (person.role === "OTHER" || !["year", "repair"].includes(view.kind)) cell.numFmt = "@";
       } else if (c === 2) cell.fill = fill(color);
     }
@@ -581,8 +579,9 @@ export async function writeApprovalSchedule(view: MonthView & { today?: string }
       const raw = schedule[d.date]?.[p.id];
       const rest = d.weekday > 4 && !d.holiday;
       cell.value = displayCode(raw);
-      cell.fill = fill(d.holiday ? "FDEBEC" : rest ? weekend : "FFFFFF");
-      cell.font = font({ size: 11, ...scheduleFont(p.role, raw === "BKD" ? null : raw) });
+      const style = scheduleStyle(p.role, raw === "BKD" ? null : raw, d.holiday ? "FDEBEC" : rest ? weekend : "FFFFFF");
+      cell.fill = style.fill;
+      cell.font = font({ size: 11, ...style.font });
       cell.alignment = { horizontal: "center", vertical: "middle" };
       cell.border = border;
       if (typeof cell.value === "string") cell.numFmt = "@";
