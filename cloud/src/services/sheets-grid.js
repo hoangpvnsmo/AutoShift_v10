@@ -7,6 +7,7 @@ const white = { red: 1, green: 1, blue: 1 };
 const red = { red: 0.8, green: 0.05, blue: 0.05 };
 const weekend = { red: 0.9, green: 0.94, blue: 1 };
 const holiday = { red: 1, green: 0.89, blue: 0.89 };
+const orange = { red: 180 / 255, green: 83 / 255, blue: 9 / 255 };
 const yellow = { red: 1, green: 0.94, blue: 0.65 };
 
 function cell(text, backgroundColor, bold = false, foregroundColor = blue, fontSize = 12) {
@@ -41,7 +42,9 @@ function grid(board, stamp, title) {
       name.userEnteredFormat.horizontalAlignment = "LEFT";
       rows.push({ values: [cell(++index), name, ...days.map(d => {
         const code = schedule[d.date][p.id] ?? "OFF";
-        const shift = cell(labels[code] ?? code, changed[d.date + ":" + p.id] ? yellow : tint(d));
+        const shiftT = role === "SHIFT" && code === "T";
+        const shift = cell(labels[code] ?? code, changed[d.date + ":" + p.id] ? yellow : tint(d),
+          shiftT, shiftT ? orange : blue);
         shift.userEnteredFormat.numberFormat = { type: "TEXT" };
         return shift;
       })] });

@@ -796,6 +796,10 @@ input[type="checkbox"] {
   justify-content: center;
   color: #203e53;
 }
+.day-cell .code-shift-t {
+  color: #b45309;
+  font-weight: 700;
+}
 .day-cell .code-special {
   color: #6d28d9;
   font-weight: 700;

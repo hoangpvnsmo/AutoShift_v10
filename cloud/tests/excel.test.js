@@ -247,6 +247,7 @@ test("Approval schedule export formats sign-off form, hides BKD/OFF, and preserv
       { date: "2027-01-01", day: 1, weekday: 4, holiday: "Tết Dương lịch" },
       { date: "2027-01-02", day: 2, weekday: 5, holiday: null },
       { date: "2027-01-04", day: 4, weekday: 0, holiday: null },
+      { date: "2027-01-05", day: 5, weekday: 1, holiday: null },
     ],
     employees: [
       { id: 1, name: "Nguyễn Văn A", role: "SHIFT", leader: true },
@@ -256,6 +257,7 @@ test("Approval schedule export formats sign-off form, hides BKD/OFF, and preserv
       "2027-01-01": { 1: "1", 2: "OFF" },
       "2027-01-02": { 1: "BKD", 2: "LD" },
       "2027-01-04": { 1: "DT", 2: "T" },
+      "2027-01-05": { 1: "T", 2: "OFF" },
     },
     statistics: [],
     registrations: [],
@@ -277,6 +279,9 @@ test("Approval schedule export formats sign-off form, hides BKD/OFF, and preserv
   assert.equal(sheet.getCell("C9").value, null);
   assert.equal(sheet.getCell("D9").value, "LĐ");
   assert.equal(sheet.getCell("E9").value, "T");
+  assert.notEqual(sheet.getCell("E9").font.color.argb, "FFB45309");
+  assert.equal(sheet.getCell("F8").font.color.argb, "FFB45309");
+  assert.equal(sheet.getCell("F8").font.bold, true);
   assert.equal(sheet.getCell("B11").value, "./.");
   assert.equal(sheet.getCell("B11").font.color.argb, "FFFFFFFF");
   assert.equal(sheet.getCell("B12").value, "Nơi nhận:");

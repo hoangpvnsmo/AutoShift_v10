@@ -676,3 +676,9 @@ V8 phạt cả khi nhóm bán phần trực ít hơn mục tiêu. V10 dùng mứ
 Nghiệm thu trên bản demo sau khi khởi động lại Solver. Chạy Annual với Cân công lễ đứng đầu. Đối chiếu từng đợt, tổng năm và kiểm tra các ca bắt buộc. Bài thử tháng 2/2027 với 15 toàn phần (6 phụ trách), 6 bán phần hỗ trợ, công chuẩn 15 và 7 ngày lễ có 3 ca × 3 người/ngày tìm được lịch hợp lệ với 21, 27 và 15 lượt tương ứng. Đây là kết quả khả thi của dữ liệu thử. Công chuẩn hoặc khóa lịch khác có thể làm thay đổi phân bổ. Lịch đã lưu không tự thay đổi.
 
 Kiểm thử local 120 PASS, 0 FAIL gồm 99 backend, 20 Python (5 bài hồi quy V8 chạy với module V10) và 1 tích hợp Worker, D1 local, OR-Tools qua 5 luồng. Repair Tết còn mục tiêu mềm chưa đạt. Không sửa frontend, không migration.
+
+## Màu T trên lịch V10
+
+Giữ mã T hành chính của V8. ScheduleGrid.vue và style.css tô chữ T nhóm toàn phần (kể cả phụ trách) màu cam đậm #B45309. excel.ts định dạng lịch và mẫu trình ký. sheets-grid.js định dạng ô, sheets.js đổi phiên bản để đồng bộ lại các tháng đã công bố. Không đổi D1, tính công hay Solver.
+
+Kiểm thử local 27 PASS, 0 FAIL (15 frontend và 12 Excel/Sheets, bổ sung trong excel.test.js và sheets.test.js). Build đạt, còn cảnh báo gói trên 500 kB. Khi nghiệm thu, so sánh T ở ba nhóm, màu đỏ hôm nay và nền vàng ô đổi ca, đối chiếu Excel và Sheet sau đồng bộ.

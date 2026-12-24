@@ -292,6 +292,12 @@ export function scheduleTitle(kind: string, month: string) {
   return `${label} · ${month.slice(5)}-${month.slice(0, 4)}`;
 }
 
+function scheduleFont(role: string, code?: string | null) {
+  const shiftT = role === "SHIFT" && code === "T";
+  const special = ["LD", "P", "CT", "DT", "BKD"].includes(code ?? "");
+  return { bold: special || shiftT, color: { argb: "FF" + (shiftT ? "B45309" : special ? "6D28D9" : ink) } };
+}
+
 export async function writeSchedule(view: MonthView) {
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet(view.month, { views: [{ state: "frozen", xSplit: 2, ySplit: 2 }] });
@@ -380,8 +386,7 @@ export async function writeSchedule(view: MonthView) {
                 : color,
         );
         const code = registered?.get(d.date + ":" + person.id) ?? schedule[d.date]?.[person.id];
-        const special = ["LD", "P", "CT", "DT", "BKD"].includes(code ?? "");
-        cell.font = { size: 12, bold: special, color: { argb: "FF" + (special ? "6D28D9" : ink) } };
+        cell.font = { size: 12, ...scheduleFont(person.role, code) };
         if (person.role === "OTHER" || !["year", "repair"].includes(view.kind)) cell.numFmt = "@";
       } else if (c === 2) cell.fill = fill(color);
     }
@@ -575,10 +580,9 @@ export async function writeApprovalSchedule(view: MonthView & { today?: string }
       const cell = row.getCell(i + 3);
       const raw = schedule[d.date]?.[p.id];
       const rest = d.weekday > 4 && !d.holiday;
-      const special = ["LD", "P", "CT", "DT"].includes(raw ?? "");
       cell.value = displayCode(raw);
       cell.fill = fill(d.holiday ? "FDEBEC" : rest ? weekend : "FFFFFF");
-      cell.font = font({ size: 11, bold: special, color: { argb: "FF" + (special ? "6D28D9" : ink) } });
+      cell.font = font({ size: 11, ...scheduleFont(p.role, raw === "BKD" ? null : raw) });
       cell.alignment = { horizontal: "center", vertical: "middle" };
       cell.border = border;
       if (typeof cell.value === "string") cell.numFmt = "@";

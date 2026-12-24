@@ -27,8 +27,9 @@ function isManager(person: Person) {
   return /\bP\.?TP\b|\bTP\b/i.test((person.job_title || "").trim());
 }
 const specialCodes = new Set(["LD", "P", "CT", "DT", "BKD"]);
-function isSpecialCode(code?: string | null) {
-  return !!code && specialCodes.has(code);
+function codeClass(person: Person, code?: string | null) {
+  if (person.role === "SHIFT" && code === "T") return "code-shift-t";
+  return code && specialCodes.has(code) ? "code-special" : "";
 }
 function totals(rows: Statistics[]) {
   return new Map(
@@ -248,16 +249,12 @@ function cell(person: Person, day: string) {
               <span
                 v-if="cell(person, day.date).changed"
                 class="old-code"
-                :class="{ 'code-special': isSpecialCode(cell(person, day.date).old) }"
+                :class="codeClass(person, cell(person, day.date).old)"
                 >{{ codeText(cell(person, day.date).old) || "—" }}</span
               >
               <span
                 class="new-code"
-                :class="{
-                  'code-special':
-                    !cell(person, day.date).cancel &&
-                    isSpecialCode(cell(person, day.date).next),
-                }"
+                :class="!cell(person, day.date).cancel && codeClass(person, cell(person, day.date).next)"
                 >{{
                   cell(person, day.date).cancel
                     ? "Hủy"
