@@ -796,10 +796,6 @@ input[type="checkbox"] {
   justify-content: center;
   color: #203e53;
 }
-.day-cell .code-shift-t {
-  color: #000;
-  font-weight: 400;
-}
 .day-cell:not(.today):not(.schedule-changed) .code-shift-t {
   background: #eee4ff;
 }

@@ -210,14 +210,14 @@ test("Sheet formulas align IDs, per-day rules, double shifts and year boundary",
   const recall = sheetRequests("2028-01",null,"stamp",[current,hidden]);
   assert.deepEqual(recall.find(r=>r.updateCells?.range.sheetId===100001).updateCells.rows,[]);
 });
-test("SHIFT T is black on lavender, BKD is orange and changed backgrounds are preserved", () => {
+test("SHIFT T matches ADMIN text on lavender, BKD is orange and changed backgrounds are preserved", () => {
   const board = {days:[{date:"2027-12-01",day:1,weekday:2,leader_ids:[1],
     staffing:Array(3).fill({exact:1,leaders:1,partners:1})}], checks:{rules:{partners:1}},
     employees:["SHIFT","ADMIN","OTHER","OTHER"].map((role,id)=>({role,id:id+1})),
     changed:{"2027-12-01:1":true},schedule:{"2027-12-01":{1:"T",2:"T",3:"T",4:"BKD"}}};
   const tab = sheetRequests("2027-12",board,"stamp",[]).find(r=>r.updateCells?.range?.sheetId===202712).updateCells;
   const [shift,admin,other,bkd] = tab.rows.slice(3,7).map(r=>r.values[2].userEnteredFormat);
-  assert.deepEqual(shift.textFormat.foregroundColor,{red:0,green:0,blue:0});
+  assert.deepEqual(shift.textFormat,admin.textFormat);
   const fresh = sheetRequests("2027-12",{...board,changed:{}},"stamp",[])
     .find(r=>r.updateCells?.range?.sheetId===202712).updateCells;
   assert.deepEqual(fresh.rows[3].values[2].userEnteredFormat.backgroundColor,{red:238/255,green:228/255,blue:1});

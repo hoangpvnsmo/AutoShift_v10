@@ -679,7 +679,7 @@ Kiểm thử local 120 PASS, 0 FAIL gồm 99 backend, 20 Python (5 bài hồi qu
 
 ## Màu T và BKĐ trên lịch V10
 
-Giữ mã T hành chính của V8. ScheduleGrid.vue và style.css tô chữ T nhóm toàn phần (kể cả phụ trách) chữ đen nét thường trên nền tím nhạt #EEE4FF, ưu tiên màu hôm nay và nền vàng ô đổi ca. BKĐ màu cam đậm #B45309. T nhóm bán phần và Khác giữ màu cũ. Mẫu trình ký vẫn ẩn BKĐ. excel.ts định dạng lịch và mẫu trình ký. sheets-grid.js định dạng ô, sheets.js đổi phiên bản để đồng bộ lại các tháng đã công bố. Không đổi D1, tính công hay Solver.
+Giữ mã T hành chính của V8. ScheduleGrid.vue và style.css dùng chung định dạng chữ T với nhóm hành chính, riêng nhóm toàn phần (kể cả phụ trách) có nền tím nhạt #EEE4FF, ưu tiên màu hôm nay và nền vàng ô đổi ca. BKĐ màu cam đậm #B45309. T nhóm bán phần và Khác giữ màu cũ. Mẫu trình ký vẫn ẩn BKĐ. excel.ts định dạng lịch và mẫu trình ký. sheets-grid.js định dạng ô, sheets.js đổi phiên bản để đồng bộ lại các tháng đã công bố. Không đổi D1, tính công hay Solver.
 
 Kiểm thử local 28 PASS, 0 FAIL (16 frontend và 12 Excel/Sheets, kiểm tra trong planning.mjs, excel.test.js và sheets.test.js). Build đạt, còn cảnh báo gói trên 500 kB. Khi nghiệm thu, so sánh T ở ba nhóm, màu đỏ hôm nay và nền vàng ô đổi ca, đối chiếu Excel và Sheet sau đồng bộ.
 
