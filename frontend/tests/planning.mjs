@@ -573,8 +573,8 @@ export async function cellActionsUi() {
       assert.equal(!!button("Sửa ô"), role !== "viewer");
       assert.equal(!!button("Đổi ca"), role !== "viewer" && code === "1");
       if (channel === "proposed") {
-        assert.equal(!!button("Lịch tối ưu"), role !== "employee");
-        assert.equal(!!button("Lịch công bố lần 1"), role !== "employee");
+        assert.equal(!!button("Lịch tối ưu"), role === "admin");
+        assert.equal(!!button("Lịch công bố lần 1"), role === "admin");
         assert.equal(!!button("Công bố lần 1"), role === "admin");
         assert.ok(button("Lịch công bố lần 2") && button("Lịch chính thức"));
       }

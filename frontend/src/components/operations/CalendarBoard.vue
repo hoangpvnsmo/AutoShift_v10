@@ -76,7 +76,7 @@ const active = computed(() => !!board.value?.version_id);
 const publishing = proposed && !props.registration;
 const employeeSteps = { second: "Lịch công bố lần 2", final: "Lịch chính thức" };
 const steps = { optimized: "Lịch tối ưu", first: "Lịch công bố lần 1", ...employeeSteps };
-const visibleSteps = computed(() => state.user?.role === "employee" ? employeeSteps : steps);
+const visibleSteps = computed(() => admin.value ? steps : employeeSteps);
 const archiveId = ref<number | null>(null);
 const step = ref<keyof typeof steps>(admin.value ? "first" : "second");
 const drafting = computed(() => publishing && step.value === "first" && board.value?.phase === "review");
