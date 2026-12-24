@@ -1050,7 +1050,9 @@ export async function guideUi() {
     assert.ok(text(tables[0]).includes("Gộp cho A"));
     assert.ok(text(tables[1]).includes("Chuyển ca 3 cho B"));
     assert.ok(text(root).includes("Chỉ được gộp, tách hoặc đổi ca kép (1,3) tại Lịch thực tế"));
-    assert.ok(text(root).includes("Lịch công bố lần 2"));
+    assert.ok(text(root).includes("Lịch công bố lần 2: Vào đây"));
+    assert.ok(text(root).includes("Tách ca: A trực ca 1,3"));
+    assert.ok(!text(root).includes("BKĐ"));
     assert.ok(!text(root).includes("**"));
   } finally {
     app.unmount();

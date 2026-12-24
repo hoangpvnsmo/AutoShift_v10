@@ -82,7 +82,7 @@ onMounted(async () => {
               <i v-if="colors[line.label]" :style="{background: colors[line.label]}" aria-hidden="true"></i>
               <Crown v-if="line.label === '👑'" class="manager-crown" :size="15" fill="currentColor" aria-label="Vương miện" />
               <Star v-else-if="line.label === '★'" class="leader-star" :size="15" fill="currentColor" aria-label="Ngôi sao" />
-              <strong v-else-if="line.label">{{ line.label }} </strong>{{ line.text }}
+              <strong v-else-if="line.label">{{ line.label.replace(/:$/, "") }}:</strong>{{ (line.label && line.label !== "👑" && line.label !== "★" ? " " : "") + line.text }}
             </p>
           </template>
         </div>
@@ -104,10 +104,10 @@ summary::-webkit-details-marker { display: none; }
 summary span { color: var(--primary); font-size: .86rem; }
 summary:hover, details[open] summary { background: var(--primary-soft); color: var(--primary); }
 details[open] summary svg { transform: rotate(180deg); }
-.instructions { padding: 6px 16px 10px; line-height: 1.6; max-width: 86ch; }
+.instructions { padding: 6px 16px 10px; line-height: 1.6; }
 .instructions p { margin: 8px 0; }
 .instructions svg { vertical-align: middle; margin-right: 8px; }
-.instructions table { width: 100%; border-collapse: collapse; }
+.instructions table { width: 100%; max-width: 680px; margin: 10px 0; border-collapse: collapse; }
 .instructions th, .instructions td {
   padding: 6px 10px; border: 1px solid var(--line); text-align: left; white-space: normal;
 }

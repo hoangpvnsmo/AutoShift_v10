@@ -3,7 +3,7 @@
 Xem lịch kế hoạch tháng và đăng ký nhu cầu cá nhân trước khi hệ thống tối ưu lịch. Lịch này có thể thay đổi.
 
 1. Chọn tháng, nhấn vào ô ngày trên hàng của mình.
-2. Chọn ngày bắt đầu, ngày kết thúc và mã BKĐ, CT, ĐT hoặc T.
+2. Chọn ngày bắt đầu, ngày kết thúc và mã BKD, CT, ĐT hoặc T.
 3. Với CT hoặc ĐT, nhập nội dung và tích Nước ngoài nếu có.
 4. Nhấn Đăng ký. Muốn sửa hoặc xóa, mở lại ô đã đăng ký.
 
@@ -81,7 +81,7 @@ Chọn Thêm giờ → Nhập thêm giờ. Điền ngày, thời gian và nội 
 
 **T · P · LĐ** Hành chính · Nghỉ phép · Trực lãnh đạo.
 
-**CT · ĐT · BKĐ** Công tác · Đào tạo · Bất khả dụng.
+**CT · ĐT · BKD** Công tác · Đào tạo · Bất khả dụng.
 
 **Ô trống** Nghỉ.
 
