@@ -61,6 +61,11 @@ test("XLSX → preview → scoped exception → publication and recheck after ed
   const registration = await file({ ...board, kind:"registration",
     registrations:[{ day:first, employee_id:4, code:"BKD", note:"", updated_at:"", updated_by:"Test" }] });
   assert.equal((await read(registration))[first][4],"BKD");
+  const regBook = new Workbook();
+  await regBook.xlsx.load(await registration.arrayBuffer());
+  const row = regBook.worksheets[0].getRows(1, regBook.worksheets[0].rowCount).find(r => r.getCell(3).value === "BKD");
+  assert.equal(row.getCell(3).font.color.argb, "FFB45309");
+  assert.equal(row.getCell(3).font.bold, true);
   assert.equal(board.schedule[first][4],"OFF");
   assert.deepEqual(await read(original), schedule);
   await assert.rejects(readSchedule(original, "2027-04", schedule));
@@ -279,8 +284,8 @@ test("Approval schedule export formats sign-off form, hides BKD/OFF, and preserv
   assert.equal(sheet.getCell("C9").value, null);
   assert.equal(sheet.getCell("D9").value, "LĐ");
   assert.equal(sheet.getCell("E9").value, "T");
-  assert.notEqual(sheet.getCell("E9").font.color.argb, "FFB45309");
-  assert.equal(sheet.getCell("F8").font.color.argb, "FFB45309");
+  assert.equal(sheet.getCell("E9").font.color.argb, "FF203E53");
+  assert.equal(sheet.getCell("F8").font.color.argb, "FF6D28D9");
   assert.equal(sheet.getCell("F8").font.bold, true);
   assert.equal(sheet.getCell("B11").value, "./.");
   assert.equal(sheet.getCell("B11").font.color.argb, "FFFFFFFF");

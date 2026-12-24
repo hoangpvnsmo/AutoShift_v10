@@ -26,9 +26,10 @@ const totalLabels = ["Công", "Đêm", "Ngày", "Chiều", "T", "Lễ", "BKD", "
 function isManager(person: Person) {
   return /\bP\.?TP\b|\bTP\b/i.test((person.job_title || "").trim());
 }
-const specialCodes = new Set(["LD", "P", "CT", "DT", "BKD"]);
+const specialCodes = new Set(["LD", "P", "CT", "DT"]);
 function codeClass(person: Person, code?: string | null) {
-  if (person.role === "SHIFT" && code === "T") return "code-shift-t";
+  if (code === "BKD") return "code-bkd";
+  if (person.role === "SHIFT" && code === "T") return "code-special";
   return code && specialCodes.has(code) ? "code-special" : "";
 }
 function totals(rows: Statistics[]) {

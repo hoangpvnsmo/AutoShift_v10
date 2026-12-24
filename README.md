@@ -677,8 +677,8 @@ Nghiệm thu trên bản demo sau khi khởi động lại Solver. Chạy Annual
 
 Kiểm thử local 120 PASS, 0 FAIL gồm 99 backend, 20 Python (5 bài hồi quy V8 chạy với module V10) và 1 tích hợp Worker, D1 local, OR-Tools qua 5 luồng. Repair Tết còn mục tiêu mềm chưa đạt. Không sửa frontend, không migration.
 
-## Màu T trên lịch V10
+## Màu T và BKĐ trên lịch V10
 
-Giữ mã T hành chính của V8. ScheduleGrid.vue và style.css tô chữ T nhóm toàn phần (kể cả phụ trách) màu cam đậm #B45309. excel.ts định dạng lịch và mẫu trình ký. sheets-grid.js định dạng ô, sheets.js đổi phiên bản để đồng bộ lại các tháng đã công bố. Không đổi D1, tính công hay Solver.
+Giữ mã T hành chính của V8. ScheduleGrid.vue và style.css tô chữ T nhóm toàn phần (kể cả phụ trách) màu tím #6D28D9 và BKĐ màu cam đậm #B45309. T nhóm bán phần và Khác giữ màu cũ. Mẫu trình ký vẫn ẩn BKĐ. excel.ts định dạng lịch và mẫu trình ký. sheets-grid.js định dạng ô, sheets.js đổi phiên bản để đồng bộ lại các tháng đã công bố. Không đổi D1, tính công hay Solver.
 
 Kiểm thử local 27 PASS, 0 FAIL (15 frontend và 12 Excel/Sheets, bổ sung trong excel.test.js và sheets.test.js). Build đạt, còn cảnh báo gói trên 500 kB. Khi nghiệm thu, so sánh T ở ba nhóm, màu đỏ hôm nay và nền vàng ô đổi ca, đối chiếu Excel và Sheet sau đồng bộ.

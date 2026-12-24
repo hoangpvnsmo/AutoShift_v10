@@ -295,7 +295,7 @@ export function scheduleTitle(kind: string, month: string) {
 function scheduleFont(role: string, code?: string | null) {
   const shiftT = role === "SHIFT" && code === "T";
   const special = ["LD", "P", "CT", "DT", "BKD"].includes(code ?? "");
-  return { bold: special || shiftT, color: { argb: "FF" + (shiftT ? "B45309" : special ? "6D28D9" : ink) } };
+  return { bold: special || shiftT, color: { argb: "FF" + (code === "BKD" ? "B45309" : special || shiftT ? "6D28D9" : ink) } };
 }
 
 export async function writeSchedule(view: MonthView) {
