@@ -796,15 +796,15 @@ input[type="checkbox"] {
   justify-content: center;
   color: #203e53;
 }
-.day-cell:not(.today):not(.schedule-changed) .code-shift-t {
+.day-cell:not(.today):not(.schedule-changed) :is(.code-shift-t, .code-special) {
   background: #eee4ff;
 }
-.day-cell .code-bkd {
-  color: #b45309;
+.day-cell:not(.today):not(.schedule-changed) .code-bkd {
+  background: #d2d0d0;
 }
+.day-cell .code-bkd,
 .day-cell .code-special {
-  color: #6d28d9;
-  font-weight: 700;
+  color: #000;
 }
 .day-cell .new-code {
   flex: 1;

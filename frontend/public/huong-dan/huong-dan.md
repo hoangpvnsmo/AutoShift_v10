@@ -94,7 +94,9 @@ Chọn Thêm giờ → Nhập thêm giờ. Điền ngày, thời gian và nội 
 
 **Vàng** Ô đã thay đổi so với mốc đối chiếu.
 
-**Tím nhạt** Nhân sự toàn phần đi hành chính.
+**Tím nhạt** Ca T của nhân sự toàn phần và các mã LĐ, P, CT, ĐT.
+
+**Xám nhạt** BKD (Bất khả dụng).
 
 **Xanh nhạt** Cuối tuần.
 
