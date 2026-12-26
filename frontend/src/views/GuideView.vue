@@ -4,7 +4,7 @@ import { ChevronDown, Crown, Star, ZoomIn } from "lucide-vue-next";
 
 const colors: Record<string, string> = {
   "Xanh lá": "#d9ead3", "Vàng": "#fff2cc", "Tím nhạt": "#eee4ff",
-  "Xám nhạt": "#eceaea", "Xanh nhạt": "var(--weekend-bg)", "Hồng nhạt": "#fdebec",
+  "Xám nhạt": "#f2f2f2", "Xanh nhạt": "var(--weekend-bg)", "Hồng nhạt": "#fdebec",
 };
 
 // Render the guide's headings, numbered steps and bold labels as plain Vue text.

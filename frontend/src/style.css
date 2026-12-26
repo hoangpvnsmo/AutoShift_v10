@@ -800,7 +800,7 @@ input[type="checkbox"] {
   background: #eee4ff;
 }
 .day-cell:not(.today):not(.schedule-changed) .code-bkd {
-  background: #eceaea;
+  background: #f2f2f2;
 }
 .day-cell .code-bkd,
 .day-cell .code-special {
