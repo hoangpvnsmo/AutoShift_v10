@@ -262,6 +262,56 @@ test("Work periods count official self-swaps by actor, exclude admin-for-others 
   assert.deepEqual([get(annual, 1), get(annual, 2), get(annual, 3)], [1, 0, 1]);
 });
 
+test("Official swaps count once per confirmation until the actor's shifts return to publication", () => {
+  const month = "2027-01";
+  const days = ["2027-01-01", "2027-01-02", "2027-01-03"];
+  const [first, second, third] = days;
+  const byDay = (fn) => Object.fromEntries(days.map(day => [day, fn()]));
+  const base = byDay(() => ({ 1: "1", 2: "2", 3: "3" }));
+  const data = {
+    row: { current_revision_id: 1 },
+    names: { 1: "A", 2: "B", 3: "C" },
+    published: [{ month, schedule_json: JSON.stringify(base) }],
+    schedule: structuredClone(base),
+    staff: byDay(() => ({ 1: { role: "SHIFT" }, 2: { role: "SHIFT" }, 3: { role: "SHIFT" } })),
+    ctx: { days, holidays: {}, standard_work: { [month]: { 1: 3, 2: 3, 3: 3 } }, overtime_entries: [] },
+    swapEvents: [],
+  };
+  function change(actor_id, updates, action = "Đổi ca") {
+    const changes = updates.map(([day, employee_id, code]) => {
+      const old = data.schedule[day][employee_id];
+      data.schedule[day][employee_id] = code;
+      return { day, employee_id, old, code };
+    });
+    data.swapEvents.push({ month, actor_id, action, changes: JSON.stringify({ changes }) });
+  }
+  const pair = (day, a, b) => [[day, 1, a], [day, 2, b]];
+  const counts = (period = "annual") => workPeriods(data, second, 1)[period].map(r => r.swap_count);
+
+  change(1, days.flatMap(day => pair(day, "2", "1")), "Đổi ca đã xác nhận");
+  assert.deepEqual(counts(), [1, 0, 0]);
+  change(1, pair(first, "1", "2"));
+  assert.deepEqual(counts(), [1, 0, 0]);
+  assert.deepEqual(counts("past"), [0, 0, 0]);
+  assert.deepEqual(counts("future"), [1, 0, 0]);
+  change(2, [second, third].flatMap(day => pair(day, "1", "2")));
+  assert.deepEqual(counts(), [0, 0, 0]);
+  change(2, [second, third].flatMap(day => pair(day, "2", "1")), "Hoàn tác");
+  assert.deepEqual(counts(), [1, 0, 0]);
+
+  // A new swap on the restored day stays independent of the earlier batch.
+  change(1, [...pair(second, "1", "2"), ...pair(third, "1", "2"), ...pair(first, "2", "1")]);
+  assert.deepEqual(counts(), [1, 0, 0]);
+  change(1, [[first, 1, "3"], [first, 3, "2"]]);
+  assert.deepEqual(counts(), [2, 0, 0]);
+  change(1, pair(first, "1", "3"));
+  assert.deepEqual(counts(), [0, 0, 0]);
+  change(1, pair(first, "3", "1"));
+  assert.deepEqual(counts(), [1, 0, 0]);
+  change(3, pair(first, "1", "3"), "Sửa lịch");
+  assert.deepEqual(counts(), [0, 0, 0]);
+});
+
 test("Leadership duty counts once for every role, without shift OT or holiday duty", () => {
   const day = "2027-01-01", month = "2027-01";
   const schedule = { [day]: { 1:"LD", 2:"LD", 3:"LD" } };

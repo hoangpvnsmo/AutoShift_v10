@@ -63,6 +63,8 @@ Chọn Thêm giờ → Nhập thêm giờ. Điền ngày, thời gian và nội 
 
 **Tổng hợp công** Chọn năm và nhân sự để xem số công, ca đêm, ngày, chiều, công lễ, OT và chênh lệch so với công chuẩn.
 
+**Đổi ca** Trên Lịch thực tế, mỗi lần xác nhận tính một lượt cho người chủ động đổi, kể cả khi đổi nhiều cặp. Trả một phần thì vẫn giữ lượt. Khi tất cả ca của người đó trong lượt đổi đã về đúng lịch gốc đã chốt, thống kê bỏ lượt này dù ai đổi trả. Nếu chỉ trả ca về gốc thì không phát sinh lượt mới.
+
 **Thực tế** Từ đầu năm đến hết hôm qua.
 
 **Tương lai** Từ hôm nay đến hết năm.

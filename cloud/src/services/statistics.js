@@ -5,30 +5,38 @@ import { check } from "./catalog.js";
 const shiftMinutes = { 1: 45, 2: 30, 3: 30 };
 const codes = ["1", "2", "3", "BKD", "CT", "DT", "LD", "P", "OFF", "T"];
 
-function activeSwaps(events) {
+function activeSwaps(events, published) {
   const byMonth = new Map();
   for (const e of events ?? []) {
     let stack = byMonth.get(e.month);
     if (!stack) byMonth.set(e.month, (stack = []));
-    if (e.action === "Hoàn tác") {
-      stack.pop();
-      continue;
-    }
-    if (e.action === "Sửa lịch" || e.actor_id == null) {
-      stack.push(null);
-      continue;
-    }
-    const raw = typeof e.changes === "string" ? JSON.parse(e.changes) : e.changes;
-    const list = Array.isArray(raw) ? raw : (raw?.changes ?? []);
-    const mine = list.filter((c) => Number(c.employee_id) === Number(e.actor_id));
-    const source = e.actor_role === "admin" ? mine : mine.length ? mine : list;
-    stack.push(
-      source.length
-        ? { employee_id: Number(e.actor_id), day: source.map((c) => c.day).sort()[0] }
-        : null,
-    );
+    if (e.action === "Hoàn tác") stack.pop();
+    else stack.push(e);
   }
-  return [...byMonth.values()].flat().filter(Boolean);
+
+  const swaps = [];
+  const key = (c) => c.day + ":" + c.employee_id;
+  for (const { month, schedule_json } of published) {
+    const stack = byMonth.get(month);
+    if (!stack?.length) continue;
+    const base = schedule_json ? JSON.parse(schedule_json) : {};
+    const restored = new Set();
+    // Walk backwards so a return to the published shift cancels only earlier
+    // changes to that cell, even when another person restored it.
+    for (const e of stack.reverse()) {
+      const raw = typeof e.changes === "string" ? JSON.parse(e.changes) : e.changes;
+      const list = Array.isArray(raw) ? raw : (raw?.changes ?? []);
+      for (const c of list) {
+        if (c.code != null && c.code === base[c.day]?.[c.employee_id]) restored.add(key(c));
+      }
+      if (e.action === "Sửa lịch" || e.actor_id == null) continue;
+      const mine = list.filter((c) => Number(c.employee_id) === Number(e.actor_id));
+      const source = e.actor_role === "admin" || mine.length ? mine : list;
+      const days = source.filter((c) => !restored.has(key(c))).map((c) => c.day);
+      if (days.length) swaps.push({ employee_id: Number(e.actor_id), day: days.sort()[0] });
+    }
+  }
+  return swaps;
 }
 
 export function workPeriods(data, today, month = null) {
@@ -42,7 +50,7 @@ export function workPeriods(data, today, month = null) {
   const official = new Set(data.published.map(m => m.month));
   const missing = new Set(days.filter(d => d < today && !official.has(d.slice(0, 7))).map(d => d.slice(0, 7)));
   const elapsed = standardDays({ ...data.ctx, days: days.filter(d => d < today) }, today.slice(0, 7));
-  const swaps = activeSwaps(data.swapEvents);
+  const swaps = activeSwaps(data.swapEvents, data.published);
   const totals = period => annualTotals(data, today, { period, missing, elapsed, swaps, monthPrefix });
   return { today, missing: [...missing], past: totals("past"), future: totals("future"), annual: totals("annual") };
 }
